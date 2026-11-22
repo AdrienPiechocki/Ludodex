@@ -1097,6 +1097,10 @@ class LibraryMixin:
             subtitle.set_text(self._lib_subtitle(gid, STATUTS[st.get_selected()]))
         hid.connect("notify::active", on_hide)
 
+        ovl = Adw.SwitchRow(title=tr("Overlay in game"), active=not g["overlay_off"],
+                            subtitle=tr("Show the in-game overlay when this game starts"))
+        ovl.connect("notify::active", lambda r, _p: self._upd(gid, "overlay_off", int(not r.get_active())))
+
         def on_title(text):
             title.set_text(text)
             win.set_title(text)
@@ -1113,7 +1117,7 @@ class LibraryMixin:
         # Les lignes de modification ne vivent PLUS dans la fiche : elles
         # composent le dialogue « Édition », rouvrable autant de fois qu'on veut
         # (le groupe est déplacé tel quel dans le dialogue du moment).
-        rows = [nm, ex, st, tags, mn, sg, cover_row, hid]
+        rows = [nm, ex, st, tags, mn, sg, cover_row, hid, ovl]
         if g["store_tags"]:
             rows.append(Adw.ActionRow(title=tr("Store tags"),
                                       subtitle=GLib.markup_escape_text(", ".join(g["store_tags"].split(",")))))

@@ -562,5 +562,7 @@
   "Test": "Tester",
   "Preview": "Aperçu",
   "Width": "Largeur",
-  "Height": "Hauteur"
+  "Height": "Hauteur",
+  "Overlay in game": "Overlay en jeu",
+  "Show the in-game overlay when this game starts": "Afficher l'overlay quand ce jeu démarre"
 }

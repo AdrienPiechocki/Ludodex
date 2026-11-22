@@ -48,6 +48,7 @@ def test_failed_migration_rolls_back(tmp_path, monkeypatch):
     p = tmp_path / "games.db"
     con = _con(p)
     M.migrate(con, p)
+    before = M.LATEST
 
     def boom(c):
         c.execute("ALTER TABLE games ADD COLUMN zzz TEXT")
@@ -57,7 +58,7 @@ def test_failed_migration_rolls_back(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "LATEST", 99)
     with pytest.raises(RuntimeError):
         M.migrate(con, p)
-    assert M.get_version(con) == 4
+    assert M.get_version(con) == before
     assert "zzz" not in M.columns(con, "games")
 
 

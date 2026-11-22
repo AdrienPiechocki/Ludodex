@@ -16,6 +16,14 @@ def enabled(con):
     return get_setting(con, "overlay_enabled") != "0"
 
 
+def enabled_for(con, gid):
+    """Overlay actif pour ce jeu : réglage global ET pas désactivé pour ce jeu."""
+    if not enabled(con):
+        return False
+    r = con.execute("SELECT overlay_off FROM games WHERE id=?", (gid,)).fetchone()
+    return not (r and r[0])
+
+
 def command():
     """argv de base de `ludodex-overlay`, ou None si introuvable."""
     exe = shutil.which("ludodex-overlay")   # flatpak (/app/bin) ou installation système
@@ -73,7 +81,7 @@ def _spawn(args):
 def start(con, gid, pid=None):
     """Démarre l'overlay pour le jeu `gid` (ou le fait passer à ce jeu s'il tourne déjà).
     `pid` : processus lancé pour le jeu, qui sert à retrouver sa fenêtre (taille, réduite)."""
-    return enabled(con) and _spawn(["--game", str(gid)] + (["--pid", str(pid)] if pid else []))
+    return enabled_for(con, gid) and _spawn(["--game", str(gid)] + (["--pid", str(pid)] if pid else []))
 
 
 def toggle():

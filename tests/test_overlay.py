@@ -97,6 +97,18 @@ def test_start_respects_setting_and_env(monkeypatch):
     assert core_overlay.start(con, 7) is False and len(calls) == 1
 
 
+def test_start_respects_per_game_setting(monkeypatch):
+    con = P.db()
+    P.set_setting(con, "overlay_enabled", "1")
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'x', 'X')").lastrowid
+    calls = []
+    monkeypatch.setattr(core_overlay, "_spawn", lambda args: calls.append(args) or True)
+    assert core_overlay.start(con, gid) is True
+    con.execute("UPDATE games SET overlay_off=1 WHERE id=?", (gid,))
+    con.commit()
+    assert core_overlay.start(con, gid) is False and len(calls) == 1
+
+
 def test_spawn_is_blocked_by_env_guard(monkeypatch):
     # conftest pose LUDODEX_NO_OVERLAY : aucun test ne doit lancer un vrai overlay
     monkeypatch.setattr(core_overlay.subprocess, "Popen", lambda *a, **k: 1 / 0)

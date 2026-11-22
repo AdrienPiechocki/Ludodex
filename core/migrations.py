@@ -97,7 +97,12 @@ def m_4_indexes(con):
     con.execute("CREATE INDEX IF NOT EXISTS idx_sessions_game ON sessions (game_id, started)")
 
 
-MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes)]
+def m_5_overlay_off(con):
+    """Overlay désactivé pour un jeu donné (1 = pas d'overlay à son lancement)."""
+    add_column(con, "games", "overlay_off", "INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off)]
 LATEST = MIGRATIONS[-1][0]
 
 
