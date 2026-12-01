@@ -1,6 +1,27 @@
 {
  "games": [
   {
+   "aliases": [
+    "The Elder Scrolls II: Daggerfall",
+    "Daggerfall",
+    "Daggerfall Unity - GOG Cut"
+   ],
+   "author": "",
+   "count": 25,
+   "description": "UNTESTED: follows the main quest through the lines Daggerfall Unity already writes in its Player.log. No mod needed.",
+   "extras": [],
+   "hidden": 4,
+   "id": "daggerfall-unity",
+   "language": "",
+   "log": "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log",
+   "mod": "",
+   "name": "Daggerfall Unity",
+   "sha256": "d268bae2d5d74592f051ead2987bec884324abb54437be243828bccbd900c5cf",
+   "url": "",
+   "version": "",
+   "yaml": "daggerfall-unity/daggerfall-unity-achievements.yaml"
+  },
+  {
    "aliases": [],
    "author": "",
    "count": 50,
@@ -38,6 +59,54 @@
    "url": "",
    "version": "",
    "yaml": "fear-and-hunger/fear-and-hunger-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "Fear and Hunger 2",
+    "Termina"
+   ],
+   "author": "",
+   "count": 75,
+   "description": "UNTESTED: written from the game data, never played with yet. Endings rely on the game's own Global Meta switches.",
+   "extras": [
+    {
+     "path": "fear-and-hunger-2-termina/LudodexLogger.js",
+     "sha256": "7cd9d2f0e42caaf2e4ccee7c1ec1eea2a4778bb9af3553137696f60ac52d3ef7"
+    }
+   ],
+   "hidden": 12,
+   "id": "fear-and-hunger-2-termina",
+   "language": "",
+   "log": "ludodex.log, next to index.html in the www folder",
+   "mod": "LudodexLogger.js",
+   "name": "Fear & Hunger 2: Termina",
+   "sha256": "b70768ceca8ead43773f1f3b8ab334c62f452f15f49af570fb271fd550fbb82d",
+   "steam_appid": 2171440,
+   "url": "",
+   "version": "",
+   "yaml": "fear-and-hunger-2-termina/fear-and-hunger-2-termina-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "KOTOR",
+    "Knights of the Old Republic",
+    "swkotor"
+   ],
+   "author": "",
+   "count": 26,
+   "description": "UNTESTED: reads the cinematics swkotor.ini records as unlocked. No mod needed. The bit layout of [Movies Shown] is an educated guess.",
+   "extras": [],
+   "hidden": 8,
+   "id": "kotor",
+   "language": "",
+   "log": "swkotor.ini, in the game folder",
+   "mod": "",
+   "name": "STAR WARS™ Knights of the Old Republic™",
+   "sha256": "8c323fad40300e8345fade58db530f268cd961bd3eec1e35d9ba9f77eb88968a",
+   "steam_appid": 32370,
+   "url": "",
+   "version": "",
+   "yaml": "kotor/kotor-achievements.yaml"
   },
   {
    "aliases": [],
@@ -209,6 +278,26 @@
    "url": "",
    "version": "",
    "yaml": "votv/votv-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "Wesnoth"
+   ],
+   "author": "",
+   "count": 27,
+   "description": "UNTESTED: reads the campaigns Wesnoth 1.18 records as completed in its preferences file. No mod needed.",
+   "extras": [],
+   "hidden": 0,
+   "id": "wesnoth",
+   "language": "",
+   "log": "~/.config/wesnoth/preferences (Wesnoth 1.18 on Linux)",
+   "mod": "",
+   "name": "Battle for Wesnoth",
+   "sha256": "0733de55f61e7cf073f13559c39a037997160b265032a875fd5d59a26a3db875",
+   "steam_appid": 599390,
+   "url": "",
+   "version": "",
+   "yaml": "wesnoth/wesnoth-achievements.yaml"
   }
  ],
  "schema": 1

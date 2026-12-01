@@ -1,0 +1,476 @@
+game:
+  name: "Fear & Hunger 2: Termina"
+  aliases: ["Fear and Hunger 2", "Termina"]
+  steam_appid: 2171440
+  description: "UNTESTED: written from the game data, never played with yet. Endings rely on the game's own Global Meta switches."
+  mod: "LudodexLogger.js"
+  log: "ludodex.log, next to index.html in the www folder"
+
+# Fear & Hunger 2: Termina achievements for Ludodex
+# Log: ludodex.log, written by the Termina build of LudodexLogger.js (www/js/plugins).
+#
+# ⚠️ UNTESTED. Every ID below was read from the game database (www/data/*.json:
+# Troops, System switches, MapInfos, CommonEvents), but no run has been played
+# with the plugin yet. Report anything that does not unlock.
+#
+# Endings: the game itself records them in "<Global Meta>" switches
+# (1428-1440) and shows them as pictures (ending_text_A, ending_doctor...).
+# Meta switches persist across playthroughs and are only set the FIRST time,
+# so the picture is matched too. Doors are battles in Termina (troops
+# 241-259): they are left out of the battle counters.
+
+achievements:
+
+  - name: "First Victory"
+    description: "Win your first battle."
+    icon: '🗡️'
+    match: 'BATTLE WON: troop=(?!(?:24[1-9]|25[0-9]) )'
+
+  - name: "Seasoned Contestant"
+    description: "Win 25 battles."
+    icon: '⚔️'
+    match: 'BATTLE WON: troop=(?!(?:24[1-9]|25[0-9]) )'
+    count: 25
+
+  - name: "Butcher of Prehevil"
+    description: "Win 100 battles."
+    icon: '🪓'
+    match: 'BATTLE WON: troop=(?!(?:24[1-9]|25[0-9]) )'
+    count: 100
+
+  - name: "Alone in the Dark"
+    description: "Win 10 battles with nobody else in your party."
+    icon: '🕯️'
+    match: 'SOLO VICTORY: troop=(?!(?:24[1-9]|25[0-9]) )'
+    count: 10
+
+  - name: "Tactical Retreat"
+    description: "Escape from 10 battles."
+    icon: '🏃'
+    match: 'BATTLE ESCAPED:'
+    count: 10
+
+  - name: "Locksmith"
+    description: "Break through 10 doors, gates or bars."
+    icon: '🚪'
+    match: 'BATTLE WON: troop=(?:24[1-9]|25[0-9]) '
+    count: 10
+
+  - name: "Prehevil Claims Another"
+    description: "See the game over screen."
+    icon: '⚰️'
+    match: 'GAME OVER:'
+
+  - name: "Festival of Death"
+    description: "See the game over screen 25 times."
+    icon: '💀'
+    match: 'GAME OVER:'
+    count: 25
+
+  - name: "Tourist"
+    description: "Visit 25 different places."
+    icon: '🗺️'
+    distinct: 'LOCATION DISCOVERED: map=(\d+) '
+    count: 25
+
+  - name: "Cartographer of Prehevil"
+    description: "Visit 75 different places."
+    icon: '🧭'
+    distinct: 'LOCATION DISCOVERED: map=(\d+) '
+    count: 75
+
+  - name: "Bookworm"
+    description: "Read 5 different books."
+    icon: '📖'
+    distinct: 'BOOK DISCOVERED: event=(\d+) '
+    count: 5
+
+  - name: "Forbidden Library"
+    description: "Read 15 different books."
+    icon: '📚'
+    distinct: 'BOOK DISCOVERED: event=(\d+) '
+    count: 15
+
+  - name: "Scavenger"
+    description: "Find 50 different items, weapons or armors."
+    icon: '🎒'
+    distinct: 'ITEM DISCOVERED: (\w+=\d+) map=(?!(?:3|8|10|19|35|155) )'
+    count: 50
+
+  - name: "Student of the Arcane"
+    description: "Learn 5 new skills."
+    icon: '✨'
+    distinct: 'SKILL LEARNED: actor=\d+ skill=(\d+) map=(?!(?:3|8|10|19|35|155) )'
+    count: 5
+
+  - name: "Day Two"
+    description: "Live to see the second day of the festival."
+    icon: '🌅'
+    match: 'SWITCH ON: switch=1505 '
+
+  - name: "Day Three"
+    description: "Live to see the third day of the festival."
+    icon: '🌄'
+    match: 'SWITCH ON: switch=1506 '
+
+  - name: "The Last Evening"
+    description: "Reach the evening of the third day."
+    icon: '🌘'
+    match: 'SWITCH ON: switch=1520 '
+
+  - name: "Unlikely Allies"
+    description: "Have 3 different contestants join your party."
+    icon: '🤝'
+    distinct: 'PARTY JOIN: actor=(?P<v>1|3|4|5|6|13|14|15|31|32|33|34|35|36) map=(?!(?:3|8|10|19|35|155) )'
+    count: 3
+
+  - name: "The Fellowship"
+    description: "Have 6 different contestants join your party."
+    icon: '👥'
+    distinct: 'PARTY JOIN: actor=(?P<v>1|3|4|5|6|13|14|15|31|32|33|34|35|36) map=(?!(?:3|8|10|19|35|155) )'
+    count: 6
+
+  - name: "Only One May Ascend: Levi"
+    id: defeat-levi
+    description: "Defeat Levi in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:108|117) '
+
+  - name: "Only One May Ascend: Marina"
+    id: defeat-marina
+    description: "Defeat Marina in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:106|115) '
+
+  - name: "Only One May Ascend: Daan"
+    id: defeat-daan
+    description: "Defeat Daan in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:103) '
+
+  - name: "Only One May Ascend: Abella"
+    id: defeat-abella
+    description: "Defeat Abella in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:96|118) '
+
+  - name: "Only One May Ascend: O'saa"
+    id: defeat-osaa
+    description: "Defeat O'saa in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:109) '
+
+  - name: "Only One May Ascend: Olivia"
+    id: defeat-olivia
+    description: "Defeat Olivia in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:98|116|261) '
+
+  - name: "Only One May Ascend: Marcoh"
+    id: defeat-marcoh
+    description: "Defeat Marcoh in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:97) '
+
+  - name: "Only One May Ascend: Karin"
+    id: defeat-karin
+    description: "Defeat Karin in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:105) '
+
+  - name: "Only One May Ascend: August"
+    id: defeat-august
+    description: "Defeat August in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:110) '
+
+  - name: "Only One May Ascend: Caligura"
+    id: defeat-caligura
+    description: "Defeat Caligura in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:104) '
+
+  - name: "Only One May Ascend: Henryk"
+    id: defeat-henryk
+    description: "Defeat Henryk in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:95) '
+
+  - name: "Only One May Ascend: Pav"
+    id: defeat-pav
+    description: "Defeat Pav in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:102|112) '
+
+  - name: "Only One May Ascend: Tanaka"
+    id: defeat-tanaka
+    description: "Defeat Tanaka in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:99|100|101|107|114) '
+
+  - name: "Only One May Ascend: Samarie"
+    id: defeat-samarie
+    description: "Defeat Samarie in battle."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:111) '
+
+  - name: "Slayer: Needles"
+    id: boss-needles
+    description: "Defeat Needles."
+    icon: '🪡'
+    match: 'BATTLE WON: troop=(?:40) '
+
+  - name: "Slayer: Crimson Father"
+    id: boss-crimson-father
+    description: "Defeat Crimson Father."
+    icon: '🩸'
+    match: 'BATTLE WON: troop=(?:38|44|46|74|75|77|140) '
+
+  - name: "Slayer: Tormented One"
+    id: boss-tormented-one
+    description: "Defeat Tormented One."
+    icon: '😱'
+    match: 'BATTLE WON: troop=(?:47) '
+
+  - name: "Slayer: Dysmorphia"
+    id: boss-dysmorphia
+    description: "Defeat Dysmorphia."
+    icon: '🫀'
+    match: 'BATTLE WON: troop=(?:51) '
+
+  - name: "Slayer: Chaugnar"
+    id: boss-chaugnar
+    description: "Defeat Chaugnar."
+    icon: '🐘'
+    match: 'BATTLE WON: troop=(?:20) '
+
+  - name: "Slayer: Pocketcat"
+    id: boss-pocketcat
+    description: "Defeat Pocketcat."
+    icon: '🐈'
+    match: 'BATTLE WON: troop=(?:123|124) '
+
+  - name: "Slayer: Weeping Scope"
+    id: boss-weeping-scope
+    description: "Defeat Weeping Scope."
+    icon: '🔭'
+    match: 'BATTLE WON: troop=(?:125) '
+
+  - name: "Slayer: Mechanical Dance"
+    id: boss-mechanical-dance
+    description: "Defeat Mechanical Dance."
+    icon: '🤖'
+    match: 'BATTLE WON: troop=(?:120) '
+
+  - name: "Slayer: Judgement"
+    id: boss-judgement
+    description: "Defeat Judgement."
+    icon: '⚖️'
+    match: 'BATTLE WON: troop=(?:121) '
+
+  - name: "Slayer: Giant"
+    id: boss-giant
+    description: "Defeat Giant."
+    icon: '🗿'
+    match: 'BATTLE WON: troop=(?:122) '
+
+  - name: "Slayer: Monster"
+    id: boss-monster
+    description: "Defeat Monster."
+    icon: '👹'
+    match: 'BATTLE WON: troop=(?:127) '
+
+  - name: "Slayer: Cocoon"
+    id: boss-cocoon
+    description: "Defeat Cocoon."
+    icon: '🪺'
+    match: 'BATTLE WON: troop=(?:128) '
+
+  - name: "Slayer: Valkyrie"
+    id: boss-valkyrie
+    description: "Defeat Valkyrie."
+    icon: '🛡️'
+    match: 'BATTLE WON: troop=(?:129) '
+
+  - name: "Slayer: Mastermind"
+    id: boss-mastermind
+    description: "Defeat Mastermind."
+    icon: '🧠'
+    match: 'BATTLE WON: troop=(?:126|131) '
+
+  - name: "Slayer: Beekeeper"
+    id: boss-beekeeper
+    description: "Defeat Beekeeper."
+    icon: '🐝'
+    match: 'BATTLE WON: troop=(?:196|198|199) '
+
+  - name: "Slayer: Centaur"
+    id: boss-centaur
+    description: "Defeat Centaur."
+    icon: '🐎'
+    match: 'BATTLE WON: troop=(?:236|237) '
+
+  - name: "Slayer: Gull Bros"
+    id: boss-gull-bros
+    description: "Defeat Gull Bros."
+    icon: '🐦'
+    match: 'BATTLE WON: troop=(?:239) '
+
+  - name: "Slayer: Spank Tank"
+    id: boss-spank-tank
+    description: "Defeat Spank Tank."
+    icon: '🛢️'
+    match: 'BATTLE WON: troop=(?:137|138|139) '
+
+  - name: "Slayer: Irrational Obelisk"
+    id: boss-irrational-obelisk
+    description: "Defeat Irrational Obelisk."
+    icon: '🔺'
+    match: 'BATTLE WON: troop=(?:174) '
+
+  - name: "Slayer: Father Hugo"
+    id: boss-father-hugo
+    description: "Defeat Father Hugo."
+    icon: '⛪'
+    match: 'BATTLE WON: troop=(?:214) '
+
+  - name: "Slayer: Kaiser"
+    id: boss-kaiser
+    description: "Defeat Kaiser."
+    icon: '👑'
+    match: 'BATTLE WON: troop=(?:194) '
+    hidden: true
+
+  - name: "Slayer: Per'kele"
+    id: boss-perkele
+    description: "Defeat Per'kele."
+    icon: '🦅'
+    match: 'BATTLE WON: troop=(?:193) '
+    hidden: true
+
+  - name: "Slayer: Heartless One"
+    id: boss-heartless-one
+    description: "Defeat Heartless One."
+    icon: '💔'
+    match: 'BATTLE WON: troop=(?:207) '
+    hidden: true
+
+  - name: "Slayer: Moonless Beast"
+    id: boss-moonless-beast
+    description: "Defeat Moonless Beast."
+    icon: '🐺'
+    match: 'BATTLE WON: troop=(?:212|213) '
+    hidden: true
+
+  - name: "Slayer: Logic"
+    id: boss-logic
+    description: "Defeat Logic."
+    icon: '⚙️'
+    match: 'BATTLE WON: troop=(?:191|192|238) '
+    hidden: true
+
+  - name: "Slayer: Rher"
+    id: boss-rher
+    description: "Defeat Rher."
+    icon: '🌑'
+    match: 'BATTLE WON: troop=(?:219) '
+    hidden: true
+
+  - name: "Ending A"
+    id: ending-a
+    description: "Reach ending A."
+    icon: '🅰️'
+    any: ['SWITCH ON: switch=1440 ', 'PICTURE SHOWN: name=ending_text_A ']
+    hidden: true
+
+  - name: "Ending B"
+    id: ending-b
+    description: "Reach ending B."
+    icon: '🅱️'
+    any: ['SWITCH ON: switch=1439 ', 'PICTURE SHOWN: name=ending_text_B ']
+    hidden: true
+
+  - name: "Ending C"
+    id: ending-c
+    description: "Reach ending C."
+    icon: '©️'
+    any: ['SWITCH ON: switch=1438 ', 'PICTURE SHOWN: name=ending_text_C ']
+    hidden: true
+
+  - name: "Ending A, the Hard Way"
+    id: ending-a-hard
+    description: "Reach ending A in Hard mode."
+    icon: '🔥'
+    match: 'SWITCH ON: switch=1437 '
+    hidden: true
+
+  - name: "Ending B, the Hard Way"
+    id: ending-b-hard
+    description: "Reach ending B in Hard mode."
+    icon: '🔥'
+    match: 'SWITCH ON: switch=1436 '
+    hidden: true
+
+  - name: "Levi's Story"
+    id: story-levi
+    description: "Finish the game playing as Levi, the ex-soldier."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1428 ', 'PICTURE SHOWN: name=ending_exsoldier ']
+
+  - name: "Marina's Story"
+    id: story-marina
+    description: "Finish the game playing as Marina, the occultist."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1429 ', 'PICTURE SHOWN: name=ending_occultist ']
+
+  - name: "Daan's Story"
+    id: story-daan
+    description: "Finish the game playing as Daan, the doctor."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1430 ', 'PICTURE SHOWN: name=ending_doctor ']
+
+  - name: "Abella's Story"
+    id: story-abella
+    description: "Finish the game playing as Abella, the mechanic."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1431 ', 'PICTURE SHOWN: name=ending_mechanic ']
+
+  - name: "O'saa's Story"
+    id: story-osaa
+    description: "Finish the game playing as O'saa, the yellow mage."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1432 ', 'PICTURE SHOWN: name=ending_yellowmage ']
+
+  - name: "Olivia's Story"
+    id: story-olivia
+    description: "Finish the game playing as Olivia, the botanist."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1433 ', 'PICTURE SHOWN: name=ending_botanist ']
+
+  - name: "Marcoh's Story"
+    id: story-marcoh
+    description: "Finish the game playing as Marcoh, the thug."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1434 ', 'PICTURE SHOWN: name=ending_thug ']
+
+  - name: "Karin's Story"
+    id: story-karin
+    description: "Finish the game playing as Karin, the journalist."
+    icon: '📜'
+    any: ['SWITCH ON: switch=1435 ', 'PICTURE SHOWN: name=ending_journalist ']
+
+  - name: "All Roads Lead to the Moon"
+    description: "Reach endings A, B and C."
+    icon: '🌕'
+    all_of: [ending-a, ending-b, ending-c]
+    hidden: true
+
+  - name: "Eight Lives"
+    description: "Finish the game with all eight starting characters."
+    icon: '🏆'
+    all_of: [story-levi, story-marina, story-daan, story-abella, story-osaa, story-olivia, story-marcoh, story-karin]
+
+  - name: "Last Contestant Standing"
+    description: "Defeat all fourteen contestants in battle."
+    icon: '🩸'
+    all_of: [defeat-levi, defeat-marina, defeat-daan, defeat-abella, defeat-osaa, defeat-olivia, defeat-marcoh, defeat-karin, defeat-august, defeat-caligura, defeat-henryk, defeat-pav, defeat-tanaka, defeat-samarie]

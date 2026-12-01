@@ -39,6 +39,21 @@ achievements:
     match: 'SIGNAL RECEIVED'
 ```
 
+### State files (`snapshot: true`)
+
+Some games never write an event log but keep a **state file** they rewrite whole: a preferences
+file, an `.ini`, a Unity `Player.log` recreated at each launch. Add `snapshot: true` to the
+`game:` block and Ludodex re-reads the file from the start at every scan instead of following
+what was appended. Unlocked achievements stay unlocked; the progress of locked ones is recomputed
+from the file each time, so counters mean "currently in the file" (or "in one session" for a log
+recreated at launch). Resetting such a pack only lasts until the next scan, which reads the
+file again. Examples: `wesnoth`, `kotor`, `daggerfall-unity`.
+
+### Untested packs
+
+A pack written from the game data but never played with says so in its `description`
+(`UNTESTED: …`) and at the top of its YAML. Remove the mention once someone has checked it in game.
+
 ## Rules
 
 Each achievement has **one** main rule, plus optional modifiers. Patterns are Python regular

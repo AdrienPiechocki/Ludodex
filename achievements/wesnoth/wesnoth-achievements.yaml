@@ -1,0 +1,186 @@
+game:
+  name: "Battle for Wesnoth"
+  aliases: ["Wesnoth"]
+  steam_appid: 599390
+  description: "UNTESTED: reads the campaigns Wesnoth 1.18 records as completed in its preferences file. No mod needed."
+  log: "~/.config/wesnoth/preferences (Wesnoth 1.18 on Linux)"
+  snapshot: true
+
+# Battle for Wesnoth achievements for Ludodex — no mod required.
+#
+# ⚠️ UNTESTED. Written for Wesnoth 1.18.8 (Steam) from its campaign data, never
+# checked against a real preferences file yet.
+#
+# The "log" is Wesnoth's preferences file. The game rewrites it whole, hence
+# `snapshot: true` (Ludodex re-reads it from the start each time). Every
+# completed campaign is stored as:
+#   [completed_campaigns]
+#       [campaign]
+#           difficulty_levels="EASY,HARD"
+#           name="Heir_To_The_Throne"
+#       [/campaign]
+# Attributes are written in alphabetical order, so difficulty_levels comes
+# before name: the difficulty achievements are sequences reset at [/campaign].
+
+achievements:
+
+  - name: "Battle Training"
+    id: campaign-tutorial
+    description: "Complete Battle Training."
+    icon: '🎓'
+    match: '^\s*name="?Tutorial"?\s*$'
+
+  - name: "Heir to the Throne"
+    id: campaign-heir-to-the-throne
+    description: "Complete Heir to the Throne."
+    icon: '👑'
+    match: '^\s*name="?Heir_To_The_Throne"?\s*$'
+
+  - name: "The South Guard"
+    id: campaign-the-south-guard
+    description: "Complete The South Guard."
+    icon: '🛡️'
+    match: '^\s*name="?The_South_Guard"?\s*$'
+
+  - name: "A Tale of Two Brothers"
+    id: campaign-two-brothers
+    description: "Complete A Tale of Two Brothers."
+    icon: '🤝'
+    match: '^\s*name="?Two_Brothers"?\s*$'
+
+  - name: "The Rise of Wesnoth"
+    id: campaign-the-rise-of-wesnoth
+    description: "Complete The Rise of Wesnoth."
+    icon: '🏰'
+    match: '^\s*name="?The_Rise_of_Wesnoth"?\s*$'
+
+  - name: "Liberty"
+    id: campaign-liberty
+    description: "Complete Liberty."
+    icon: '🗽'
+    match: '^\s*name="?Liberty"?\s*$'
+
+  - name: "Eastern Invasion"
+    id: campaign-eastern-invasion
+    description: "Complete Eastern Invasion."
+    icon: '🌄'
+    match: '^\s*name="?eastern_invasion"?\s*$'
+
+  - name: "Northern Rebirth"
+    id: campaign-northern-rebirth
+    description: "Complete Northern Rebirth."
+    icon: '⛏️'
+    match: '^\s*name="?Northern_Rebirth"?\s*$'
+
+  - name: "The Sceptre of Fire"
+    id: campaign-sceptre-of-fire
+    description: "Complete The Sceptre of Fire."
+    icon: '🔥'
+    match: '^\s*name="?Sceptre_of_Fire"?\s*$'
+
+  - name: "The Hammer of Thursagan"
+    id: campaign-the-hammer-of-thursagan
+    description: "Complete The Hammer of Thursagan."
+    icon: '🔨'
+    match: '^\s*name="?The_Hammer_of_Thursagan"?\s*$'
+
+  - name: "Son of the Black-Eye"
+    id: campaign-son-of-the-black-eye
+    description: "Complete Son of the Black-Eye."
+    icon: '👁️'
+    match: '^\s*name="?Son_of_the_Black\-Eye"?\s*$'
+
+  - name: "Legend of Wesmere"
+    id: campaign-low
+    description: "Complete Legend of Wesmere."
+    icon: '🌳'
+    match: '^\s*name="?LOW"?\s*$'
+
+  - name: "Descent into Darkness"
+    id: campaign-descent-into-darkness
+    description: "Complete Descent into Darkness."
+    icon: '💀'
+    match: '^\s*name="?Descent_into_Darkness"?\s*$'
+
+  - name: "Dead Water"
+    id: campaign-dead-water
+    description: "Complete Dead Water."
+    icon: '🌊'
+    match: '^\s*name="?Dead_Water"?\s*$'
+
+  - name: "Delfador’s Memoirs"
+    id: campaign-delfadors-memoirs
+    description: "Complete Delfador’s Memoirs."
+    icon: '📜'
+    match: '^\s*name="?Delfadors_Memoirs"?\s*$'
+
+  - name: "Under the Burning Suns"
+    id: campaign-under-the-burning-suns
+    description: "Complete Under the Burning Suns."
+    icon: '☀️'
+    match: '^\s*name="?Under_the_Burning_Suns"?\s*$'
+
+  - name: "Secrets of the Ancients"
+    id: campaign-secretsoftheancients
+    description: "Complete Secrets of the Ancients."
+    icon: '⚗️'
+    match: '^\s*name="?SecretsoftheAncients"?\s*$'
+
+  - name: "Winds of Fate"
+    id: campaign-winds-of-fate
+    description: "Complete Winds of Fate."
+    icon: '🐉'
+    match: '^\s*name="?Winds_of_Fate"?\s*$'
+
+  - name: "Seasoned Commander"
+    description: "Complete 5 campaigns (Battle Training excluded)."
+    icon: '🎖️'
+    any_of: [campaign-heir-to-the-throne, campaign-the-south-guard, campaign-two-brothers, campaign-the-rise-of-wesnoth, campaign-liberty, campaign-eastern-invasion, campaign-northern-rebirth, campaign-sceptre-of-fire, campaign-the-hammer-of-thursagan, campaign-son-of-the-black-eye, campaign-low, campaign-descent-into-darkness, campaign-dead-water, campaign-delfadors-memoirs, campaign-under-the-burning-suns, campaign-secretsoftheancients, campaign-winds-of-fate]
+    count: 5
+
+  - name: "Hero of the Great Continent"
+    description: "Complete 10 campaigns (Battle Training excluded)."
+    icon: '🏅'
+    any_of: [campaign-heir-to-the-throne, campaign-the-south-guard, campaign-two-brothers, campaign-the-rise-of-wesnoth, campaign-liberty, campaign-eastern-invasion, campaign-northern-rebirth, campaign-sceptre-of-fire, campaign-the-hammer-of-thursagan, campaign-son-of-the-black-eye, campaign-low, campaign-descent-into-darkness, campaign-dead-water, campaign-delfadors-memoirs, campaign-under-the-burning-suns, campaign-secretsoftheancients, campaign-winds-of-fate]
+    count: 10
+
+  - name: "Chronicler of Wesnoth"
+    description: "Complete every mainline campaign."
+    icon: '📚'
+    all_of: [campaign-heir-to-the-throne, campaign-the-south-guard, campaign-two-brothers, campaign-the-rise-of-wesnoth, campaign-liberty, campaign-eastern-invasion, campaign-northern-rebirth, campaign-sceptre-of-fire, campaign-the-hammer-of-thursagan, campaign-son-of-the-black-eye, campaign-low, campaign-descent-into-darkness, campaign-dead-water, campaign-delfadors-memoirs, campaign-under-the-burning-suns, campaign-secretsoftheancients, campaign-winds-of-fate]
+
+  - name: "Veteran"
+    description: "Complete a campaign on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name=']
+    reset_on: '\[/campaign\]'
+
+  - name: "Nightmare Walker"
+    description: "Complete a campaign on Nightmare."
+    icon: '😈'
+    sequence: ['^\s*difficulty_levels="?[^"]*\bNIGHTMARE\b', '^\s*name=']
+    reset_on: '\[/campaign\]'
+
+  - name: "Heir to the Throne, the Hard Way"
+    description: "Complete Heir to the Throne on Hard or Nightmare."
+    icon: '👑'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Heir_To_The_Throne"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "The Rise of Wesnoth, the Hard Way"
+    description: "Complete The Rise of Wesnoth on Hard or Nightmare."
+    icon: '🏰'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?The_Rise_of_Wesnoth"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Eastern Invasion, the Hard Way"
+    description: "Complete Eastern Invasion on Hard or Nightmare."
+    icon: '🌄'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?eastern_invasion"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Northern Rebirth, the Hard Way"
+    description: "Complete Northern Rebirth on Hard or Nightmare."
+    icon: '⛏️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Northern_Rebirth"?\s*$']
+    reset_on: '\[/campaign\]'

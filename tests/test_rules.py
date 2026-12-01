@@ -178,3 +178,30 @@ def test_lint_and_header():
     w = rules.lint(data)
     assert any("cuont" in x for x in w) and any("ligne vide" in x for x in w)
     assert rules.parse_header(data) == {"name": "G", "steam_appid": 42, "aliases": ["g"]}
+
+
+def test_snapshot_header_rescans_whole_file(tmp_path):
+    """`snapshot: true` : un fichier d'état réécrit en entier est relu depuis le début."""
+    import sqlite3
+    from core import tracker
+    from core.migrations import migrate
+    y = tmp_path / "s.yaml"
+    y.write_text("game:\n  name: S\n  snapshot: true\nachievements:\n"
+                 "  - name: Done\n    match: 'name=\"B\"'\n"
+                 "  - name: Two\n    match: 'name='\n    count: 2\n", encoding="utf-8")
+    log = tmp_path / "prefs"
+    log.write_text('name="A"\n', encoding="utf-8")
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    migrate(con)
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'x', 'S')").lastrowid
+    tracker.set_tracker(con, gid, y, log)
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["two"]["progress"] == 1 and not st["done"]["done"]
+    # réécrit en entier, même début : un suivi « append » ne relirait que la fin
+    log.write_text('name="A"\nname="B"\n', encoding="utf-8")
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["done"]["done"] and st["two"]["done"]
+    log.write_text('name="A"\n', encoding="utf-8")
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["done"]["done"]                       # débloqué : le reste

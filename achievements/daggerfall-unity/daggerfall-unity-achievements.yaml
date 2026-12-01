@@ -1,0 +1,176 @@
+game:
+  name: "Daggerfall Unity"
+  aliases: ["The Elder Scrolls II: Daggerfall", "Daggerfall", "Daggerfall Unity - GOG Cut"]
+  description: "UNTESTED: follows the main quest through the lines Daggerfall Unity already writes in its Player.log. No mod needed."
+  log: "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
+  snapshot: true
+
+# Daggerfall Unity achievements for Ludodex — no mod required.
+#
+# ⚠️ UNTESTED. Written from the quest scripts shipped with Daggerfall Unity
+# (StreamingAssets/Quests) and the messages of Assembly-CSharp.dll, never
+# checked against a real playthrough.
+#
+# Daggerfall Unity logs "Parsing quest S0000xxx" whenever a quest starts. Main
+# quest stages are the S0000xxx quests, chained by the game in story order, so
+# each achievement means "this part of the main quest has begun".
+#
+# Player.log is recreated at every launch (the previous one becomes
+# Player-prev.log), hence `snapshot: true`: unlocked achievements stay
+# unlocked; the "in one session" counters start over with each launch.
+
+achievements:
+
+  - name: "A Letter from Brisienna"
+    id: mq-977
+    description: "Begin the main quest «Curse of Daggerfall»."
+    icon: '📜'
+    match: 'quest S0000977\b'
+
+  - name: "The Missing Prince"
+    id: mq-001
+    description: "Begin the main quest «Missing Prince»."
+    icon: '🤴'
+    match: 'quest S0000001\b'
+
+  - name: "Leverage"
+    id: mq-002
+    description: "Begin the main quest «Blackmailing Prince Helseth»."
+    icon: '🗝️'
+    match: 'quest S0000002\b'
+
+  - name: "Jailbreak"
+    id: mq-003
+    description: "Begin the main quest «Freeing Medora»."
+    icon: '⛓️'
+    match: 'quest S0000003\b'
+
+  - name: "Wedding Bells"
+    id: mq-004
+    description: "Begin the main quest «Morgiah's Wedding»."
+    icon: '💍'
+    match: 'quest S0000004\b'
+
+  - name: "Mad Nulfaga"
+    id: mq-005
+    description: "Begin the main quest «Concern for Nulfaga»."
+    icon: '🔮'
+    match: 'quest S0000005\b'
+
+  - name: "Elysana's Robe"
+    id: mq-006
+    description: "Begin the main quest «Elysana's Robe»."
+    icon: '👘'
+    match: 'quest S0000006\b'
+
+  - name: "Moonlit Hunt"
+    id: mq-007
+    description: "Begin the main quest «The Werebeast»."
+    icon: '🐺'
+    match: 'quest S0000007\b'
+
+  - name: "Betrayed"
+    id: mq-009
+    description: "Begin the main quest «Elysana's Betrayal»."
+    icon: '🗡️'
+    match: 'quest S0000009\b'
+
+  - name: "The Blades"
+    id: mq-010
+    description: "Begin the main quest «Stronghold of the Blades»."
+    icon: '⚔️'
+    match: 'quest S0000010\b'
+
+  - name: "Barenziah's Book"
+    id: mq-011
+    description: "Begin the main quest «Barenziah's Book»."
+    icon: '📖'
+    match: 'quest S0000011\b'
+
+  - name: "The Emperor's Courier"
+    id: mq-012
+    description: "Begin the main quest «The Emperor's Courier»."
+    icon: '✉️'
+    match: 'quest S0000012\b'
+
+  - name: "Mynisera's Letters"
+    id: mq-013
+    description: "Begin the main quest «Mynisera's Letters»."
+    icon: '💌'
+    match: 'quest S0000013\b'
+
+  - name: "Lysandus' Revenge"
+    id: mq-015
+    description: "Begin the main quest «Lysandus' Revenge»."
+    icon: '👻'
+    match: 'quest S0000015\b'
+
+  - name: "The Painting"
+    id: mq-017
+    description: "Begin the main quest «Wayrest Painting»."
+    icon: '🖼️'
+    match: 'quest S0000017\b'
+
+  - name: "Restful Death"
+    id: mq-018
+    description: "Begin the main quest «Dust of Restful Death»."
+    icon: '⚱️'
+    match: 'quest S0000018\b'
+
+  - name: "The Orcish Treaty"
+    id: mq-020
+    description: "Begin the main quest «Orcish Treaty»."
+    icon: '🪓'
+    match: 'quest S0000020\b'
+
+  - name: "A Lich's Soul"
+    id: mq-021
+    description: "Begin the main quest «Lich's Soul»."
+    icon: '💀'
+    match: 'quest S0000021\b'
+
+  - name: "The Revelation"
+    id: mq-022
+    description: "Begin the main quest «Lysandus' Revelation»."
+    icon: '🕯️'
+    match: 'quest S0000022\b'
+    hidden: true
+
+  - name: "Mantella"
+    id: mq-988
+    description: "Begin the main quest «Mantella Revealed»."
+    icon: '💎'
+    match: 'quest S0000988\b'
+    hidden: true
+
+  - name: "The Totem of Tiber Septim"
+    id: mq-008
+    description: "Begin the main quest «Who Gets the Totem»."
+    icon: '🗿'
+    match: 'quest S0000008\b'
+    hidden: true
+
+  - name: "Journey to Aetherius"
+    id: mq-016
+    description: "Begin the main quest «Journey to Aetherius»."
+    icon: '🌌'
+    match: 'quest S0000016\b'
+    hidden: true
+
+  - name: "Agent of the Emperor"
+    description: "Begin ten main quest stages."
+    icon: '🦅'
+    any_of: [mq-977, mq-001, mq-002, mq-003, mq-004, mq-005, mq-006, mq-007, mq-009, mq-010, mq-011, mq-012, mq-013, mq-015, mq-017, mq-018, mq-020, mq-021, mq-022, mq-988, mq-008, mq-016]
+    count: 10
+
+  - name: "Wanderer of the Iliac Bay"
+    description: "Cross 50 different map cells in a single session."
+    icon: '🧭'
+    distinct: 'Entering new map pixel (X=\d+, Y=\d+)'
+    count: 50
+
+  - name: "In Demand"
+    description: "Be offered 10 guild quests in a single session."
+    icon: '🛡️'
+    match: 'Offering quest \S+ from Guild'
+    count: 10

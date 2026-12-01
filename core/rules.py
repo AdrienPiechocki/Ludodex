@@ -36,7 +36,8 @@ PRIMARY = LINE_OPS + META_OPS
 MODIFIERS = ("exclude", "reset_on", "requires", "count", "case_insensitive")
 COMMON = ("id", "name", "description", "icon", "hidden")
 KNOWN_KEYS = frozenset(PRIMARY + MODIFIERS + COMMON)
-HEADER_KEYS = ("name", "steam_appid", "aliases", "author", "version", "language", "log", "mod", "description", "url")
+HEADER_KEYS = ("name", "steam_appid", "aliases", "author", "version", "language", "log", "mod", "description", "url",
+               "snapshot")
 
 
 def slug(name):
@@ -242,6 +243,10 @@ def parse_header(data):
                 v = int(v)
             except (TypeError, ValueError):
                 continue
+        elif k == "snapshot":
+            # Le « log » est un fichier d'état que le jeu RÉÉCRIT en entier
+            # (préférences, sauvegarde texte…) : relu depuis le début à chaque scan.
+            v = v is True or str(v).strip().lower() in ("1", "true", "yes")
         else:
             v = str(v)
         out[k] = v
