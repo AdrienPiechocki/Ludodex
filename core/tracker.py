@@ -149,8 +149,8 @@ def tracked_games(con):
 
 
 def achievement_games(con):
-    """[(id, nom, has_tracker, has_ra, has_steam)] des jeux ayant un suivi YAML,
-    un lien RA ou des succès Steam en cache.
+    """[(id, nom, has_tracker, has_ra, has_steam, has_gog)] des jeux ayant un suivi
+    YAML, un lien RA ou des succès Steam/GOG en cache.
 
     Sert à la liste de gauche de la page « Achievements » : un jeu apparaît s'il a un
     fichier de log suivi, et/ou un lien vers un jeu RetroAchievements, et/ou des
@@ -162,15 +162,16 @@ def achievement_games(con):
     YAML, eux, restent : leurs succès locaux ne dépendent d'aucune synchro."""
     from .ra import ra_linked_games, ra_enabled  # import local : évite un cycle de chargement
     from .steam import steam_enabled
+    from .gog import gog_enabled
     info = {}
     for gid, name, _yaml, _log in tracked_games(con):
-        info[gid] = [name, True, False, False]
+        info[gid] = [name, True, False, False, False]
     if ra_enabled(con):
         for gid, _ra in ra_linked_games(con):
             row = con.execute("SELECT name FROM games WHERE id=?", (gid,)).fetchone()
             if row is None:
                 continue
-            entry = info.setdefault(gid, [row["name"], False, False, False])
+            entry = info.setdefault(gid, [row["name"], False, False, False, False])
             entry[2] = True
     if steam_enabled(con):
         # Seuls les jeux dont le cache n'est pas vide comptent : un jeu Steam
@@ -178,9 +179,15 @@ def achievement_games(con):
         for r in con.execute("SELECT g.id, g.name FROM games g WHERE g.source='steam' "
                              "AND EXISTS (SELECT 1 FROM steam_achievements s "
                              "WHERE s.game_id=g.id)"):
-            entry = info.setdefault(r["id"], [r["name"], False, False, False])
+            entry = info.setdefault(r["id"], [r["name"], False, False, False, False])
             entry[3] = True
-    return sorted(((gid, v[0], v[1], v[2], v[3]) for gid, v in info.items()),
+    if gog_enabled(con):
+        for r in con.execute("SELECT g.id, g.name FROM games g WHERE g.source='heroic' "
+                             "AND EXISTS (SELECT 1 FROM gog_achievements s "
+                             "WHERE s.game_id=g.id)"):
+            entry = info.setdefault(r["id"], [r["name"], False, False, False, False])
+            entry[4] = True
+    return sorted(((gid, v[0], v[1], v[2], v[3], v[4]) for gid, v in info.items()),
                   key=lambda t: t[1].lower())
 
 
@@ -188,13 +195,13 @@ def achievement_games(con):
 # L'ordre de la tuple EST l'ordre du menu (les libellés la suivent, index pour
 # index) : « name » (le tri par défaut) ouvre la liste à l'indice 0
 ACH_GAME_SORTS = ("name", "name_desc", "completion")
-ACH_GAME_SOURCES = ("all", "ra", "steam", "custom")
+ACH_GAME_SOURCES = ("all", "ra", "steam", "gog", "custom")
 
 
 def filter_sort_game_rows(rows, comp, sort="name", source="all"):
     """Liste de gauche des succès : filtre par source, puis tri.
 
-    `rows` : (gid, nom, a_un_suivi, a_un_lien_ra, a_du_steam) — la sortie d'
+    `rows` : (gid, nom, a_un_suivi, a_un_lien_ra, a_du_steam, a_du_gog) — la sortie d'
     `achievement_games()`. Un jeu multi-sources est retenu pour CHACUNE de ses
     sources ; le filtre « all » garde tout le monde.
 
@@ -208,7 +215,7 @@ def filter_sort_game_rows(rows, comp, sort="name", source="all"):
     if source not in ACH_GAME_SOURCES:
         source = "all"
     if source != "all":
-        idx = {"ra": 3, "steam": 4, "custom": 2}[source]
+        idx = {"ra": 3, "steam": 4, "gog": 5, "custom": 2}[source]
         rows = [r for r in rows if r[idx]]
     if sort == "completion":
         # Le TAUX (done/total) décide, jamais la somme brute des réussites :
@@ -299,8 +306,10 @@ def completion(con, gid):
             total += len(defs)
     from .ra import ra_enabled  # import local : évite un cycle de chargement
     from .steam import steam_enabled
+    from .gog import gog_enabled
     for table, on in (("ra_achievements", ra_enabled(con)),       # noms figés du module,
-                      ("steam_achievements", steam_enabled(con))):  # jamais de saisie utilisateur
+                      ("steam_achievements", steam_enabled(con)),  # jamais de saisie utilisateur
+                      ("gog_achievements", gog_enabled(con))):
         if not on:
             continue
         r = con.execute(f"SELECT COUNT(*) AS n, COALESCE(SUM(earned_at > 0), 0) AS k "
@@ -324,8 +333,10 @@ def completions(con):
             if defs else [0.0, 0]
     from .ra import ra_enabled  # import local : évite un cycle de chargement
     from .steam import steam_enabled
+    from .gog import gog_enabled
     for table, on in (("ra_achievements", ra_enabled(con)),
-                      ("steam_achievements", steam_enabled(con))):
+                      ("steam_achievements", steam_enabled(con)),
+                      ("gog_achievements", gog_enabled(con))):
         if not on:
             continue
         rows = con.execute(f"SELECT game_id, COUNT(*) AS n, COALESCE(SUM(earned_at > 0), 0) AS k "
@@ -344,7 +355,9 @@ def watch_paths(con, gid):
       - suivi YAML → son log ;
       - jeu importé par RetroArch (sucés RetroAchievements) → le fichier de
         runtime `.lrtl` que RetroArch met à jour en jouant ;
-      - jeu Steam → son `appmanifest_<appid>.acf`, où Steam écrit `LastPlayed`.
+      - jeu Steam → son `appmanifest_<appid>.acf`, où Steam écrit `LastPlayed` ;
+      - jeu GOG (Heroic) → `store/timestamp.json` de Heroic, réécrit au lancement
+        et à la fermeture d'un jeu.
     Renvoie [] s'il n'y a rien à surveiller pour ce jeu."""
     from .importers import runtime_path_for  # import local : évite un cycle
     from .steam import appmanifest_path
@@ -363,6 +376,11 @@ def watch_paths(con, gid):
         am = appmanifest_path(g["ext_id"])
         if am and am not in out:
             out.append(am)
+    if g["source"] == "heroic" and g["ext_id"].isdigit():
+        from .gog import heroic_timestamps
+        ts = heroic_timestamps()
+        if ts and str(ts) not in map(str, out):
+            out.append(ts)
     return out
 
 
@@ -413,7 +431,7 @@ class LogWatcher:
         Succès) : y figurent les jeux à log YAML — et aussi les jeux reliés à
         RetroAchievements, dont la partie se repère sur le runtime `.lrtl`."""
         out, alive = [], set()
-        for gid, _name, _has_tracker, _has_ra, _has_steam in achievement_games(con):
+        for gid, _name, _has_tracker, _has_ra, _has_steam, _has_gog in achievement_games(con):
             alive.add(gid)
             fp = log_fingerprint(con, gid)
             prev = self._prev.get(gid)
@@ -446,7 +464,9 @@ def scan(con, gid, now=None):
     if cfg is None:
         return None
     yaml_path, log_path = cfg
-    defs = load_tracker(yaml_path)
+    data_yaml = read_tracker_file(yaml_path)
+    defs = load_defs(data_yaml)
+    snapshot = bool(rules.parse_header(data_yaml).get("snapshot"))
     now = time.time() if now is None else now
     fp = _yaml_fingerprint(yaml_path)
 
@@ -463,8 +483,8 @@ def scan(con, gid, now=None):
         prefix = f.read(min(4096, size)).decode("latin-1")
         # Position produite par un autre YAML : elle ne dit plus rien de ce fichier.
         changed = row is not None and row["yaml"] != fp
-        if row is None or not keep or row["offset"] > size or changed:
-            start = 0  # premier scan, log réécrit, tronqué ou YAML différent
+        if row is None or not keep or row["offset"] > size or changed or snapshot:
+            start = 0  # premier scan, log réécrit, tronqué, YAML différent ou fichier d'état
         else:
             start = row["offset"]
         f.seek(start)
@@ -476,6 +496,13 @@ def scan(con, gid, now=None):
     rows = {r["ach_id"]: r for r in con.execute(
         "SELECT ach_id, count, unlocked_at, seen_patterns, state FROM achievements WHERE game_id=?", (gid,))}
     states = {d["id"]: rules.load_state(d, rows.get(d["id"])) for d in defs}
+    if snapshot:
+        # Fichier d'état relu en entier : la progression des succès encore
+        # verrouillés repart de ce que dit le fichier (sinon chaque relecture
+        # additionnerait). Un succès débloqué le reste.
+        for d in defs:
+            if not states[d["id"]]["unlocked_at"]:
+                states[d["id"]] = rules.new_state()
     rules.run(defs, states, data.decode("utf-8", "replace").splitlines(), now)
 
     for d in defs:

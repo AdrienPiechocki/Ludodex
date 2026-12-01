@@ -68,6 +68,7 @@ class AchievementsMixin:
         self._ach_state = []          # succès du jeu courant AVANT tri/filtre
         self._ra_state = []           # idem pour les succès RetroAchievements
         self._steam_state = []        # idem pour les succès Steam
+        self._gog_state = []          # idem pour les succès GOG
         self._ach_ra_linked = False
         self._ach_show_hidden = P.show_hidden(self.con)  # réglage global des succès cachés
         self._ach_watcher = None      # LogWatcher : détecte les logs en cours d'écriture
@@ -217,8 +218,9 @@ class AchievementsMixin:
             fait_scan = self._scan_tracked(gid)        # les trois doivent tourner
             fait_ra = self._sync_ra_played(gid)         # (pas de `or` : court-circuit)
             fait_steam = self._sync_steam_played(gid)
+            fait_gog = self._sync_gog_played(gid)
             nouveaux = self._unlocked_snapshot(gid) - avant
-            touche = fait_scan or fait_ra or fait_steam
+            touche = fait_scan or fait_ra or fait_steam or fait_gog
             if nouveaux:
                 g = self.con.execute("SELECT name FROM games WHERE id=?", (gid,)).fetchone()
                 self.toasts.add_toast(Adw.Toast.new(tr("{n} new achievement(s) unlocked in {game}",
@@ -238,8 +240,10 @@ class AchievementsMixin:
             "SELECT ach_id FROM achievements WHERE game_id=? AND unlocked_at>0", (gid,))}
         out |= {("ra", r["ach_id"]) for r in self.con.execute(
             "SELECT ach_id FROM ra_achievements WHERE game_id=? AND earned_at>0", (gid,))}
-        return out | {("steam", r["ach_id"]) for r in self.con.execute(
+        out |= {("steam", r["ach_id"]) for r in self.con.execute(
             "SELECT ach_id FROM steam_achievements WHERE game_id=? AND earned_at>0", (gid,))}
+        return out | {("gog", r["ach_id"]) for r in self.con.execute(
+            "SELECT ach_id FROM gog_achievements WHERE game_id=? AND earned_at>0", (gid,))}
 
     def _scan_tracked(self, gid):
         """Relit le log YAML du jeu. Renvoie True si le scan a tourné.
@@ -280,6 +284,21 @@ class AchievementsMixin:
         try:
             P.sync_steam_game(self.con, gid)
         except (P.SteamError, OSError):
+            return False
+        return True
+
+    def _sync_gog_played(self, gid):
+        """Synchronise les succès GOG d'un jeu Heroic en train d'être joué.
+
+        Le signal est `store/timestamp.json` de Heroic, commun à TOUS ses jeux :
+        on ne synchronise donc que les jeux déjà présents dans le cache GOG
+        (ceux de la liste), et sans session GOG on ne tente rien."""
+        if (not P.gog_enabled(self.con) or P.gog_product(self.con, gid) is None
+                or not P.gog_logged_in(self.con) or not P.has_gog(self.con, gid)):
+            return False
+        try:
+            P.sync_gog_game(self.con, gid)
+        except (P.GogError, OSError):
             return False
         return True
 
@@ -375,7 +394,7 @@ class AchievementsMixin:
             cand = [g for g in tous if not q or q in g[1].casefold()]
             games = P.filter_sort_game_rows(cand, compl, self.ach_game_sort,
                                             self.ach_game_source)
-            for gid, name, _has_tracker, _has_ra, _has_steam in games:
+            for gid, name, _has_tracker, _has_ra, _has_steam, _has_gog in games:
                 row = Adw.ActionRow(title=GLib.markup_escape_text(name))
                 row._gid = gid
                 self._ach_bar(row, *compl.get(gid, (0.0, 0)))   # barre SOUS le nom
@@ -427,8 +446,8 @@ class AchievementsMixin:
     def _ach_menu_labels(kind):
         """Libellés complets des choix — vivent DANS le menu, pas dans l'en-tête."""
         if kind == "source":
-            return [tr("All sources"), tr("RetroAchievements"), tr("Steam"),
-                    tr("Custom achievements")]
+            return [tr("All sources"), tr("RetroAchievements"), tr("Steam"), "GOG",
+                    tr("Custom achievements")]  # l'ordre suit ACH_GAME_SOURCES
         return [tr("Name A→Z"), tr("Name Z→A"), tr("Completion")]  # l'ordre suit ACH_GAME_SORTS
 
     def _refill_ach_menu(self, btn):
@@ -523,12 +542,16 @@ class AchievementsMixin:
         self._ach_ra_linked = ra_on and P.linked(self.con, gid) is not None
         self._steam_state = P.steam_achievements(self.con, gid) \
             if P.steam_enabled(self.con) else []
+        self._gog_state = P.gog_achievements(self.con, gid) \
+            if P.gog_enabled(self.con) else []
         # Le compteur affiché sous le titre additionne les TROIS sources : un jeu
         # affiche son nombre au même endroit, d'où que viennent ses succès.
         done = sum(1 for a in self._ach_state if a["done"]) \
             + sum(1 for a in self._ra_state if a["earned_at"]) \
-            + sum(1 for a in self._steam_state if a["earned_at"])
-        total = len(self._ach_state) + len(self._ra_state) + len(self._steam_state)
+            + sum(1 for a in self._steam_state if a["earned_at"]) \
+            + sum(1 for a in self._gog_state if a["earned_at"])
+        total = len(self._ach_state) + len(self._ra_state) + len(self._steam_state) \
+            + len(self._gog_state)
         if total:
             self.ach_subtitle.set_text(tr("{done}/{total} unlocked", done=done, total=total))
             self.ach_subtitle.set_visible(True)
@@ -558,6 +581,10 @@ class AchievementsMixin:
             P.filter_achievements(self._steam_state, self.ach_filter, self.ach_query,
                                   show_hidden=self._ach_show_hidden),
             self.ach_sort, show_hidden=self._ach_show_hidden)
+        gog_rows = P.sort_achievements(
+            P.filter_achievements(self._gog_state, self.ach_filter, self.ach_query,
+                                  show_hidden=self._ach_show_hidden),
+            self.ach_sort, show_hidden=self._ach_show_hidden)
         if self._ach_error:
             self._ach_group = self._new_ach_group()
             self._add_game_error(self._ach_name, self._ach_error)
@@ -575,13 +602,15 @@ class AchievementsMixin:
             self._append_ra_section(gid, [], empty=True)
         if steam_rows:
             self._append_cached_rows(steam_rows)
-        rendered = (bool(local) or bool(ra_rows) or bool(steam_rows)
+        if gog_rows:
+            self._append_cached_rows(gog_rows)
+        rendered = (bool(local) or bool(ra_rows) or bool(steam_rows) or bool(gog_rows)
                     or (self._ach_ra_linked and not self._ra_state))
         if not rendered:
             self._ach_group = self._new_ach_group()
             # distingue « rien pour ce jeu » de « tout est masqué par le filtre »
             msg = (tr("no achievement matches the filter")
-                   if (self._ach_state or self._ra_state or self._steam_state)
+                   if (self._ach_state or self._ra_state or self._steam_state or self._gog_state)
                    else tr("no achievements for this game"))
             self._add_game_error(self._ach_name, msg)
 
@@ -675,6 +704,11 @@ class AchievementsMixin:
                 P.sync_steam_game(self.con, gid)
             except (P.SteamError, OSError) as e:
                 self.toasts.add_toast(Adw.Toast.new(str(e)))
+        if P.gog_enabled(self.con) and P.gog_product(self.con, gid) is not None:
+            try:
+                P.sync_gog_game(self.con, gid)
+            except (P.GogError, OSError) as e:
+                self.toasts.add_toast(Adw.Toast.new(str(e)))
         self._show_ach_game(gid)
 
     def _add_game_error(self, name, message):
@@ -753,6 +787,9 @@ class AchievementsMixin:
         elif P.has_steam(self.con, gid):
             retirer, corps = True, tr('"{name}" is only followed through Steam. Its '
                                       'achievements will be removed from this list.', name=name)
+        elif P.has_gog(self.con, gid):
+            retirer, corps = True, tr('"{name}" is only followed through GOG. Its '
+                                      'achievements will be removed from this list.', name=name)
         else:
             retirer, corps = False, corps_reset    # ni log ni cache : rien à retirer
         action = "remove" if retirer else "reset"
@@ -783,6 +820,7 @@ class AchievementsMixin:
             return
         P.unlink(self.con, gid)         # dissocie du compte ET purge le cache RA
         P.forget_steam(self.con, gid)   # et le cache Steam téléchargé, s'il y en a un
+        P.forget_gog(self.con, gid)     # idem pour GOG
         if self.ach_game_id == gid:
             self.ach_game_id = None
         self._refresh_achievements()
@@ -869,10 +907,14 @@ class AchievementsMixin:
             status.set_text(tr("{n} game(s)", n=len(hits)) if hits else tr("No shared file for this game yet"))
             for e in hits[:60]:
                 sub = tr("{n} achievements", n=e["count"])
+                if str(e.get("description") or "").upper().startswith("UNTESTED"):
+                    sub = "⚠️ " + tr("Untested") + " · " + sub   # écrit d'après les données, jamais joué
                 if e.get("log"):
                     sub += " · " + e["log"]
                 row = Adw.ActionRow(title=GLib.markup_escape_text(e["name"]),
                                     subtitle=GLib.markup_escape_text(sub), subtitle_lines=2)
+                if e.get("description"):
+                    row.set_tooltip_text(e["description"])
                 if e["id"] in have:
                     row.add_prefix(Gtk.Image(icon_name="object-select-symbolic", css_classes=["success"]))
                 if e.get("extras"):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""keystore.py — clés API Steam et RetroAchievements, hors de la base.
+"""keystore.py — clés API Steam et RetroAchievements (et session GOG), hors de la base.
 
 Chaque clé vit dans son propre fichier du dossier de données (`steam.key`, `ra.key`), lisible
 par l'utilisateur seul (0600), comme `steamgriddb.key` et `igdb.key`. La base (`games.db`) peut
@@ -11,7 +11,7 @@ Les bases créées par les versions précédentes gardaient ces clés dans la ta
 import os
 
 # nom du réglage historique -> fichier
-FILES = {"steam_api_key": "steam.key", "ra_key": "ra.key"}
+FILES = {"steam_api_key": "steam.key", "ra_key": "ra.key", "gog_refresh": "gog.key"}
 
 
 def _dir():

@@ -29,6 +29,8 @@ class SettingsMixin:
         self._ra_sync_row = self._ra_enabled_sw = None   # groupes réouvrables à l'identique
         self._steam_key_row = self._steam_id_row = None
         self._steam_sync_row = self._steam_enabled_sw = self._steam_sync_btn = None
+        self._gog_account_row = self._gog_code_row = self._gog_sync_row = None
+        self._gog_enabled_sw = self._gog_sync_btn = self._gog_login_btn = None
         self._notes_group = self._notes_font_spin = None   # curseur réaffiché à l'identique
         self._settings_stack = self._settings_switcher = self._settings_overlay = None
 
@@ -300,6 +302,40 @@ class SettingsMixin:
             self._steam_sync_btn = st_key_row, st_id_row, st_sync_row, st_sync_btn
         page.add(st_group)
 
+        # GOG : jeux importés par Heroic. Ludodex a sa propre session (connexion
+        # sur la page officielle, puis on colle l'adresse de retour) — celle de
+        # Heroic n'est jamais touchée.
+        gog_group = Adw.PreferencesGroup(
+            title="GOG",
+            description=tr("For GOG games imported from Heroic. Log in on gog.com, then "
+                           "paste the address of the blank page you land on."))
+        gog_on = P.gog_enabled(self.con)
+        gog_sw = Adw.SwitchRow(title=tr("Use GOG achievements"),
+                               subtitle=tr("Show and sync achievements from your GOG account"),
+                               active=gog_on)
+        gog_sw.connect("notify::active", self._on_gog_enabled)
+        gog_group.add(gog_sw)
+        self._gog_enabled_sw = gog_sw
+        acc_row = Adw.ActionRow(title=tr("GOG account"))
+        login_btn = Gtk.Button(valign=Gtk.Align.CENTER)
+        login_btn.connect("clicked", self._on_gog_login_btn)
+        acc_row.add_suffix(login_btn)
+        gog_group.add(acc_row)
+        code_row = Adw.EntryRow(title=tr("Address after logging in"), show_apply_button=True)
+        code_row.connect("apply", self._on_gog_code)
+        gog_group.add(code_row)
+        gog_sync_row = Adw.ActionRow(title=tr("Sync my games"),
+                                     subtitle=tr("Download the achievements of your games on GOG"))
+        gog_sync_btn = Gtk.Button(label=tr("Sync account"), valign=Gtk.Align.CENTER,
+                                  css_classes=["suggested-action"])
+        gog_sync_btn.connect("clicked", self._on_gog_sync)
+        gog_sync_row.add_suffix(gog_sync_btn)
+        gog_group.add(gog_sync_row)
+        self._gog_account_row, self._gog_code_row, self._gog_sync_row = acc_row, code_row, gog_sync_row
+        self._gog_sync_btn, self._gog_login_btn = gog_sync_btn, login_btn
+        self._gog_refresh_rows()
+        page.add(gog_group)
+
         win = Adw.Dialog(content_width=560, content_height=560)
         win.set_child(toolbar)
         win.connect("closed", self._on_settings_closed)
@@ -511,6 +547,110 @@ class SettingsMixin:
         if self._steam_sync_row is not None:
             self._steam_sync_row.set_subtitle(
                 tr("Download the achievements of your games on Steam"))
+        if hasattr(self, "_refresh_achievements"):
+            self._refresh_achievements()
+        self._toast_settings(err or tr("{n} game(s) synced", n=n))
+        return False
+
+    # ---------- GOG ----------
+    def _gog_refresh_rows(self):
+        """État du compte GOG : connecté → « Se déconnecter », sinon « Se connecter »
+        et le champ où coller l'adresse de retour."""
+        on = P.gog_enabled(self.con)
+        logged = P.gog_logged_in(self.con)
+        if self._gog_account_row is not None:
+            self._gog_account_row.set_subtitle(
+                tr("Connected (user {uid})", uid=P.gog_user_id(self.con)) if logged
+                else tr("Not connected"))
+            self._gog_account_row.set_sensitive(on)
+        if self._gog_login_btn is not None:
+            self._gog_login_btn.set_label(tr("Log out") if logged else tr("Log in"))
+            self._gog_login_btn.set_css_classes([] if logged else ["suggested-action"])
+        if self._gog_code_row is not None:
+            self._gog_code_row.set_visible(not logged)
+            self._gog_code_row.set_sensitive(on)
+        if self._gog_sync_row is not None:
+            self._gog_sync_row.set_sensitive(on and logged)
+
+    def _on_gog_enabled(self, row, _p):
+        P.set_gog_enabled(self.con, row.get_active())
+        self._gog_refresh_rows()
+        if hasattr(self, "_refresh_achievements"):
+            self._refresh_achievements()
+
+    def _on_gog_login_btn(self, *_btn):
+        if P.gog_logged_in(self.con):
+            P.gog_logout(self.con)
+            self._gog_refresh_rows()
+            return self._toast_settings(tr("Logged out of GOG"))
+        Gtk.UriLauncher.new(P.gog_login_url()).launch(self, None, None)
+        if self._gog_code_row is not None:
+            self._gog_code_row.grab_focus()
+
+    def _on_gog_code(self, row):
+        """Adresse (ou code) collée après la connexion : échange en fond."""
+        text = row.get_text()
+
+        def work():
+            err = None
+            try:
+                con = P.db()
+                try:
+                    P.gog_login(con, text)
+                finally:
+                    con.close()
+            except Exception as e:
+                err = str(e) or type(e).__name__
+            GLib.idle_add(self._gog_login_done, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _gog_login_done(self, err):
+        if self._gog_code_row is not None and not err:
+            self._gog_code_row.set_text("")
+        self._gog_refresh_rows()
+        self._toast_settings(err or tr("Connected to GOG"))
+        return False
+
+    def _on_gog_sync(self, *_btn):
+        """Même motif que la synchro Steam : fil de fond, bouton grisé, progression."""
+        if getattr(self, "_gog_syncing", False):
+            return self._toast_settings(tr("Already fetching"))
+        self._gog_syncing = True
+        if self._gog_sync_btn is not None:
+            self._gog_sync_btn.set_sensitive(False)
+        if self._gog_sync_row is not None:
+            self._gog_sync_row.set_subtitle(tr("Fetching…"))
+
+        def work():
+            n, err = 0, None
+            try:
+                con = P.db()
+                try:
+                    def progress(i, total):
+                        GLib.idle_add(self._gog_sync_progress, i, total)
+                    n = P.sync_gog_games(con, progress=progress)
+                finally:
+                    con.close()
+            except Exception as e:
+                err = str(e) or type(e).__name__
+            finally:
+                self._gog_syncing = False
+            GLib.idle_add(self._gog_sync_done, n, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _gog_sync_progress(self, i, total):
+        if self._gog_sync_row is not None:
+            self._gog_sync_row.set_subtitle(f"{tr('Fetching…')} ({i}/{total})")
+        return False
+
+    def _gog_sync_done(self, n, err):
+        if self._gog_sync_btn is not None:
+            self._gog_sync_btn.set_sensitive(True)
+        if self._gog_sync_row is not None:
+            self._gog_sync_row.set_subtitle(tr("Download the achievements of your games on GOG"))
+        self._gog_refresh_rows()
         if hasattr(self, "_refresh_achievements"):
             self._refresh_achievements()
         self._toast_settings(err or tr("{n} game(s) synced", n=n))

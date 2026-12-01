@@ -79,6 +79,16 @@ CREATE TABLE IF NOT EXISTS steam_achievements (
     earned_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (game_id, ach_id)
 );
+CREATE TABLE IF NOT EXISTS gog_achievements (
+    game_id INTEGER NOT NULL,
+    ach_id TEXT NOT NULL,            -- achievement_key GOG
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    icon TEXT NOT NULL DEFAULT '',
+    hidden INTEGER NOT NULL DEFAULT 0,   -- `visible: false` côté GOG
+    earned_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (game_id, ach_id)
+);
 """
 
 # Base des autres sources (Lutris / itch.io / Flatpak / RetroArch).
@@ -159,12 +169,12 @@ def module_enabled(con, name):
 def has_achievements(con, g):
     """Vrai si CE jeu a au moins un succès enregistré dans la base.
 
-    Trois tables peuvent en porter : `achievements` (suivi local par YAML),
-    `ra_achievements` (lien RetroAchievements) et `steam_achievements` (cache
-    Steam téléchargé). Les réglages qui coupent une source ne sont pas
+    Quatre tables peuvent en porter : `achievements` (suivi local par YAML),
+    `ra_achievements` (lien RetroAchievements), `steam_achievements` et
+    `gog_achievements` (caches Steam et GOG téléchargés). Les réglages qui coupent une source ne sont pas
     consultés : la question est « la base en contient-elle ? », pas « la page
     Succès les montre-t-elle ? »."""
-    for table in ("achievements", "ra_achievements", "steam_achievements"):
+    for table in ("achievements", "ra_achievements", "steam_achievements", "gog_achievements"):
         if con.execute(f"SELECT 1 FROM {table} WHERE game_id=? LIMIT 1",
                        (g["id"],)).fetchone():
             return True

@@ -28,6 +28,7 @@ def delete_game(con, gid):
     con.execute("DELETE FROM achievements WHERE game_id=?", (gid,))
     con.execute("DELETE FROM ra_achievements WHERE game_id=?", (gid,))
     con.execute("DELETE FROM steam_achievements WHERE game_id=?", (gid,))
+    con.execute("DELETE FROM gog_achievements WHERE game_id=?", (gid,))
     con.execute("DELETE FROM tracker_logs WHERE game_id=?", (gid,))
     con.execute("DELETE FROM games WHERE id=?", (gid,))
     con.commit()

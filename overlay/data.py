@@ -36,7 +36,8 @@ def unlocked(con, gid):
                                      "description": d.get("description") or "",
                                      "icon": d.get("icon") or TROPHY}
     for src, table, col in (("ra", "ra_achievements", "earned_at"),
-                            ("steam", "steam_achievements", "earned_at")):
+                            ("steam", "steam_achievements", "earned_at"),
+                            ("gog", "gog_achievements", "earned_at")):
         for r in con.execute(f"SELECT ach_id, title, description FROM {table} "
                              f"WHERE game_id=? AND {col}>0", (gid,)):
             out[(src, r["ach_id"])] = {"title": r["title"] or r["ach_id"],
@@ -49,7 +50,7 @@ def achievement_list(con, gid):
     seulement (aucun scan de log). Chaque entrée : {title, description, icon, done,
     unlocked_at, progress, target, hidden, points}. Ordre : YAML, puis RA, puis Steam ;
     sources RA/Steam coupées dans les réglages = absentes (comme dans l'application)."""
-    from core import ra, steam
+    from core import ra, steam, gog
     out = []
     cfg = tracker.tracker_paths(con, gid)
     defs = (tracker._cached_defs(cfg[0]) or []) if cfg else []
@@ -69,8 +70,11 @@ def achievement_list(con, gid):
             out.append({"title": a["title"] or a["ach_id"], "description": a["description"],
                         "icon": TROPHY, "done": bool(a["earned_at"]), "unlocked_at": a["earned_at"],
                         "progress": 0, "target": 1, "hidden": False, "points": a["points"]})
-    if steam.steam_enabled(con):
-        for a in steam.steam_achievements(con, gid):
+    for on, rows in ((steam.steam_enabled(con), steam.steam_achievements),
+                     (gog.gog_enabled(con), gog.gog_achievements)):
+        if not on:
+            continue
+        for a in rows(con, gid):
             out.append({"title": a["title"] or a["ach_id"], "description": a["description"],
                         "icon": TROPHY, "done": bool(a["earned_at"]), "unlocked_at": a["earned_at"],
                         "progress": 0, "target": 1, "hidden": bool(a["hidden"]), "points": None})

@@ -102,7 +102,21 @@ def m_5_overlay_off(con):
     add_column(con, "games", "overlay_off", "INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off)]
+def m_6_gog_achievements(con):
+    """Cache des succès GOG (même forme que `steam_achievements`)."""
+    con.execute("""CREATE TABLE IF NOT EXISTS gog_achievements (
+        game_id INTEGER NOT NULL,
+        ach_id TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
+        earned_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (game_id, ach_id))""")
+
+
+MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
+              (6, m_6_gog_achievements)]
 LATEST = MIGRATIONS[-1][0]
 
 
