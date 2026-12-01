@@ -112,6 +112,21 @@ def match_game(index, game):
     return None
 
 
+def pack_game(con, entry, selected=None):
+    """Jeu de la bibliothèque auquel destiner un pack.
+
+    Le jeu choisi s'il correspond au pack ; sinon un jeu de la bibliothèque qui y
+    correspond (installé de préférence) ; sinon, faute de mieux, le jeu choisi (un
+    jeu renommé ne se reconnaît pas, mais c'est bien lui que l'utilisateur vise)."""
+    if selected is not None and match_game([entry], selected) is not None:
+        return selected
+    for g in con.execute("SELECT * FROM games WHERE hidden=0 ORDER BY installed DESC, "
+                         "last_played DESC, playtime_min DESC"):
+        if match_game([entry], g) is not None:
+            return g
+    return selected
+
+
 # ---------- installation ----------
 
 def _manifest_path():

@@ -135,3 +135,20 @@ def test_resolve_log_picks_existing_candidate(tmp_path, monkeypatch):
     # jeu sans dossier connu : les candidats {game} sont sautés
     monkeypatch.setattr(community, "game_dirs", lambda g: [])
     assert community.resolve_log(y, g).name == "never.log"
+
+
+def test_pack_game_prefers_the_game_of_the_pack():
+    """Pack choisi pour un autre jeu que celui sélectionné : les chemins suivent le jeu du pack."""
+    import sqlite3
+    from core.migrations import migrate
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    migrate(con)
+    con.execute("INSERT INTO games (source, ext_id, name, installed) VALUES ('steam', '10', 'Other', 1)")
+    con.execute("INSERT INTO games (source, ext_id, name, installed) VALUES ('lutris', 'native:1', 'TUNIC', 0)")
+    con.execute("INSERT INTO games (source, ext_id, name, installed) VALUES ('heroic', '17', 'TUNIC', 1)")
+    entry = {"id": "tunic", "name": "TUNIC", "aliases": []}
+    rows = {r["ext_id"]: r for r in con.execute("SELECT * FROM games")}
+    assert community.pack_game(con, entry, rows["10"])["ext_id"] == "17"           # installé d'abord
+    assert community.pack_game(con, entry, rows["native:1"])["ext_id"] == "native:1"  # choix valable gardé
+    assert community.pack_game(con, {"id": "x", "name": "Nope", "aliases": []}, rows["10"])["ext_id"] == "10"

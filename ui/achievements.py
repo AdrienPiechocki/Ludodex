@@ -1025,8 +1025,20 @@ class AchievementsMixin:
             # Le YAML liste où le jeu (ou son mod) écrit : le log est choisi d'office
             # pour CE jeu (dossier d'installation, préfixe Wine…). Introuvable → on
             # garde l'indication en clair, et le choix manuel.
-            g = self.con.execute("SELECT * FROM games WHERE id=?",
-                                 (games[drop.get_selected()]["id"],)).fetchone()
+            choisi = self.con.execute("SELECT * FROM games WHERE id=?",
+                                      (games[drop.get_selected()]["id"],)).fetchone()
+            # Pack d'un AUTRE jeu que celui de la liste : les chemins ({game},
+            # préfixe Wine) doivent être ceux du jeu du pack — on bascule dessus.
+            g = community.pack_game(self.con, entry, choisi)
+            if g is not None and choisi is not None and g["id"] != choisi["id"]:
+                for i, row in enumerate(games):
+                    if row["id"] == g["id"]:
+                        drop.set_selected(i)
+                        self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(
+                            tr("Game set to {name}, the game of this file", name=g["name"]))))
+                        break
+                else:
+                    g = choisi        # jeu du pack hors de la liste : on garde le choix
             log = community.resolve_log(path, g) if g is not None else None
             if log is not None:
                 paths["log"] = str(log)

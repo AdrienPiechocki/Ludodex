@@ -592,5 +592,6 @@
   "Logged out of GOG": "Déconnecté de GOG",
   "Connected to GOG": "Connecté à GOG",
   "Untested": "Non testé",
-  "The log does not exist yet: it will appear once the game has run.": "Le log n'existe pas encore : il apparaîtra une fois le jeu lancé."
+  "The log does not exist yet: it will appear once the game has run.": "Le log n'existe pas encore : il apparaîtra une fois le jeu lancé.",
+  "Game set to {name}, the game of this file": "Jeu remplacé par {name}, le jeu de ce fichier"
 }
