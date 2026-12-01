@@ -187,3 +187,420 @@ achievements:
     icon: '⛏️'
     sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Northern_Rebirth"?\s*$']
     reset_on: '\[/campaign\]'
+
+  # ------------------------------------------------------ added in v2
+  - name: "The South Guard, the Hard Way"
+    id: hard-the-south-guard
+    description: "Complete The South Guard on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?The_South_Guard"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "A Tale of Two Brothers, the Hard Way"
+    id: hard-two-brothers
+    description: "Complete A Tale of Two Brothers on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Two_Brothers"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Liberty, the Hard Way"
+    id: hard-liberty
+    description: "Complete Liberty on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Liberty"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "The Sceptre of Fire, the Hard Way"
+    id: hard-sceptre-of-fire
+    description: "Complete The Sceptre of Fire on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Sceptre_of_Fire"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "The Hammer of Thursagan, the Hard Way"
+    id: hard-the-hammer-of-thursagan
+    description: "Complete The Hammer of Thursagan on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?The_Hammer_of_Thursagan"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Son of the Black-Eye, the Hard Way"
+    id: hard-son-of-the-black-eye
+    description: "Complete Son of the Black-Eye on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Son_of_the_Black\-Eye"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Legend of Wesmere, the Hard Way"
+    id: hard-low
+    description: "Complete Legend of Wesmere on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?LOW"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Descent into Darkness, the Hard Way"
+    id: hard-descent-into-darkness
+    description: "Complete Descent into Darkness on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Descent_into_Darkness"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Dead Water, the Hard Way"
+    id: hard-dead-water
+    description: "Complete Dead Water on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Dead_Water"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Delfador’s Memoirs, the Hard Way"
+    id: hard-delfadors-memoirs
+    description: "Complete Delfador’s Memoirs on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Delfadors_Memoirs"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Under the Burning Suns, the Hard Way"
+    id: hard-under-the-burning-suns
+    description: "Complete Under the Burning Suns on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Under_the_Burning_Suns"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Secrets of the Ancients, the Hard Way"
+    id: hard-secretsoftheancients
+    description: "Complete Secrets of the Ancients on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?SecretsoftheAncients"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Winds of Fate, the Hard Way"
+    id: hard-winds-of-fate
+    description: "Complete Winds of Fate on Hard or Nightmare."
+    icon: '⚔️'
+    sequence: ['^\s*difficulty_levels="?[^"]*\b(HARD|NIGHTMARE)\b', '^\s*name="?Winds_of_Fate"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Heir to the Throne: Nightmare"
+    description: "Complete Heir to the Throne on Nightmare."
+    icon: '😈'
+    sequence: ['^\s*difficulty_levels="?[^"]*\bNIGHTMARE\b', '^\s*name="?Heir_To_The_Throne"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "The Rise of Wesnoth: Nightmare"
+    description: "Complete The Rise of Wesnoth on Nightmare."
+    icon: '😈'
+    sequence: ['^\s*difficulty_levels="?[^"]*\bNIGHTMARE\b', '^\s*name="?The_Rise_of_Wesnoth"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  - name: "Eastern Invasion: Nightmare"
+    description: "Complete Eastern Invasion on Nightmare."
+    icon: '😈'
+    sequence: ['^\s*difficulty_levels="?[^"]*\bNIGHTMARE\b', '^\s*name="?eastern_invasion"?\s*$']
+    reset_on: '\[/campaign\]'
+
+  # In-game achievements of Wesnoth 1.18, mirrored from the preferences file:
+  #   [achievements] content_for="liberty" ids="liberty_iron,liberty_nameless"
+
+  - name: "Completed the Tutorial"
+    id: w-completed
+    description: "Complete the Battle Training."
+    icon: '🎓'
+    sequence: ['^\s*content_for="?tutorial"?\s*$', '^\s*ids="(?:[^"]*,)?completed(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Give Me Liberty or Give Me Death!"
+    id: w-liberty-or-death
+    description: "Complete Civil Disobedience with at least 3 peasants remaining."
+    icon: '🗽'
+    sequence: ['^\s*content_for="?liberty"?\s*$', '^\s*ids="(?:[^"]*,)?liberty_or_death(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "The Nameless General"
+    id: w-liberty-nameless
+    description: "Find out the name of the general in Unlawful Orders."
+    icon: '🗽'
+    sequence: ['^\s*content_for="?liberty"?\s*$', '^\s*ids="(?:[^"]*,)?liberty_nameless(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Harper vs. Goliath"
+    id: w-liberty-iron
+    description: "Defeat an Iron Mauler with Harper in Hide and Seek."
+    icon: '🗽'
+    sequence: ['^\s*content_for="?liberty"?\s*$', '^\s*ids="(?:[^"]*,)?liberty_iron(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Perfect Hunter"
+    id: w-liberty-hunter
+    description: "Complete The Hunters with no losses."
+    icon: '🗽'
+    sequence: ['^\s*content_for="?liberty"?\s*$', '^\s*ids="(?:[^"]*,)?liberty_hunter(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Force of Arms is Pointless Without Strategy"
+    id: w-liberty-army
+    description: "On Challenging difficulty, defeat Dommel in Glory."
+    icon: '🗽'
+    sequence: ['^\s*content_for="?liberty"?\s*$', '^\s*ids="(?:[^"]*,)?liberty_army(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "A Big Hunk of Flesh"
+    id: w-did-rat-eater
+    description: "Feed a Ghoul way too many rats."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_rat_eater(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Yer a Ghoul, Drogan"
+    id: w-did-drogan
+    description: "Make that arrogant jerk Drogan into just another one of your minions."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_drogan(?:,|")']
+    reset_on: '\[/achievements\]'
+    hidden: true
+
+  - name: "High Grade Sushi"
+    id: w-did-sushi
+    description: "Upgrade a normal swimmer zombie into a super zombie."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_sushi(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Drunken Fist Style"
+    id: w-did-drunk
+    description: "Make the drunken sailor zombie drink some poorly aged rum."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_drunk(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "A Monolith of Stone"
+    id: w-did-monolith
+    description: "Find and explore all eight unique monoliths in a single playthrough."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_monolith(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Am I the Bad Guy?"
+    id: w-did-reflection
+    description: "Reflect on all of your doings. Did you learn anything from them?"
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_reflection(?:,|")']
+    reset_on: '\[/achievements\]'
+    hidden: true
+
+  - name: "Fish are Friends not Food"
+    id: w-did-tentacle
+    description: "Find and eat Inky in the secret underground squid village."
+    icon: '💀'
+    sequence: ['^\s*content_for="?descent_into_darkness"?\s*$', '^\s*ids="(?:[^"]*,)?did_tentacle(?:,|")']
+    reset_on: '\[/achievements\]'
+    hidden: true
+
+  - name: "Foresight of Triumph"
+    id: w-wesnoth-mp-dark-forecast
+    description: "Complete the survival scenario 2p - Dark Forecast."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_Dark_Forecast(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Banish the Mists"
+    id: w-wesnoth-mp-isle-of-mists
+    description: "Complete the survival scenario 2p - Isle of Mists."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_Isle_of_Mists(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Flawless Teamwork"
+    id: w-wesnoth-mp-team-survival
+    description: "Complete the survival scenario 6p - Team Survival."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_Team_Survival(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Return to Glory"
+    id: w-wesnoth-mp-anl
+    description: "Complete the survival scenario 4p - A New Land."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_ANL(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Economic Recession"
+    id: w-wesnoth-mp-anl-mines
+    description: "Destroy all enemy mushroom mines in 4p - A New Land."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_ANL_mines(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Rescue!"
+    id: w-wesnoth-mp-anl-rescue-allies
+    description: "Rescue the trapped units in 4p - A New Land."
+    icon: '🛡️'
+    sequence: ['^\s*content_for="?wesnoth_MP_survivals"?\s*$', '^\s*ids="(?:[^"]*,)?Wesnoth_MP_ANL_rescue_allies(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Tactical Withdrawal"
+    id: w-ei-s01
+    description: "Complete the ‘Eastern Invasion’ scenario with at least 10 surviving units."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S01(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Speedrun"
+    id: w-ei-s02
+    description: "Complete ‘The Escape Tunnel’ before the undead arrive."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S02(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Merciful"
+    id: w-ei-s03
+    description: "Complete ‘An Unexpected Appearance’ without killing Mal-Tar, the dark adept."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S03(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Scorched Earth"
+    id: w-ei-s04a
+    description: "Defeat both the bandit and elven leaders in ‘Elven Interlude’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S04a(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Mercenary"
+    id: w-ei-s04b
+    description: "Recruit the dunefolk in ‘Ill Humours’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S04b(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "No (Horse)Man Left Behind"
+    id: w-ei-s04c
+    description: "Rescue all 6 prisoners from ‘Mal Ravanal’s Capital’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S04c(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Folk Hero"
+    id: w-ei-s05
+    description: "Complete ‘Northern Outpost’ without any peasants dying."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S05(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "A Little Help Here?"
+    id: w-ei-s06a
+    description: "Defeat the necromancer in ‘Undead Crossing’ before rescuing Dolburras."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S06a(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Ninja"
+    id: w-ei-s06b
+    description: "Complete ‘Soradoc’ without killing any enemy leaders."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S06b(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Ogre Rights Advocate"
+    id: w-ei-s07a
+    description: "Refuse to enslave any ogres in ‘Capturing the Ogres’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S07a(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Frenzied"
+    id: w-ei-s07b
+    description: "Kill 5 enemy leaders in ‘Ogre Crossing’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S07b(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "And My Axe"
+    id: w-ei-s08
+    description: "Ally with the dwarves in ‘Xenophobia’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S08(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Guuuh..."
+    id: w-ei-s09
+    description: "Recruit the wild ogres in ‘Castle in the Ice’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S09(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Brains"
+    id: w-ei-s10
+    description: "Find the legendary Staff of Power in ‘Dark Sanctuary’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S10(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "And In The Darkness Bind Them"
+    id: w-ei-s11
+    description: "Find the Ring of Invisibility in ‘Captured’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S11(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Plan B"
+    id: w-ei-s12
+    description: "Complete ‘Evacuation’ by defeating all enemy leaders."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S12(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Oath of Redemption"
+    id: w-ei-s13
+    description: "Recruit Gaennell, the dark adept, in ‘Spoils of War’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S13(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Historian"
+    id: w-ei-s14
+    description: "Read the story of the Clans’ defeat in ‘The Drowned Plains’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S14(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Alternate History"
+    id: w-ei-s16
+    description: "Complete ‘Eleventh Hour’ with no recalling and no items."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S16(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Pacifist"
+    id: w-ei-s17a
+    description: "Kill no enemies before defeating Mal-Ravanal in ‘The Duel’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S17a(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Warmonger"
+    id: w-ei-s17b
+    description: "Kill all enemies before defeating Mal-Ravanal in ‘All-In’."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S17b(?:,|")']
+    reset_on: '\[/achievements\]'
+
+  - name: "Haw, Haw, Haw"
+    id: w-ei-s99
+    description: "Complete the secret bonus scenario."
+    icon: '🌄'
+    sequence: ['^\s*content_for="?eastern_invasion"?\s*$', '^\s*ids="(?:[^"]*,)?ei_S99(?:,|")']
+    reset_on: '\[/achievements\]'
+    hidden: true
+
+  - name: "Achievement Hunter"
+    description: "Unlock 10 of Wesnoth's own in-game achievements."
+    icon: '🏆'
+    any_of: [w-completed, w-liberty-or-death, w-liberty-nameless, w-liberty-iron, w-liberty-hunter, w-liberty-army, w-did-rat-eater, w-did-drogan, w-did-sushi, w-did-drunk, w-did-monolith, w-did-reflection, w-did-tentacle, w-wesnoth-mp-dark-forecast, w-wesnoth-mp-isle-of-mists, w-wesnoth-mp-team-survival, w-wesnoth-mp-anl, w-wesnoth-mp-anl-mines, w-wesnoth-mp-anl-rescue-allies, w-ei-s01, w-ei-s02, w-ei-s03, w-ei-s04a, w-ei-s04b, w-ei-s04c, w-ei-s05, w-ei-s06a, w-ei-s06b, w-ei-s07a, w-ei-s07b, w-ei-s08, w-ei-s09, w-ei-s10, w-ei-s11, w-ei-s12, w-ei-s13, w-ei-s14, w-ei-s16, w-ei-s17a, w-ei-s17b, w-ei-s99]
+    count: 10
+
+  - name: "Completionist of Wesnoth"
+    description: "Unlock 30 of Wesnoth's own in-game achievements."
+    icon: '👑'
+    any_of: [w-completed, w-liberty-or-death, w-liberty-nameless, w-liberty-iron, w-liberty-hunter, w-liberty-army, w-did-rat-eater, w-did-drogan, w-did-sushi, w-did-drunk, w-did-monolith, w-did-reflection, w-did-tentacle, w-wesnoth-mp-dark-forecast, w-wesnoth-mp-isle-of-mists, w-wesnoth-mp-team-survival, w-wesnoth-mp-anl, w-wesnoth-mp-anl-mines, w-wesnoth-mp-anl-rescue-allies, w-ei-s01, w-ei-s02, w-ei-s03, w-ei-s04a, w-ei-s04b, w-ei-s04c, w-ei-s05, w-ei-s06a, w-ei-s06b, w-ei-s07a, w-ei-s07b, w-ei-s08, w-ei-s09, w-ei-s10, w-ei-s11, w-ei-s12, w-ei-s13, w-ei-s14, w-ei-s16, w-ei-s17a, w-ei-s17b, w-ei-s99]
+    count: 30
+

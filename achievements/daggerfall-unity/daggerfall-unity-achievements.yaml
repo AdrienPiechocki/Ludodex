@@ -177,3 +177,226 @@ achievements:
     icon: '🛡️'
     match: 'Offering quest \S+ from Guild'
     count: 10
+
+  # ------------------------------------------------------ added in v2
+  # Daggerfall Unity parses a quest when it is OFFERED as well as when it starts:
+  # guild and Daedra achievements below mean "was given this quest".
+
+  - name: "Bargain with Hermaeus Mora"
+    id: daedra-hermaeus-mora
+    description: "Be given Hermaeus Mora's quest («The Price of Knowledge»)."
+    icon: '📚'
+    match: 'quest 00B00Y00\b'
+
+  - name: "Bargain with Meridia"
+    id: daedra-meridia
+    description: "Be given Meridia's quest («Meridia's Quest»)."
+    icon: '🌟'
+    match: 'quest 10C00Y00\b'
+
+  - name: "Bargain with Molag Bal"
+    id: daedra-molag-bal
+    description: "Be given Molag Bal's quest («Molag Bal's Quest»)."
+    icon: '⛓️'
+    match: 'quest 20C00Y00\b'
+
+  - name: "Bargain with Namira"
+    id: daedra-namira
+    description: "Be given Namira's quest («Namira's Quest»)."
+    icon: '🕳️'
+    match: 'quest 30C00Y00\b'
+
+  - name: "Bargain with Nocturnal"
+    id: daedra-nocturnal
+    description: "Be given Nocturnal's quest («Nocturnal's Quest»)."
+    icon: '🦇'
+    match: 'quest 40C00Y00\b'
+
+  - name: "Bargain with Peryite"
+    id: daedra-peryite
+    description: "Be given Peryite's quest («Peryite's Quest»)."
+    icon: '🐉'
+    match: 'quest 50C00Y00\b'
+
+  - name: "Bargain with Sheogorath"
+    id: daedra-sheogorath
+    description: "Be given Sheogorath's quest («Sheogorath's Quest»)."
+    icon: '🧀'
+    match: 'quest 60C00Y00\b'
+
+  - name: "Bargain with Sanguine"
+    id: daedra-sanguine
+    description: "Be given Sanguine's quest («Sanguine's Quest»)."
+    icon: '🍷'
+    match: 'quest 70C00Y00\b'
+
+  - name: "Bargain with Malacath"
+    id: daedra-malacath
+    description: "Be given Malacath's quest («Malacath's Quest»)."
+    icon: '🪓'
+    match: 'quest 80C0XY00\b'
+
+  - name: "Bargain with Vaermina"
+    id: daedra-vaermina
+    description: "Be given Vaermina's quest («Vaermina's Quest»)."
+    icon: '💤'
+    match: 'quest 90C00Y00\b'
+
+  - name: "Daedra Worshipper"
+    description: "Be given quests by 3 different Daedric Princes."
+    icon: '😈'
+    any_of: [daedra-hermaeus-mora, daedra-meridia, daedra-molag-bal, daedra-namira, daedra-nocturnal, daedra-peryite, daedra-sheogorath, daedra-sanguine, daedra-malacath, daedra-vaermina]
+    count: 3
+
+  - name: "Servant of Oblivion"
+    description: "Be given quests by all 10 Daedric Princes above."
+    icon: '🔥'
+    all_of: [daedra-hermaeus-mora, daedra-meridia, daedra-molag-bal, daedra-namira, daedra-nocturnal, daedra-peryite, daedra-sheogorath, daedra-sanguine, daedra-malacath, daedra-vaermina]
+    hidden: true
+
+  - name: "Lady Brisienna"
+    description: "Meet Lady Brisienna."
+    icon: '👩‍🦰'
+    match: 'quest _BRISIEN\b'
+
+  - name: "A Thief's Exam"
+    description: "Take the Thieves Guild's qualifying examination."
+    icon: '🗝️'
+    match: 'quest O0A0AL00\b'
+
+  - name: "Welcome to the Family"
+    description: "Take the Dark Brotherhood's acceptance test."
+    icon: '🗡️'
+    match: 'quest L0A01L00\b'
+    hidden: true
+
+  - name: "Cursed Blood"
+    description: "Seek a cure for vampirism."
+    icon: '🧛'
+    match: 'quest \$CUREVAM\b'
+    hidden: true
+
+  - name: "Moon Sickness"
+    description: "Seek a cure for lycanthropy."
+    icon: '🐺'
+    match: 'quest \$CUREWER\b'
+    hidden: true
+
+  - name: "Contract Work"
+    id: work-contract-work
+    description: "Be offered work by Fighters Guild."
+    icon: '⚔️'
+    match: 'quest M0\w{6,7}\b'
+
+  - name: "Arcane Errands"
+    id: work-arcane-errands
+    description: "Be offered work by Mages Guild."
+    icon: '🪄'
+    match: 'quest N0\w{6,7}\b'
+
+  - name: "Night Work"
+    id: work-night-work
+    description: "Be offered work by Thieves Guild."
+    icon: '💰'
+    match: 'quest O0B\w{6,7}\b'
+
+  - name: "Wet Work"
+    id: work-wet-work
+    description: "Be offered work by Dark Brotherhood."
+    icon: '🩸'
+    match: 'quest L0B\w{6,7}\b'
+
+  - name: "Temple Duties"
+    id: work-temple-duties
+    description: "Be offered work by a temple."
+    icon: '⛪'
+    match: 'quest C0\w{6,7}\b'
+
+  - name: "Knightly Service"
+    id: work-knightly-service
+    description: "Be offered work by a knightly order."
+    icon: '🛡️'
+    match: 'quest B0\w{6,7}\b'
+
+  - name: "Trade Secrets"
+    id: work-trade-secrets
+    description: "Be offered work by a merchant or noble."
+    icon: '🧾'
+    match: 'quest K0\w{6,7}\b'
+
+  - name: "Odd Jobs"
+    id: work-odd-jobs
+    description: "Be offered work by a commoner."
+    icon: '🧑‍🌾'
+    match: 'quest A0\w{6,7}\b'
+
+  - name: "Jack of All Trades"
+    description: "Be offered work by 6 of the 8 kinds of employers above."
+    icon: '🧰'
+    any_of: [work-contract-work, work-arcane-errands, work-night-work, work-wet-work, work-temple-duties, work-knightly-service, work-trade-secrets, work-odd-jobs]
+    count: 6
+
+  - name: "Dragonslayer"
+    description: "Be sent to slay a dragon."
+    icon: '🐲'
+    match: 'quest B0B70Y16\b'
+
+  - name: "Invasion from Oblivion"
+    description: "Be sent to stop a Daedric invasion."
+    icon: '🌋'
+    match: 'quest B0B70Y14\b'
+
+  - name: "Army of the Dead"
+    description: "Be sent against an army of undead."
+    icon: '🧟'
+    match: 'quest B0B80Y17\b'
+
+  - name: "Giant Killer"
+    description: "Be sent to kill a giant."
+    icon: '🦶'
+    match: 'quest B0B40Y09\b'
+
+  - name: "Lich Hunter"
+    description: "Be sent after a lich by the Fighters Guild."
+    icon: '💀'
+    match: 'quest M0B30Y04\b'
+
+  - name: "Hunt for a Lycanthrope"
+    description: "Be sent to hunt a lycanthrope."
+    icon: '🌕'
+    match: 'quest M0B00Y00\b'
+
+  - name: "From Dusk Till Dead"
+    description: "Be given the quest added by Daggerfall Unity, «From Dusk Till Dead»."
+    icon: '🌒'
+    match: 'quest CUSTOM01\b'
+    hidden: true
+
+  - name: "Lord K'avar"
+    description: "Follow the Lord K'avar quests to their third part."
+    icon: '🎩'
+    sequence: ['quest M0B11Y18\b', 'quest S0000500\b', 'quest S0000501\b']
+
+  - name: "The Former Student"
+    description: "Follow the Former Student quests to their third part."
+    icon: '🎓'
+    sequence: ['quest N0B11Y18\b', 'quest S0000502\b', 'quest S0000503\b']
+
+  - name: "Guild Hopper"
+    description: "Be offered work by 4 different guilds in a single session."
+    icon: '🏛️'
+    distinct: 'Offering quest \S+ from Guild (\w+)'
+    count: 4
+
+  - name: "Busy Day"
+    description: "Be given 20 quests in a single session."
+    icon: '📋'
+    match: '^Parsing quest (?!S0000)\S+$'
+    count: 20
+
+  - name: "Grand Tour of the Iliac Bay"
+    description: "Cross 200 different map cells in a single session."
+    icon: '🗺️'
+    distinct: 'Entering new map pixel (X=\d+, Y=\d+)'
+    count: 200
+

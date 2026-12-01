@@ -476,3 +476,375 @@ achievements:
     description: "Defeat all fourteen contestants in battle."
     icon: '🩸'
     all_of: [defeat-levi, defeat-marina, defeat-daan, defeat-abella, defeat-osaa, defeat-olivia, defeat-marcoh, defeat-karin, defeat-august, defeat-caligura, defeat-henryk, defeat-pav, defeat-tanaka, defeat-samarie]
+
+  # ------------------------------------------------------ added in v2
+  - name: "Veteran of the Festival"
+    description: "Win 250 battles."
+    icon: '🗡️'
+    match: 'BATTLE WON: troop=(?!(?:24[1-9]|25[0-9]) )'
+    count: 250
+
+  - name: "Lone Wolf"
+    description: "Win 50 battles with nobody else in your party."
+    icon: '🐺'
+    match: 'SOLO VICTORY: troop=(?!(?:24[1-9]|25[0-9]) )'
+    count: 50
+
+  - name: "Battering Ram"
+    description: "Break through 50 doors, gates or bars."
+    icon: '🔨'
+    match: 'BATTLE WON: troop=(?:24[1-9]|25[0-9]) '
+    count: 50
+
+  - name: "Coward's Way"
+    description: "Escape from 50 battles."
+    icon: '💨'
+    match: 'BATTLE ESCAPED:'
+    count: 50
+
+  - name: "Every Corner of Prehevil"
+    description: "Visit 110 different places."
+    icon: '🏙️'
+    distinct: 'LOCATION DISCOVERED: map=(\d+) '
+    count: 110
+
+  - name: "Scholar of the Old Gods"
+    description: "Read 25 different books."
+    icon: '📜'
+    distinct: 'BOOK DISCOVERED: event=(\d+) '
+    count: 25
+
+  - name: "Hoarder"
+    description: "Find 150 different items, weapons or armors."
+    icon: '🧺'
+    distinct: 'ITEM DISCOVERED: (\w+=\d+) map=(?!(?:3|8|10|19|35|155) )'
+    count: 150
+
+  - name: "Full House"
+    description: "Start a battle with four people in your party."
+    icon: '👨‍👩‍👧‍👦'
+    match: 'BATTLE START: troop=\d+ party=4 '
+
+  - name: "Hard Mode"
+    description: "Start a game in Hard mode."
+    icon: '☠️'
+    match: 'SWITCH ON: switch=4819 '
+
+  - name: "Gentle Start"
+    description: "Start a game in Easy mode."
+    icon: '🍼'
+    match: 'SWITCH ON: switch=4818 '
+
+  - name: "Eight Faces"
+    description: "Start a game with each of the eight characters."
+    icon: '🎭'
+    distinct: 'SWITCH ON: switch=(246|242|243|244|2401|2402|2403|2404) '
+    count: 8
+
+  - name: "Head Collector"
+    description: "Collect the heads of 3 different contestants."
+    icon: '🗣️'
+    distinct: 'ITEM DISCOVERED: item=(275|277|278|279|282|283|288|289|292|293|296|298|302|309) '
+    count: 3
+
+  - name: "Trophy Room"
+    description: "Collect the heads of 8 different contestants."
+    icon: '🏺'
+    distinct: 'ITEM DISCOVERED: item=(275|277|278|279|282|283|288|289|292|293|296|298|302|309) '
+    count: 8
+    hidden: true
+
+  - name: "Big Game Hunter"
+    description: "Collect the heads of 5 different bosses."
+    icon: '🦌'
+    distinct: 'ITEM DISCOVERED: item=(285|286|291|299|303|308|328|329|330|232|234) '
+    count: 5
+
+  - name: "Armed and Dangerous"
+    description: "Obtain the rifle, the trenchgun and the Lugr pistol."
+    icon: '🔫'
+    all: ['ITEM DISCOVERED: weapon=11 ', 'ITEM DISCOVERED: weapon=12 ', 'ITEM DISCOVERED: weapon=13 ']
+
+  - name: "Arsenal"
+    description: "Find 15 different weapons."
+    icon: '⚔️'
+    distinct: 'ITEM DISCOVERED: weapon=(\d+) map=(?!(?:3|8|10|19|35|155) )'
+    count: 15
+
+  - name: "Longinus"
+    description: "Obtain Longinus."
+    icon: '🔱'
+    match: 'ITEM DISCOVERED: weapon=34 '
+    hidden: true
+
+  - name: "Miasma"
+    description: "Obtain Miasma."
+    icon: '☁️'
+    match: 'ITEM DISCOVERED: weapon=35 '
+    hidden: true
+
+  - name: "Sabbath"
+    description: "Obtain Sabbath."
+    icon: '🕯️'
+    match: 'ITEM DISCOVERED: weapon=36 '
+    hidden: true
+
+  - name: "Black Steel"
+    description: "Obtain Black Steel."
+    icon: '⚫'
+    match: 'ITEM DISCOVERED: weapon=37 '
+    hidden: true
+
+  - name: "Blood Sword"
+    description: "Obtain Blood Sword."
+    icon: '🩸'
+    match: 'ITEM DISCOVERED: weapon=33 '
+    hidden: true
+
+  - name: "Red Virtue"
+    description: "Obtain Red Virtue."
+    icon: '🟥'
+    match: 'ITEM DISCOVERED: weapon=29 '
+
+  - name: "Gaelian Greatsword"
+    description: "Obtain Gaelian Greatsword."
+    icon: '🗡️'
+    match: 'ITEM DISCOVERED: weapon=25 '
+
+  - name: "Sandman's Kiss"
+    description: "Obtain Sandman's Kiss."
+    icon: '💤'
+    match: 'ITEM DISCOVERED: weapon=16 '
+
+  - name: "Reaper's Rake"
+    description: "Obtain Reaper's Rake."
+    icon: '🌾'
+    match: 'ITEM DISCOVERED: weapon=17 '
+
+  - name: "Soul Stone"
+    description: "Obtain a soul stone."
+    icon: '💠'
+    match: 'ITEM DISCOVERED: item=116 '
+
+  - name: "Collector of Souls"
+    description: "Obtain 3 different rare souls (endless, enlightened, radiating, tormented, ancient one)."
+    icon: '👻'
+    distinct: 'ITEM DISCOVERED: item=(126|127|128|129|130) '
+    count: 3
+    hidden: true
+
+  - name: "Effigies"
+    description: "Obtain the Fellatio, Hunger and Martyr effigies."
+    icon: '🗿'
+    all: ['ITEM DISCOVERED: item=262 ', 'ITEM DISCOVERED: item=263 ', 'ITEM DISCOVERED: item=264 ']
+
+  - name: "Skin Bibles"
+    description: "Obtain 4 different skin bibles."
+    icon: '📕'
+    distinct: 'ITEM DISCOVERED: item=(210|211|244|314|315|316|317) '
+    count: 4
+
+  - name: "Cube of Depths"
+    description: "Obtain the cube of depths."
+    icon: '🧊'
+    match: 'ITEM DISCOVERED: item=(?:119|147) '
+
+  - name: "Talking Board"
+    description: "Obtain the talking board."
+    icon: '🔮'
+    match: 'ITEM DISCOVERED: item=307 '
+
+  - name: "Pocket Money"
+    description: "Collect 100 shillings."
+    icon: '🪙'
+    sum: 'ITEM ACQUIRED: item=204 qty=(\d+) '
+    count: 100
+
+  - name: "Dabbler in the Occult"
+    description: "Learn 5 different spells."
+    icon: '✨'
+    distinct: 'SKILL LEARNED: actor=\d+ skill=(21|51|74|149|150|42|190|314|315|334|48|49|54|55|151|152|444|122|144|238) map=(?!(?:3|8|10|19|35|155) )'
+    count: 5
+
+  - name: "Archmage of Prehevil"
+    description: "Learn 12 different spells."
+    icon: '🔮'
+    distinct: 'SKILL LEARNED: actor=\d+ skill=(21|51|74|149|150|42|190|314|315|334|48|49|54|55|151|152|444|122|144|238) map=(?!(?:3|8|10|19|35|155) )'
+    count: 12
+
+  - name: "Necromancer"
+    description: "Learn Necromancy."
+    icon: '💀'
+    match: 'SKILL LEARNED: actor=\d+ skill=21 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "Blood Golem"
+    description: "Learn Blood Golem."
+    icon: '🩸'
+    match: 'SKILL LEARNED: actor=\d+ skill=51 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "Flesh Puppeteer"
+    description: "Learn Flesh puppetry."
+    icon: '🧵'
+    match: 'SKILL LEARNED: actor=\d+ skill=314 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "La Danse Macabre"
+    description: "Learn La Danse Macabre."
+    icon: '💃'
+    match: 'SKILL LEARNED: actor=\d+ skill=444 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "Marriage of Flesh"
+    description: "Learn Marriage of Flesh."
+    icon: '💍'
+    match: 'SKILL LEARNED: actor=\d+ skill=152 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "Doomsday Trumpet"
+    description: "Learn Doomsday Trumpet."
+    icon: '🎺'
+    match: 'SKILL LEARNED: actor=\d+ skill=334 map=(?!(?:3|8|10|19|35|155) )'
+
+  - name: "Organ Harvester"
+    description: "Use Organ harvest 10 times."
+    icon: '🫀'
+    match: 'SKILL USED: actor=\d+ skill=366 '
+    count: 10
+
+  - name: "Wrench Wizard"
+    description: "Throw your wrench 20 times."
+    icon: '🔧'
+    match: 'SKILL USED: actor=\d+ skill=(?:386|387|388|389|390) '
+    count: 20
+
+  - name: "Terrified"
+    description: "Reach the highest level of fear."
+    icon: '😱'
+    match: 'STATE ADDED: actor=\d+ state=48 '
+
+  - name: "Starving"
+    description: "Reach the highest level of hunger."
+    icon: '🦴'
+    match: 'STATE ADDED: actor=\d+ state=43 '
+
+  - name: "Phobic"
+    description: "Develop 3 different phobias."
+    icon: '🕷️'
+    distinct: 'STATE ADDED: actor=\d+ state=(6[5-9]|70|71) '
+    count: 3
+
+  - name: "Infected"
+    description: "Get a limb infected."
+    icon: '🦠'
+    match: 'STATE ADDED: actor=\d+ state=(?:55|56) '
+
+  - name: "Brain Flower"
+    description: "Have a brain flower bloom in your head."
+    icon: '🌸'
+    match: 'STATE ADDED: actor=\d+ state=99 '
+    hidden: true
+
+  - name: "Withdrawal"
+    description: "Suffer heroin withdrawal."
+    icon: '💉'
+    match: 'STATE ADDED: actor=\d+ state=(?:109|110) '
+
+  - name: "Gourmet"
+    description: "Eat 25 meals."
+    icon: '🍲'
+    match: 'ITEM USED: actor=\d+ item=(14|15|16|31|37|41|42|43|62|63|64|65|68|69|70|152|153|154|168|217|218|219|245|346|347|348|349) '
+    count: 25
+
+  - name: "Master Chef"
+    description: "Eat all four improved dishes (+)."
+    icon: '👨‍🍳'
+    distinct: 'ITEM USED: actor=\d+ item=(346|347|348|349) '
+    count: 4
+
+  - name: "Slayer: Rat Lady"
+    id: boss-rat-lady
+    description: "Defeat Rat Lady."
+    icon: '🐀'
+    match: 'BATTLE WON: troop=(?:90|91|211) '
+
+  - name: "Slayer: Death Mask"
+    id: boss-death-mask
+    description: "Defeat Death Mask."
+    icon: '🎭'
+    match: 'BATTLE WON: troop=(?:224|225|226|227|228|229) '
+
+  - name: "Slayer: Poe"
+    id: boss-poe
+    description: "Defeat Poe."
+    icon: '🐦‍⬛'
+    match: 'BATTLE WON: troop=(?:210) '
+
+  - name: "Slayer: Rancid Sergal"
+    id: boss-rancid-sergal
+    description: "Defeat Rancid Sergal."
+    icon: '🐕'
+    match: 'BATTLE WON: troop=(?:200|216) '
+
+  - name: "Slayer: Ratkin Gang"
+    id: boss-ratkin-gang
+    description: "Defeat Ratkin Gang."
+    icon: '🐁'
+    match: 'BATTLE WON: troop=(?:218) '
+
+  - name: "Slayer: Inquisitor"
+    id: boss-inquisitor
+    description: "Defeat Inquisitor."
+    icon: '🔔'
+    match: 'BATTLE WON: troop=(?:62|144|145) '
+
+  - name: "Slayer: Sew Job"
+    id: boss-sew-job
+    description: "Defeat Sew Job."
+    icon: '🧵'
+    match: 'BATTLE WON: troop=(?:64|146|147|172|173) '
+
+  - name: "Slayer: Fecal Hound"
+    id: boss-fecal-hound
+    description: "Defeat Fecal Hound."
+    icon: '💩'
+    match: 'BATTLE WON: troop=(?:63|71|177) '
+
+  - name: "Slayer: Pillarman"
+    id: boss-pillarman
+    description: "Defeat Pillarman."
+    icon: '🏛️'
+    match: 'BATTLE WON: troop=(?:24|25|26|57|58|59|76) '
+
+  - name: "Slayer: Bobby"
+    id: boss-bobby
+    description: "Defeat Bobby."
+    icon: '🧸'
+    match: 'BATTLE WON: troop=(?:39|41|42|43|45|50|52|197) '
+
+  - name: "Slayer: Owl Cultist"
+    id: boss-owl-cultist
+    description: "Defeat Owl Cultist."
+    icon: '🦉'
+    match: 'BATTLE WON: troop=(?:53|175|176|221|222) '
+
+  - name: "Slayer: Flame Trooper"
+    id: boss-flame-trooper
+    description: "Defeat Flame Trooper."
+    icon: '🔥'
+    match: 'BATTLE WON: troop=(?:184|185) '
+
+  - name: "Slayer: Elite Trooper"
+    id: boss-elite-trooper
+    description: "Defeat Elite Trooper."
+    icon: '🪖'
+    match: 'BATTLE WON: troop=(?:180|181|182|183|186|187) '
+
+  - name: "Slayer: Bellend"
+    id: boss-bellend
+    description: "Defeat Bellend."
+    icon: '🔔'
+    match: 'BATTLE WON: troop=(?:60|151|152|153|154|155|156|157|158|159|160|161) '
+
+  - name: "Bestiary"
+    description: "Defeat 15 different bosses."
+    icon: '📗'
+    any_of: [boss-needles, boss-crimson-father, boss-tormented-one, boss-dysmorphia, boss-chaugnar, boss-pocketcat, boss-weeping-scope, boss-mechanical-dance, boss-judgement, boss-giant, boss-monster, boss-cocoon, boss-valkyrie, boss-mastermind, boss-beekeeper, boss-centaur, boss-gull-bros, boss-spank-tank, boss-irrational-obelisk, boss-father-hugo, boss-kaiser, boss-perkele, boss-heartless-one, boss-moonless-beast, boss-logic, boss-rher, boss-rat-lady, boss-death-mask, boss-poe, boss-rancid-sergal, boss-ratkin-gang, boss-inquisitor, boss-sew-job, boss-fecal-hound, boss-pillarman, boss-bobby, boss-owl-cultist, boss-flame-trooper, boss-elite-trooper, boss-bellend]
+    count: 15
+
