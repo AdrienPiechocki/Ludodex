@@ -522,6 +522,10 @@ def scan(con, gid, now=None):
         (gid, str(log_path), size, size, prefix, fp))
     con.commit()
 
+    return _state_list(defs, states)
+
+
+def _state_list(defs, states):
     out = []
     for d in defs:
         st = states[d["id"]]
@@ -530,6 +534,21 @@ def scan(con, gid, now=None):
                     "hidden": d["hidden"], "op": d["op"],
                     "unlocked_at": st["unlocked_at"], "done": bool(st["unlocked_at"])})
     return out
+
+
+def saved_state(con, gid):
+    """Succès du suivi YAML tels qu'enregistrés EN BASE, sans lire le log.
+
+    Sert quand le log a disparu (jeu désinstallé, dossier du mod supprimé) : la
+    progression déjà acquise reste visible. None sans suivi ; ValueError si le
+    YAML est cassé, FileNotFoundError s'il a disparu lui aussi."""
+    cfg = tracker_paths(con, gid)
+    if cfg is None:
+        return None
+    defs = load_tracker(cfg[0])
+    rows = {r["ach_id"]: r for r in con.execute(
+        "SELECT ach_id, count, unlocked_at, seen_patterns, state FROM achievements WHERE game_id=?", (gid,))}
+    return _state_list(defs, {d["id"]: rules.load_state(d, rows.get(d["id"])) for d in defs})
 
 
 # ---------- tri et filtre des succès (partagé par les succès YAML et RetroAchievements) ----------

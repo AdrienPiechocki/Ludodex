@@ -510,6 +510,7 @@ class AchievementsMixin:
         self._ach_name = g["name"] if g else ""
         self.ach_title.set_text(self._ach_name)
         self._ach_error = None
+        self._ach_warning = None
         self.ach_subtitle.set_visible(False)
         # L'état local doit être vidé AVANT de recharger : sinon un jeu sans suivi
         # YAML (ex. suivi uniquement par RetroAchievements) réaffiche les succès
@@ -527,7 +528,14 @@ class AchievementsMixin:
             try:
                 state = P.scan(self.con, gid)
             except FileNotFoundError as e:
-                self._ach_error = tr("log file missing: {path}", path=e.filename)
+                # Log disparu (jeu désinstallé…) : la progression acquise reste
+                # en base — on l'affiche, avec l'avertissement au-dessus.
+                try:
+                    self._ach_state = P.saved_state(self.con, gid) or []
+                    self._ach_entries[gid] = {a["id"]: a for a in self._ach_state}
+                    self._ach_warning = tr("log file missing: {path}", path=e.filename)
+                except (OSError, ValueError):
+                    self._ach_error = tr("log file missing: {path}", path=e.filename)
             except ValueError as e:
                 self._ach_error = str(e)
             else:
@@ -590,8 +598,12 @@ class AchievementsMixin:
             self._add_game_error(self._ach_name, self._ach_error)
             self.ach_right.set_visible_child_name("detail")
             return
-        if local:
+        if getattr(self, "_ach_warning", None):
             self._ach_group = self._new_ach_group()
+            self._add_game_error(self._ach_name, self._ach_warning)
+        if local:
+            if self._ach_group is None:
+                self._ach_group = self._new_ach_group()
             for a in local:
                 self._append_achievement_row(a)
         if ra_rows:

@@ -205,3 +205,27 @@ def test_snapshot_header_rescans_whole_file(tmp_path):
     log.write_text('name="A"\n', encoding="utf-8")
     st = {a["id"]: a for a in tracker.scan(con, gid)}
     assert st["done"]["done"]                       # débloqué : le reste
+
+
+def test_saved_state_survives_a_missing_log(tmp_path):
+    """Jeu désinstallé : le log disparaît, la progression acquise reste lisible."""
+    import sqlite3
+    import pytest
+    from core import tracker
+    from core.migrations import migrate
+    y = tmp_path / "s.yaml"
+    y.write_text("achievements:\n  - name: Done\n    match: 'WIN'\n"
+                 "  - name: Three\n    match: 'HIT'\n    count: 3\n", encoding="utf-8")
+    log = tmp_path / "game.log"
+    log.write_text("WIN\nHIT\n", encoding="utf-8")
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    migrate(con)
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'x', 'S')").lastrowid
+    tracker.set_tracker(con, gid, y, log)
+    tracker.scan(con, gid)
+    log.unlink()
+    with pytest.raises(FileNotFoundError):
+        tracker.scan(con, gid)
+    st = {a["id"]: a for a in tracker.saved_state(con, gid)}
+    assert st["done"]["done"] and st["three"]["progress"] == 1 and not st["three"]["done"]
