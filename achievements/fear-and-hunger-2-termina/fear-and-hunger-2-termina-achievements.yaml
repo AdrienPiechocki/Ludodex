@@ -5,6 +5,8 @@ game:
   description: "UNTESTED: written from the game data, never played with yet. Endings rely on the game's own Global Meta switches."
   mod: "LudodexLogger.js"
   log: "ludodex.log, next to index.html in the www folder"
+  log_paths:
+    - "{game}/www/ludodex.log"
 
 # Fear & Hunger 2: Termina achievements for Ludodex
 # Log: ludodex.log, written by the Termina build of LudodexLogger.js (www/js/plugins).

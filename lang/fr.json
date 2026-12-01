@@ -591,5 +591,6 @@
   "Log in": "Se connecter",
   "Logged out of GOG": "Déconnecté de GOG",
   "Connected to GOG": "Connecté à GOG",
-  "Untested": "Non testé"
+  "Untested": "Non testé",
+  "The log does not exist yet: it will appear once the game has run.": "Le log n'existe pas encore : il apparaîtra une fois le jeu lancé."
 }

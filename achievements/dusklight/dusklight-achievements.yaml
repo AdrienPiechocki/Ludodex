@@ -1,6 +1,9 @@
 game:
   name: "Dusklight (Zelda: Twilight Princess, PC)"
   log: "achievements.json of the game (see the YAML comments)"
+  log_paths:
+    - "~/.local/share/TwilitRealm/Dusklight/achievements.json"
+    - "~/.var/app/*/data/TwilitRealm/Dusklight/achievements.json"
 
 # Dusklight achievements for Ludodex ("Achievements" module).
 #

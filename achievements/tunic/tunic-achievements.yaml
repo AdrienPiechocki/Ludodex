@@ -2,6 +2,8 @@ game:
   name: "TUNIC"
   mod: "LudodexLogger-Tunic.zip"
   log: "ludodex.log written by the BepInEx 6 IL2CPP mod"
+  log_paths:
+    - "{game}/BepInEx/ludodex.log"
 
 # TUNIC achievements for Ludodex ("Achievements" module).
 

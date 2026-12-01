@@ -5,6 +5,8 @@ game:
   description: "UNTESTED: reads the cinematics swkotor.ini records as unlocked. No mod needed. The bit layout of [Movies Shown] is an educated guess."
   log: "swkotor.ini, in the game folder"
   snapshot: true
+  log_paths:
+    - "{game}/swkotor.ini"
 
 # Star Wars: Knights of the Old Republic achievements for Ludodex — no mod required.
 #

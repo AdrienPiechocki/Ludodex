@@ -2,6 +2,8 @@ game:
   name: "Pseudoregalia"
   mod: "LudodexLogger-Pseudoregalia.zip"
   log: "ludodex.log next to UE4SS.log (pseudoregalia/Binaries/Win64/)"
+  log_paths:
+    - "{game}/pseudoregalia/Binaries/Win64/ludodex.log"
 
 # Pseudoregalia achievements for Ludodex ("Achievements" module).
 #

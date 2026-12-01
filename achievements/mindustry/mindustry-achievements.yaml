@@ -2,6 +2,10 @@ game:
   name: "Mindustry"
   mod: "LudodexLogger-Mindustry.zip"
   log: "ludodex.log in the Mindustry data folder"
+  log_paths:
+    - "~/.local/share/Mindustry/ludodex.log"
+    - "~/.var/app/com.github.Anuken.Mindustry/data/Mindustry/ludodex.log"
+    - "~/.local/share/Mindustry/last_log.txt"
 
 # Mindustry achievements for Ludodex ("Achievements" module).
 #

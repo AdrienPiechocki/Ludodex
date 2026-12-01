@@ -13,6 +13,7 @@ un fork, un dépôt d'équipe ou les tests), sinon le dépôt officiel sur GitHu
 Un fichier téléchargé n'est installé qu'après contrôle de son empreinte ET de sa validité
 (`tracker.load_defs`) : un fichier corrompu, falsifié ou cassé ne remplace jamais le précédent.
 """
+import glob
 import hashlib
 import json
 import os
@@ -221,3 +222,92 @@ def build_index(root):
 
 def index_json(index):
     return json.dumps(index, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
+
+
+# ---------- emplacement du log d'un jeu ----------
+# `log_paths:` (bloc `game:` du YAML) liste des chemins candidats, du plus probable au
+# moins probable. Jetons : `~` (dossier personnel), `{game}` (dossier d'installation du
+# jeu), `{prefix}` (préfixe Wine du jeu : Proton, Heroic, ~/.wine) ; `*` et `**` sont
+# permis. Le premier candidat qui existe l'emporte (le plus récent si un motif en
+# trouve plusieurs) ; sinon le premier chemin entièrement connu — un mod qui n'a pas
+# encore écrit son log a tout de même son chemin prérempli.
+
+def game_dirs(g):
+    """Dossiers d'installation connus du jeu (Steam, Heroic, Lutris, itch), sans doublon."""
+    from .launch import motifs_jeu   # import tardif : launch tire beaucoup de modules
+    out = []
+    try:
+        motifs = motifs_jeu(g)
+    except Exception:                 # source inconnue ou base illisible : rien de deviné
+        motifs = []
+    for m in motifs:
+        p = pathlib.Path(m)
+        d = p if p.is_dir() else p.parent if p.suffix and p.parent.is_dir() else None
+        if d is not None and str(d) not in map(str, out):
+            out.append(d)
+    return out
+
+
+def wine_prefixes(g):
+    """Préfixes Wine où le jeu peut écrire : Proton (Steam), Heroic (GamesConfig), ~/.wine."""
+    from . import platform
+    from .steam import steam_libraries
+    out = []
+    src, ext = g["source"], str(g["ext_id"])
+    if src == "steam" and ext.isdigit():
+        out += [lib / "compatdata" / ext / "pfx" for lib in steam_libraries()]
+    if src == "heroic":
+        for d in platform.heroic_dirs():
+            try:
+                cfg = json.loads((d / "GamesConfig" / f"{ext}.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            pfx = (cfg.get(ext) or {}).get("winePrefix") if isinstance(cfg, dict) else None
+            if isinstance(pfx, str) and pfx:
+                p = pathlib.Path(pfx).expanduser()
+                out.append(p / "pfx" if (p / "pfx").is_dir() else p)
+    out.append(pathlib.Path.home() / ".wine")
+    return [p for p in out if p.is_dir()]
+
+
+def _expand(candidate, g):
+    """[(sorte, [chemins])] d'un candidat : « glob » (motif, du plus récent au plus ancien)
+    ou « path » (chemin exact) ; [] si un jeton n'a pas de valeur pour ce jeu."""
+    texts = [candidate]
+    for token, values in (("{game}", game_dirs), ("{prefix}", wine_prefixes)):
+        if any(token in t for t in texts):
+            vals = values(g)
+            if not vals:
+                return []
+            texts = [t.replace(token, str(v)) for t in texts for v in vals]
+    out = []
+    for t in texts:
+        t = os.path.expanduser(t)
+        if any(c in t for c in "*?["):
+            hits = [pathlib.Path(h) for h in glob.glob(t, recursive=True)]
+            hits.sort(key=lambda h: h.stat().st_mtime, reverse=True)
+            out.append(("glob", hits))
+        else:
+            out.append(("path", [pathlib.Path(t)]))
+    return out
+
+
+def log_paths_of(yaml_path):
+    """Candidats `log_paths` du bloc `game:` d'un YAML ([] s'il n'en a pas ou s'il est illisible)."""
+    try:
+        return rules.parse_header(tracker.read_tracker_file(yaml_path)).get("log_paths", [])
+    except (OSError, ValueError):
+        return []
+
+
+def resolve_log(yaml_path, g):
+    """Chemin du log à attacher pour ce jeu, ou None si le YAML ne permet pas de le trouver."""
+    fallback = None
+    for cand in log_paths_of(yaml_path):
+        for kind, paths in _expand(cand, g):
+            for p in paths:
+                if p.is_file():
+                    return p
+            if kind == "path" and fallback is None and paths:
+                fallback = paths[0]      # fichier pas encore écrit (jeu jamais lancé, mod neuf)
+    return fallback

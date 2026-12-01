@@ -37,7 +37,7 @@ MODIFIERS = ("exclude", "reset_on", "requires", "count", "case_insensitive")
 COMMON = ("id", "name", "description", "icon", "hidden")
 KNOWN_KEYS = frozenset(PRIMARY + MODIFIERS + COMMON)
 HEADER_KEYS = ("name", "steam_appid", "aliases", "author", "version", "language", "log", "mod", "description", "url",
-               "snapshot")
+               "snapshot", "log_paths")
 
 
 def slug(name):
@@ -236,7 +236,7 @@ def parse_header(data):
         v = h.get(k)
         if v is None or v == "":
             continue
-        if k == "aliases":
+        if k in ("aliases", "log_paths"):
             v = [str(x) for x in v] if isinstance(v, list) else [str(v)]
         elif k == "steam_appid":
             try:

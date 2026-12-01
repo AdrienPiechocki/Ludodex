@@ -1022,7 +1022,19 @@ class AchievementsMixin:
         def on_community_pick(path, entry):
             paths["yaml"] = str(path)
             yaml_text.set_text(str(path))
-            if entry.get("log") and not paths["log"]:
+            # Le YAML liste où le jeu (ou son mod) écrit : le log est choisi d'office
+            # pour CE jeu (dossier d'installation, préfixe Wine…). Introuvable → on
+            # garde l'indication en clair, et le choix manuel.
+            g = self.con.execute("SELECT * FROM games WHERE id=?",
+                                 (games[drop.get_selected()]["id"],)).fetchone()
+            log = community.resolve_log(path, g) if g is not None else None
+            if log is not None:
+                paths["log"] = str(log)
+                log_text.set_text(str(log))
+                if not log.exists():
+                    self.toasts.add_toast(Adw.Toast.new(
+                        tr("The log does not exist yet: it will appear once the game has run.")))
+            elif entry.get("log") and not paths["log"]:
                 log_text.set_text(tr("Log: {log}", log=entry["log"]))   # simple indication, pas un chemin
 
         comm_btn.connect("clicked", lambda _b: self._open_community(

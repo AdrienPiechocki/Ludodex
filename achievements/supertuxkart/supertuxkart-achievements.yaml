@@ -2,6 +2,9 @@ game:
   name: "SuperTuxKart"
   language: en
   log: "players.xml itself (no mod needed; Flatpak: ~/.var/app/net.supertuxkart.SuperTuxKart/config/supertuxkart/config*/players.xml)"
+  log_paths:
+    - "~/.config/supertuxkart/config-*/players.xml"
+    - "~/.var/app/net.supertuxkart.SuperTuxKart/config/supertuxkart/config-*/players.xml"
 
 # SuperTuxKart achievements for Ludodex ("Achievements" module).
 #

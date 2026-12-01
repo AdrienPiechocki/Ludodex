@@ -3,6 +3,10 @@ game:
   aliases: ["Morrowind", "Tamriel Rebuilt"]
   mod: "LudodexLogger-OpenMW.zip"
   log: "~/.local/share/openmw/openmw.log"
+  log_paths:
+    - "~/.config/openmw/openmw.log"
+    - "~/.local/share/openmw/openmw.log"
+    - "~/.var/app/org.openmw.OpenMW/config/openmw/openmw.log"
 
 # Morrowind + expansions + Tamriel Rebuilt achievements for Ludodex ("Achievements" module).
 #

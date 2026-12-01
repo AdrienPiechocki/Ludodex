@@ -31,13 +31,24 @@ game:
   language: en
   author: you
   mod: "LudodexLogger-VotV.zip"
-  log: "where the log file lives"
+  log: "where the log file lives"      # shown to the player
+  log_paths:                          # picked automatically by « Use »
+    - "{prefix}/drive_c/users/*/AppData/Local/VotV/ludodex.log"
 
 achievements:
   - name: First contact
     description: Receive the first signal.
     match: 'SIGNAL RECEIVED'
 ```
+
+### Finding the log (`log_paths`)
+
+`log_paths` lists where the file usually is, most likely first. When the player clicks **Use**
+(or runs `repo install --game …` without `--log`), Ludodex takes the first candidate that exists
+for that game; if none exists yet (mod never run), the first exact path is prefilled anyway.
+Tokens: `~` (home), `{game}` (the game's install folder, from Steam, Heroic, Lutris or itch),
+`{prefix}` (its Wine prefix: Proton, Heroic, `~/.wine`). `*` and `**` are allowed; among several
+matches the most recently modified file wins. Quote every entry (`{` starts a YAML mapping).
 
 ### State files (`snapshot: true`)
 

@@ -16,7 +16,7 @@
    "log": "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log",
    "mod": "",
    "name": "Daggerfall Unity",
-   "sha256": "d268bae2d5d74592f051ead2987bec884324abb54437be243828bccbd900c5cf",
+   "sha256": "904480c7f46c04353d6b18f77ee861039bde4b7d4b6aa16854ba5043c37d5e18",
    "url": "",
    "version": "",
    "yaml": "daggerfall-unity/daggerfall-unity-achievements.yaml"
@@ -33,7 +33,7 @@
    "log": "achievements.json of the game (see the YAML comments)",
    "mod": "",
    "name": "Dusklight (Zelda: Twilight Princess, PC)",
-   "sha256": "1d69ea35bbded24965d262fc5d5173eeb8756e20c7269fad0cb3c04b1e849993",
+   "sha256": "47eacac5387d653cf5f50c741429d014d0eafd5213516e8ccab78ffed24dfdd1",
    "url": "",
    "version": "",
    "yaml": "dusklight/dusklight-achievements.yaml"
@@ -55,7 +55,7 @@
    "log": "ludodex.log, next to index.html in the game folder",
    "mod": "LudodexLogger.js",
    "name": "Fear & Hunger",
-   "sha256": "6b865212342bc4c4b7874082618936c565b5d853c20d904dfb558281bf32e9b0",
+   "sha256": "a8c94705f3c73980ddf321e9fe2f3a0a9839e5eca0d81127193fdb6b771947dd",
    "url": "",
    "version": "",
    "yaml": "fear-and-hunger/fear-and-hunger-achievements.yaml"
@@ -80,7 +80,7 @@
    "log": "ludodex.log, next to index.html in the www folder",
    "mod": "LudodexLogger.js",
    "name": "Fear & Hunger 2: Termina",
-   "sha256": "b70768ceca8ead43773f1f3b8ab334c62f452f15f49af570fb271fd550fbb82d",
+   "sha256": "d5edeb944baa39d89e4aa4771def06ea2827293441aa3b909e8019abf679eec9",
    "steam_appid": 2171440,
    "url": "",
    "version": "",
@@ -102,7 +102,7 @@
    "log": "swkotor.ini, in the game folder",
    "mod": "",
    "name": "STAR WARS™ Knights of the Old Republic™",
-   "sha256": "8c323fad40300e8345fade58db530f268cd961bd3eec1e35d9ba9f77eb88968a",
+   "sha256": "d34cb3347dfa33bb56c55383e600a590897f7637be2c693daa6de5cb39e47700",
    "steam_appid": 32370,
    "url": "",
    "version": "",
@@ -125,7 +125,7 @@
    "log": "ludodex.log in the Mindustry data folder",
    "mod": "LudodexLogger-Mindustry.zip",
    "name": "Mindustry",
-   "sha256": "fe90bd2d261973ed83daea7a880f712d9450cc5db9a7c9a3aedbb6b8eb50e29a",
+   "sha256": "6c74e1b4d56c2bcc271d2414e4f96bfd539f3876dc33f64e5d9df9cb21560d09",
    "url": "",
    "version": "",
    "yaml": "mindustry/mindustry-achievements.yaml"
@@ -142,7 +142,7 @@
    "log": "latest.log (chat announcements of advancements and challenges)",
    "mod": "",
    "name": "Minecraft",
-   "sha256": "453ba5c1f4c1bef86bf15e73e52eb274bddac6a4aee9663068feaed32222512d",
+   "sha256": "b3a3ad46662c249c14a9b6c6c3568dc876291c9e5acb917a5348a4c6bf2ff987",
    "url": "",
    "version": "",
    "yaml": "minecraft/minecraft-achievements.yaml"
@@ -167,7 +167,7 @@
    "log": "~/.local/share/openmw/openmw.log",
    "mod": "LudodexLogger-OpenMW.zip",
    "name": "OpenMW (Morrowind)",
-   "sha256": "3b99ffb3959514d4d6deb784548dd662ca30892626090e74a0d47a6f9b3e3f1b",
+   "sha256": "41c8feb21c270b3f8a05fbe66a32996533770e62a01bdb9083a904eb576a372b",
    "url": "",
    "version": "",
    "yaml": "openmw/openmw-achievements.yaml"
@@ -189,7 +189,7 @@
    "log": "ludodex.log next to UE4SS.log (pseudoregalia/Binaries/Win64/)",
    "mod": "LudodexLogger-Pseudoregalia.zip",
    "name": "Pseudoregalia",
-   "sha256": "8300a961b21124498faf4f5c4305f20444326f570ed1a6bc65ed9890c94a8219",
+   "sha256": "eb483672bca43d9bb140b267ee78db66bf83702e5827fe8fdf16898315dc5083",
    "url": "",
    "version": "",
    "yaml": "pseudoregalia/pseudoregalia-achievements.yaml"
@@ -206,7 +206,7 @@
    "log": "players.xml itself (no mod needed; Flatpak: ~/.var/app/net.supertuxkart.SuperTuxKart/config/supertuxkart/config*/players.xml)",
    "mod": "",
    "name": "SuperTuxKart",
-   "sha256": "4b69bc16629c7e4f1b2c43953c056e1a4192bddfc7f7e45b60da4b352a447bb5",
+   "sha256": "e2b25a093be054a4e585a6a6cd6a7606029715c7e996a0d856e7affcd78fc8cc",
    "url": "",
    "version": "",
    "yaml": "supertuxkart/supertuxkart-achievements.yaml"
@@ -228,7 +228,7 @@
    "log": "ludodex.log written by the BepInEx 6 IL2CPP mod",
    "mod": "LudodexLogger-Tunic.zip",
    "name": "TUNIC",
-   "sha256": "53ff30ceded1a7c735a2b95f50da3ebe36e8808cd0ddb134bb224d8e845f52f3",
+   "sha256": "95b7cd731293c74b76b2d502fa3ae65b1d4869e61a61a7260d51d573696c087b",
    "url": "",
    "version": "",
    "yaml": "tunic/tunic-achievements.yaml"
@@ -250,7 +250,7 @@
    "log": "<VintagestoryData>/ModData/ludodex/ludodex.log",
    "mod": "LudodexLogger-VintageStory.zip",
    "name": "Vintage Story",
-   "sha256": "6ceb245f888ce80efaeb55d46e91095389a555502002cf7e4bcb0dd779e18101",
+   "sha256": "c04f8028bcefd1e2f13a2e23de2269104d31fb1ccd8b44bb1bda5dc787a4e6b4",
    "url": "",
    "version": "",
    "yaml": "vintage-story/vintagestory-achievements.yaml"
@@ -274,7 +274,7 @@
    "log": "%LOCALAPPDATA%/VotV/ludodex.log (under Proton: inside the game's Wine prefix)",
    "mod": "LudodexLogger-VotV.zip",
    "name": "Voices of the Void",
-   "sha256": "a397c2b60a4f2a0bb06bdaef9e2d8be5103b4f6192e5166e6773d37444a9aa85",
+   "sha256": "bf1557e0e5923b715e1e4963631d075e3ab1c1ca68f56b317e7dc6611b65207d",
    "url": "",
    "version": "",
    "yaml": "votv/votv-achievements.yaml"
@@ -293,7 +293,7 @@
    "log": "~/.config/wesnoth/preferences (Wesnoth 1.18 on Linux)",
    "mod": "",
    "name": "Battle for Wesnoth",
-   "sha256": "0733de55f61e7cf073f13559c39a037997160b265032a875fd5d59a26a3db875",
+   "sha256": "d978666782c2b97ba81789d8b188d38f88384f0c2f89d08c13a28880d918c202",
    "steam_appid": 599390,
    "url": "",
    "version": "",

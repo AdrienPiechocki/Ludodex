@@ -115,3 +115,23 @@ def test_empty_query_lists_everything_and_non_latin_names_dont_collide():
     idx = [{"id": "a", "name": "日本語", "aliases": []}, {"id": "b", "name": "한국어", "aliases": []}]
     assert len(community.search(idx, "")) == 2
     assert [e["id"] for e in community.search(idx, "日本")] == ["a"]
+
+
+def test_resolve_log_picks_existing_candidate(tmp_path, monkeypatch):
+    """« Utiliser » : le log est choisi d'après `log_paths` (dossier du jeu, ~, motifs)."""
+    gamedir = tmp_path / "Game"
+    (gamedir / "www").mkdir(parents=True)
+    (gamedir / "www" / "ludodex.log").write_text("x")
+    y = tmp_path / "g.yaml"
+    y.write_text('game:\n  name: G\n  log_paths:\n    - "{game}/missing.log"\n'
+                 '    - "{game}/www/*.log"\n    - "~/never.log"\n'
+                 'achievements:\n  - name: A\n    match: "x"\n', encoding="utf-8")
+    monkeypatch.setattr(community, "game_dirs", lambda g: [gamedir])
+    g = {"source": "steam", "ext_id": "1"}
+    assert community.resolve_log(y, g) == gamedir / "www" / "ludodex.log"
+    # rien n'existe : premier chemin exact, pour un mod qui n'a pas encore écrit
+    (gamedir / "www" / "ludodex.log").unlink()
+    assert community.resolve_log(y, g) == gamedir / "missing.log"
+    # jeu sans dossier connu : les candidats {game} sont sautés
+    monkeypatch.setattr(community, "game_dirs", lambda g: [])
+    assert community.resolve_log(y, g).name == "never.log"

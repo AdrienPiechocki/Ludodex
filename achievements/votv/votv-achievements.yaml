@@ -3,6 +3,8 @@ game:
   aliases: ["VotV"]
   mod: "LudodexLogger-VotV.zip"
   log: "%LOCALAPPDATA%/VotV/ludodex.log (under Proton: inside the game's Wine prefix)"
+  log_paths:
+    - "{prefix}/drive_c/users/*/AppData/Local/VotV/ludodex.log"
 
 # Voices of the Void achievements for Ludodex ("Achievements" module).
 #

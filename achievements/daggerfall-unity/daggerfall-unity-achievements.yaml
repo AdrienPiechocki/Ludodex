@@ -4,6 +4,9 @@ game:
   description: "UNTESTED: follows the main quest through the lines Daggerfall Unity already writes in its Player.log. No mod needed."
   log: "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
   snapshot: true
+  log_paths:
+    - "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
+    - "~/.var/app/*/config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
 
 # Daggerfall Unity achievements for Ludodex — no mod required.
 #

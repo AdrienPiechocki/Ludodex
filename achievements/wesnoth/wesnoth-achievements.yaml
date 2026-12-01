@@ -5,6 +5,9 @@ game:
   description: "UNTESTED: reads the campaigns Wesnoth 1.18 records as completed in its preferences file. No mod needed."
   log: "~/.config/wesnoth/preferences (Wesnoth 1.18 on Linux)"
   snapshot: true
+  log_paths:
+    - "~/.config/wesnoth/preferences"
+    - "~/.var/app/org.wesnoth.Wesnoth/config/wesnoth/preferences"
 
 # Battle for Wesnoth achievements for Ludodex — no mod required.
 #

@@ -80,9 +80,10 @@ def _repo(con, args):
                 print(tr("installed: {path}", path=path))
                 if args.game:
                     g = find(con, args.game)
-                    if args.log:
-                        set_tracker(con, g["id"], path, args.log)
-                        print(tr("attached to {name}", name=g["name"]))
+                    log = args.log or community.resolve_log(path, g)
+                    if log:
+                        set_tracker(con, g["id"], path, log)
+                        print(tr("attached to {name}", name=g["name"]) + f" ({log})")
                     else:
                         print(tr("next: tracker attach \"{name}\" {path} <log file>", name=g["name"], path=path))
                 if e.get("log"):
