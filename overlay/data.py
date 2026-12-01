@@ -44,6 +44,48 @@ def unlocked(con, gid):
     return out
 
 
+def achievement_list(con, gid):
+    """Tous les succès du jeu (verrouillés compris), trois sources confondues, lus EN BASE
+    seulement (aucun scan de log). Chaque entrée : {title, description, icon, done,
+    unlocked_at, progress, target, hidden, points}. Ordre : YAML, puis RA, puis Steam ;
+    sources RA/Steam coupées dans les réglages = absentes (comme dans l'application)."""
+    from core import ra, steam
+    out = []
+    cfg = tracker.tracker_paths(con, gid)
+    defs = (tracker._cached_defs(cfg[0]) or []) if cfg else []
+    if defs:
+        rows = {r["ach_id"]: r for r in con.execute(
+            "SELECT ach_id, count, unlocked_at FROM achievements WHERE game_id=?", (gid,))}
+        for d in defs:
+            r = rows.get(d["id"])
+            at = r["unlocked_at"] if r else 0
+            target = max(1, d["target"])
+            out.append({"title": d["name"] or d["id"], "description": d["description"] or "",
+                        "icon": d["icon"] or TROPHY, "done": bool(at), "unlocked_at": at,
+                        "progress": target if at else min(r["count"] if r else 0, target),
+                        "target": target, "hidden": bool(d["hidden"]), "points": None})
+    if ra.ra_enabled(con):
+        for a in ra.ra_achievements(con, gid):
+            out.append({"title": a["title"] or a["ach_id"], "description": a["description"],
+                        "icon": TROPHY, "done": bool(a["earned_at"]), "unlocked_at": a["earned_at"],
+                        "progress": 0, "target": 1, "hidden": False, "points": a["points"]})
+    if steam.steam_enabled(con):
+        for a in steam.steam_achievements(con, gid):
+            out.append({"title": a["title"] or a["ach_id"], "description": a["description"],
+                        "icon": TROPHY, "done": bool(a["earned_at"]), "unlocked_at": a["earned_at"],
+                        "progress": 0, "target": 1, "hidden": bool(a["hidden"]), "points": None})
+    return out
+
+
+def list_summary(items):
+    """(débloqués, total, fraction de complétion) — un compteur 3/5 compte pour 0,6,
+    comme la barre de complétion de l'application (core.tracker.completion)."""
+    total = len(items)
+    done = sum(1 for a in items if a["done"])
+    frac = sum(1.0 if a["done"] else a["progress"] / a["target"] for a in items) / total if total else 0.0
+    return done, total, frac
+
+
 def new_unlocks(known, current):
     """Succès présents dans `current` et absents de `known`, dans un ordre stable."""
     return [current[k] for k in sorted(current) if k not in known]

@@ -564,5 +564,9 @@
   "Width": "Largeur",
   "Height": "Hauteur",
   "Overlay in game": "Overlay en jeu",
-  "Show the in-game overlay when this game starts": "Afficher l'overlay quand ce jeu démarre"
+  "Show the in-game overlay when this game starts": "Afficher l'overlay quand ce jeu démarre",
+  "Achievement list": "Liste des succès",
+  "List text size": "Taille du texte de la liste",
+  "List width": "Largeur de la liste",
+  "List height": "Hauteur de la liste"
 }

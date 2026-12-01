@@ -8,6 +8,7 @@ import copy, json, os, pathlib, tempfile
 from core.platform import data_dir
 
 WIDGETS = ("clock", "achievements", "notes")
+LIST_FILTERS = ("all", "unlocked", "locked")
 CLOCK_MODES = ("clock", "session", "stopwatch", "countdown")
 
 DEFAULTS = {
@@ -20,7 +21,9 @@ DEFAULTS = {
                   "mode": "clock", "hour24": True, "seconds": False, "countdown_min": 30,
                   "size": 28},
         "achievements": {"enabled": True, "pinned": True, "x": 0.5, "y": 0.04, "opacity": 0.95,
-                         "duration": 6},
+                         "duration": 6,
+                         # sous-menu « liste des succès » (overlay ouvert) : déplié ?, taille, filtre
+                         "list_open": False, "width": 420, "height": 420, "size": 13, "filter": "all"},
         "notes": {"enabled": True, "pinned": False, "x": 0.98, "y": 0.5, "opacity": 0.92,
                   "width": 380, "height": 320, "size": 13},
     },
@@ -48,7 +51,8 @@ def _clean(key, value, default):
     if isinstance(default, str):
         if not isinstance(value, str):
             return default
-        return value if key != "mode" or value in CLOCK_MODES else default
+        allowed = {"mode": CLOCK_MODES, "filter": LIST_FILTERS}.get(key)
+        return value if allowed is None or value in allowed else default
     return default
 
 

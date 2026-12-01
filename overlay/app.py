@@ -24,6 +24,7 @@ except (ValueError, ImportError):
 
 import cairo
 
+from core import tracker
 from core.db import db, get_note, set_note
 from i18n import tr
 from . import APP_ID, config, data, windows
@@ -48,6 +49,16 @@ window.ludodex-overlay.interactive { background: alpha(black, %(dim).2f); }
 .ld-ach-title { font-weight: 700; font-size: 15px; }
 .ld-ach-desc { font-size: 12px; opacity: 0.75; }
 .ld-ach-icon { font-size: 30px; }
+scrolledwindow.ld-list-scroll { background: alpha(white, 0.04); border-radius: 8px; }
+.ld-list-summary { font-weight: 700; font-size: 13px; }
+.ld-list-row { padding: 6px 8px; border-radius: 8px; }
+.ld-list-row:not(.done) { opacity: 0.72; }
+.ld-list-row.done .ld-list-date { color: #f5c542; }
+.ld-list-icon { font-size: 22px; min-width: 28px; }
+.ld-list-title { font-weight: 700; }
+.ld-list-toggle { margin-top: 4px; color: #f4f4f5; }
+progressbar.ld-bar trough { min-height: 6px; background: alpha(white, 0.15); border-radius: 3px; }
+progressbar.ld-bar progress { min-height: 6px; background: #f5c542; border-radius: 3px; }
 .ld-notes textview, .ld-notes text { background: transparent; color: #f4f4f5; }
 .ld-notes scrolledwindow { background: alpha(white, 0.06); border-radius: 8px; }
 """
@@ -348,8 +359,126 @@ class ClockCard(Card):
         self.queue_resize()
 
 
+class AchievementList(Gtk.Box):
+    """Sous-menu du widget des succès : liste complète du jeu (complétion, filtre, progression
+    des compteurs). Relue en base au rythme du sondage (2 s) quand elle est dépliée, et
+    reconstruite seulement si quelque chose a changé."""
+
+    def __init__(self, card):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, margin_top=8)
+        self.card, self.ov, self.cfg = card, card.ov, card.cfg
+        self._sig = None
+        top = Gtk.Box(spacing=10, margin_bottom=6)
+        self.summary = Gtk.Label(xalign=0, hexpand=True, css_classes=["ld-list-summary"])
+        self.percent = Gtk.Label(xalign=1, css_classes=["ld-list-summary"])
+        top.append(self.summary)
+        top.append(self.percent)
+        self.append(top)
+        self.bar = Gtk.ProgressBar(margin_bottom=8)
+        self.bar.add_css_class("ld-bar")
+        self.append(self.bar)
+        # Filtre : boutons liés (pas de menu déroulant — popups, cf. ClockCard).
+        filters = Gtk.Box(css_classes=["linked"], margin_bottom=8)
+        first = None
+        for key, label in (("all", tr("All")), ("unlocked", tr("Unlocked")), ("locked", tr("Locked"))):
+            b = Gtk.ToggleButton(label=label, hexpand=True, active=(key == self.cfg["filter"]))
+            if first is None:
+                first = b
+            else:
+                b.set_group(first)
+
+            def picked(btn, k=key):
+                if btn.get_active() and self.cfg["filter"] != k:
+                    self.cfg["filter"] = k
+                    self.ov.save()
+                    self.reload()
+            b.connect("toggled", picked)
+            filters.append(b)
+        self.append(filters)
+        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.scroll = Gtk.ScrolledWindow(child=self.rows, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                         css_classes=["ld-list-scroll"])
+        self.append(self.scroll)
+        self.apply()
+
+    def apply(self):
+        self.scroll.set_size_request(self.cfg["width"], self.cfg["height"])
+        self._sig = None
+        self.reload()
+
+    def reload(self):
+        """Relit les succès ; ne touche aux lignes que si l'affichage doit changer."""
+        if self.ov.con is None or self.ov.gid is None:
+            return
+        try:
+            items = data.achievement_list(self.ov.con, self.ov.gid)
+            reveal = tracker.show_hidden(self.ov.con)
+        except Exception as e:   # base verrouillée, YAML illisible… : on garde l'affichage
+            print("overlay:", e)
+            return
+        sig = (self.ov.gid, self.cfg["filter"], self.cfg["size"], reveal,
+               tuple((a["title"], a["done"], a["progress"], a["unlocked_at"]) for a in items))
+        if sig == self._sig:
+            return
+        self._sig = sig
+        done, total, frac = data.list_summary(items)
+        self.card.set_summary(done, total, frac)
+        self.summary.set_label(tr("{done}/{total} unlocked", done=done, total=total) if total
+                               else tr("no achievements for this game"))
+        self.percent.set_label(f"{round(frac * 100)} %" if total else "")
+        self.bar.set_visible(bool(total))
+        self.bar.set_fraction(frac)
+        while (child := self.rows.get_first_child()) is not None:
+            self.rows.remove(child)
+        shown = tracker.filter_achievements(items, self.cfg["filter"], show_hidden=reveal)
+        if total and not shown:
+            self.rows.append(Gtk.Label(label=tr("no achievement matches the filter"),
+                                       css_classes=["ld-ach-desc"], margin_top=8))
+        for a in shown:
+            self.rows.append(self._row(a, tracker.is_masked(a, reveal)))
+        self.card.queue_resize()
+
+    def _row(self, a, mask):
+        size = self.cfg["size"] * 1024
+        row = Gtk.Box(spacing=10, css_classes=["ld-list-row"] + (["done"] if a["done"] else []))
+        row.append(Gtk.Label(label="❔" if mask else (a["icon"] if a["done"] else "🔒"),
+                             css_classes=["ld-list-icon"], valign=Gtk.Align.CENTER))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        title = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-list-title"])
+        title.set_markup(f'<span size="{size}">'
+                         f'{GLib.markup_escape_text(tr("Hidden achievement") if mask else a["title"])}</span>')
+        text.append(title)
+        if a["description"] and not mask:
+            desc = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-ach-desc"])
+            desc.set_markup(f'<span size="{round(size * 0.85)}">'
+                            f'{GLib.markup_escape_text(a["description"])}</span>')
+            text.append(desc)
+        if not mask and not a["done"] and a["target"] > 1:
+            prog = Gtk.Box(spacing=8, margin_top=3)
+            bar = Gtk.ProgressBar(fraction=a["progress"] / a["target"], hexpand=True,
+                                  valign=Gtk.Align.CENTER)
+            bar.add_css_class("ld-bar")
+            prog.append(bar)
+            prog.append(Gtk.Label(label=f"{a['progress']}/{a['target']}", css_classes=["ld-ach-desc"]))
+            text.append(prog)
+        row.append(text)
+        if not mask:   # ni date ni points sous le masque : ils trahiraient le succès
+            side = None
+            if a["done"] and a["unlocked_at"]:
+                date = datetime.datetime.fromtimestamp(a["unlocked_at"]).strftime("%d/%m/%Y")
+                side = Gtk.Label(label=date, css_classes=["ld-ach-desc", "ld-list-date"])
+            elif a["points"]:
+                side = Gtk.Label(label=tr("{points} pts", points=a["points"]), css_classes=["ld-ach-desc"])
+            if side is not None:
+                side.set_valign(Gtk.Align.CENTER)
+                row.append(side)
+        return row
+
+
 class AchievementsCard(Card):
-    KEY, TITLE = "achievements", "Achievement unlocked"
+    """Notifications des nouveaux succès ; overlay ouvert, un bouton déplie en sous-menu la liste
+    complète des succès du jeu (AchievementList)."""
+    KEY, TITLE = "achievements", "Achievements"
 
     def __init__(self, ov):
         self.queue, self.current, self.until = deque(), None, 0.0
@@ -361,18 +490,63 @@ class AchievementsCard(Card):
                                            css_classes=["ld-ach-desc"]))
         text.append(self.title)
         text.append(self.desc)
-        row = Gtk.Box(spacing=12)
-        row.append(self.icon)
-        row.append(text)
-        self.body.append(row)
+        self.toast = Gtk.Box(spacing=12)
+        self.toast.append(self.icon)
+        self.toast.append(text)
+        self.body.append(self.toast)
+        # Bouton du sous-menu : « Liste des succès · 12/30 » ▸/▾ (déplié en ligne, pas de popover).
+        self.list_btn = Gtk.ToggleButton(active=self.cfg["list_open"], css_classes=["ld-list-toggle"])
+        btn = Gtk.Box(spacing=8)
+        self.list_arrow = Gtk.Image()
+        self.list_label = Gtk.Label(label=tr("Achievement list"), xalign=0, hexpand=True)
+        self.list_count = Gtk.Label(css_classes=["ld-ach-desc"])
+        for w in (self.list_arrow, self.list_label, self.list_count):
+            btn.append(w)
+        self.list_btn.set_child(btn)
+        self.list_btn.connect("toggled", self._list_toggled)
+        self.body.append(self.list_btn)
+        self.list = AchievementList(self)
+        self.body.append(self.list)
         self._render()
+        self.on_mode()
 
     def build_settings(self):
         self._setting_row(tr("Display time (s)"), self._spin("duration", 2, 30))
+        self._setting_row(tr("List text size"), self._spin("size", 8, 40))
+        self._setting_row(tr("List width"), self._spin("width", 200, 1200, 20))
+        self._setting_row(tr("List height"), self._spin("height", 120, 1000, 20))
         test = Gtk.Button(label=tr("Test"))
         test.connect("clicked", lambda _b: self.push(
             {"title": tr("Achievement unlocked"), "description": tr("Preview"), "icon": data.TROPHY}))
         self._pop_box.append(test)
+
+    def apply(self):
+        super().apply()
+        if hasattr(self, "list"):
+            self.list.apply()
+
+    def set_summary(self, done, total, frac):
+        self.list_count.set_label(f"{done}/{total} · {round(frac * 100)} %" if total else "")
+
+    def _list_toggled(self, btn):
+        self.cfg["list_open"] = btn.get_active()
+        self.ov.save()
+        self.on_mode()
+
+    def list_shown(self):
+        return self.interactive and self.cfg["list_open"]
+
+    def on_mode(self):
+        if not hasattr(self, "list"):
+            return
+        self.list_btn.set_visible(self.interactive)
+        self.list_arrow.set_from_icon_name("pan-down-symbolic" if self.cfg["list_open"]
+                                           else "pan-end-symbolic")
+        self.list.set_visible(self.list_shown())
+        if self.interactive:
+            self.list.reload()
+        self._render()
+        self.queue_resize()
 
     def push(self, ach):
         self.queue.append(ach)
@@ -397,6 +571,9 @@ class AchievementsCard(Card):
         self.title.set_label(a["title"])
         self.desc.set_label(a["description"])
         self.desc.set_visible(bool(a["description"]))
+        # Ouvert sans notification en cours : seul le sous-menu reste (pas de faux « Succès débloqué »).
+        if hasattr(self, "toast"):
+            self.toast.set_visible(self.current is not None or not self.interactive)
 
 
 class NotesCard(Card):
@@ -553,6 +730,8 @@ class Overlay(Gtk.Application):
             if isinstance(c, NotesCard):
                 c.flush()
                 c.load()
+            elif isinstance(c, AchievementsCard):
+                c.list.reload()
         self._poll()
         self.refresh()
 
@@ -754,6 +933,8 @@ class Overlay(Gtk.Application):
             print("overlay:", e)
             return True
         ach = next(c for c in self.cards if isinstance(c, AchievementsCard))
+        if ach.get_visible() and ach.list_shown():
+            ach.list.reload()
         for a in data.new_unlocks(self.known, now):
             ach.push(a)
         self.known = now

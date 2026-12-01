@@ -279,3 +279,42 @@ def test_spawn_flatpak_sous_cyberrealm_part_de_l_hote(monkeypatch):
     assert argv[:3] == ["flatpak-spawn", "--host", "sh"]
     assert "--env=LUDODEX_OVERLAY_TRACKER=cyberrealm" in argv and argv[-4:] == ["--game", "3", "--pid", "9"]
     assert argv[argv.index("flatpak", 3) - 1].endswith("cyberrealm-launch")
+
+
+def test_achievement_list_all_sources(tmp_path):
+    con = P.db()
+    gid = con.execute("INSERT INTO games (name, source, ext_id) VALUES ('L','custom','custom:list')").lastrowid
+    con.commit()
+    assert data.achievement_list(con, gid) == [] and data.list_summary([]) == (0, 0, 0.0)
+    yaml = tmp_path / "g.yaml"
+    yaml.write_text("achievements:\n"
+                    "  - id: boss\n    name: Boss\n    match: boss\n"
+                    "  - id: kills\n    name: Tueur\n    match: kill\n    count: 4\n"
+                    "  - id: secret\n    name: Secret\n    match: s\n    hidden: true\n")
+    log = tmp_path / "g.log"
+    log.write_text("")
+    P.set_setting(con, f"tracker_yaml_{gid}", str(yaml))
+    P.set_setting(con, f"tracker_log_{gid}", str(log))
+    con.execute("INSERT INTO achievements (game_id, ach_id, count, unlocked_at) VALUES (?,'boss',1,1000)", (gid,))
+    con.execute("INSERT INTO achievements (game_id, ach_id, count, unlocked_at) VALUES (?,'kills',3,0)", (gid,))
+    con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?,'S','Steam',0)",
+                (gid,))
+    con.commit()
+    items = {a["title"]: a for a in data.achievement_list(con, gid)}
+    assert items["Boss"]["done"] and items["Boss"]["unlocked_at"] == 1000
+    assert (items["Tueur"]["progress"], items["Tueur"]["target"], items["Tueur"]["done"]) == (3, 4, False)
+    assert items["Secret"]["hidden"] and not items["Secret"]["done"]
+    steam_on = P.steam_enabled(con)
+    assert ("Steam" in items) == steam_on
+    done, total, frac = data.list_summary(list(items.values()))
+    assert done == 1 and total == 3 + steam_on
+    assert abs(frac - (1 + 0.75) / total) < 1e-9
+
+
+def test_list_filter_config_is_validated():
+    cfg = config.normalize({"widgets": {"achievements": {"filter": "bogus", "width": 5000}}})
+    a = cfg["widgets"]["achievements"]
+    assert a["filter"] == "all" and a["width"] == 1200 and a["list_open"] is False
+    cfg = config.normalize({"widgets": {"achievements": {"filter": "locked", "list_open": True}}})
+    assert cfg["widgets"]["achievements"]["filter"] == "locked"
+    assert cfg["widgets"]["achievements"]["list_open"] is True
