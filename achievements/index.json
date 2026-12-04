@@ -260,12 +260,12 @@
     "VotV"
    ],
    "author": "",
-   "count": 136,
-   "description": "",
+   "count": 137,
+   "description": "UNTESTED: LudodexLogger 2.0 has not been checked in game. Needs LudodexLogger 2.0+. If the game crashes, set TRACK_SPAWNS = false in LudodexLogger/Scripts/main.lua (disables encounter achievements).",
    "extras": [
     {
      "path": "votv/LudodexLogger-VotV.zip",
-     "sha256": "cbf614fdf3d8fcf61358851b6b540de459ab69cb82a10a7f5528e7273a45fe56"
+     "sha256": "509e07190c9ec26a9e985745caddcf66d4b55921e448e75e84c38e2d049cfcc2"
     }
    ],
    "hidden": 29,
@@ -274,7 +274,7 @@
    "log": "%LOCALAPPDATA%/VotV/ludodex.log (under Proton: inside the game's Wine prefix)",
    "mod": "LudodexLogger-VotV.zip",
    "name": "Voices of the Void",
-   "sha256": "bf1557e0e5923b715e1e4963631d075e3ab1c1ca68f56b317e7dc6611b65207d",
+   "sha256": "e6c490b3a07918de1ee4a75902d9c8efb011a2fea4e446036fc96db2e09aab42",
    "url": "",
    "version": "",
    "yaml": "votv/votv-achievements.yaml"

@@ -3,27 +3,29 @@ game:
   aliases: ["VotV"]
   mod: "LudodexLogger-VotV.zip"
   log: "%LOCALAPPDATA%/VotV/ludodex.log (under Proton: inside the game's Wine prefix)"
+  description: "UNTESTED: LudodexLogger 2.0 has not been checked in game. Needs LudodexLogger 2.0+. If the game crashes, set TRACK_SPAWNS = false in LudodexLogger/Scripts/main.lua (disables encounter achievements)."
   log_paths:
     - "{prefix}/drive_c/users/*/AppData/Local/VotV/ludodex.log"
 
 # Voices of the Void achievements for Ludodex ("Achievements" module).
+# UNTESTED: written from the game data and mod LudodexLogger 2.0, never checked in game.
 #
 # Meant for the "Ludodex Logger" UE4SS mod (LudodexLogger/Scripts/main.lua). Log lines are written to UE4SS.log
 # and appended to %LOCALAPPDATA%\VotV\ludodex.log (under Proton: inside the game's Wine prefix). Line formats:
 #   WORLD LOADED: x1                          DAY REACHED: N                       POINTS MILESTONE: N
-#   GAME ACHIEVEMENT: <args> | fn=<Class>:<function>      GAME ADVANCEMENT: <args> | fn=<Class>:<function>
-#   ACTOR SPAWNED: <BlueprintClass_C>         LUDODEX LOGGER LOADED / READY: hooks=N | functions=N
+#   ACHIEVEMENT DONE: <id> | fn=poll:save_main            ADVANCEMENT DONE: <id> | fn=poll:saveSlot
+#   GAME ACHIEVEMENT: <id> | <displayName> | ...          (in-game popup)
+#   ACTOR SPAWNED: <BlueprintClass_C>                     LUDODEX LOGGER LOADED / READY: hooks=N | functions=N
 #
-# Calibrated against the game's own list_achievements DataTable (88 internal ids) and the real
-# addAchievementPopup call (Data struct: name, displayName, desc, progress, progressTarget, award).
-# Achievement lines look like:
-#   GAME ACHIEVEMENT: <id> | <displayName> | progress=x/y | type=n | fn=mainGamemode_C:addAchievementPopup
-# Partial progress is logged as "GAME ACHIEVEMENT PROGRESS:" and never matches here. Mirror achievements match
-# the internal id (primary) or the English displayName (fallback); keep the game in English for the fallback.
+# Calibrated against the game's own list_achievements (88 ids) and list_advancements (14 ids) DataTables.
+# "... DONE" lines are read from the save (names + completed arrays), once per session, so achievements earned
+# before the mod was installed count too. Mirror achievements also match the popup line, by internal id or by
+# English displayName (the popup also fires for advancements). Counters only count DONE lines.
+# ADVANCEMENT CALL / ACHIEVEMENT CALL lines are progress calls and must never be matched.
 # A few rows share their title with another row (two "Object in the woods", two "Halloween begin"): those are
 # told apart by their internal id alone, and carry an explicit "id" (Ludodex ids must stay unique).
 # DAY REACHED / POINTS MILESTONE come from saveSlot.Day and saveSlot.Points (polled every 5 s).
-# Encounter achievements still match fragments of Blueprint class names and need TRACK_SPAWNS = true.
+# Encounter achievements still match fragments of Blueprint class names and need TRACK_SPAWNS (on by default).
 #
 # All matching is case-insensitive. hidden: true marks spoiler-heavy achievements (secrets, endings, rituals).
 # Sources for the in-game list: the game's own list_achievements DataTable (88 rows — titles and descriptions
@@ -158,331 +160,333 @@ achievements:
   - name: "Badge Collector"
     description: "Unlock 1 in-game achievement."
     icon: "🎖️"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
+    count: 1
     case_insensitive: true
 
   - name: "Getting the Hang of It"
     description: "Unlock 5 in-game achievements."
     icon: "🏅"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
     count: 5
     case_insensitive: true
 
   - name: "Overachiever"
     description: "Unlock 10 in-game achievements."
     icon: "🥇"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
     count: 10
     case_insensitive: true
 
   - name: "Completionist in Training"
     description: "Unlock 25 in-game achievements."
     icon: "📜"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
     count: 25
     case_insensitive: true
 
   - name: "Trophy Cabinet"
     description: "Unlock 40 in-game achievements."
     icon: "🏆"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
     count: 40
     case_insensitive: true
 
   - name: "Nearly Everything"
     description: "Unlock 60 in-game achievements."
     icon: "🌟"
-    match: 'GAME ACHIEVEMENT:'
+    distinct: 'ACHIEVEMENT DONE: (\w+)'
     count: 60
     case_insensitive: true
 
   - name: "Per-Save Progress"
     description: "Unlock 1 in-game advancement."
     icon: "📋"
-    match: 'GAME ADVANCEMENT:'
+    distinct: 'ADVANCEMENT DONE: (\w+)'
+    count: 1
     case_insensitive: true
 
   - name: "Advancing"
     description: "Unlock 5 in-game advancements."
     icon: "📈"
-    match: 'GAME ADVANCEMENT:'
+    distinct: 'ADVANCEMENT DONE: (\w+)'
     count: 5
     case_insensitive: true
 
   - name: "All Advancements"
-    description: "Unlock 13 in-game advancements."
+    description: "Unlock 14 in-game advancements."
     icon: "🧾"
-    match: 'GAME ADVANCEMENT:'
-    count: 13
+    distinct: 'ADVANCEMENT DONE: (\w+)'
+    count: 14
     case_insensitive: true
 
   # ======================================================================
-  # IN-GAME ACHIEVEMENTS (mirror) — needs the Blueprint hook found by the logger
+  # IN-GAME ACHIEVEMENTS (mirror)
   # ======================================================================
 
   - name: "Complete 09 the tutorial"
     description: "In-game achievement: Reach the end of Layer 1 of the tutorial."
     icon: "🎓"
-    match: 'GAME ACHIEVEMENT: (tutorial09 \||[^|]*\| [^|]*Complete[ _.,!?-]*09[ _.,!?-]*the[ _.,!?-]*tutorial)'
+    match: '(?:ACHIEVEMENT DONE: tutorial09 \||GAME ACHIEVEMENT: (tutorial09 \||[^|]*\| [^|]*Complete[ _.,!?-]*09[ _.,!?-]*the[ _.,!?-]*tutorial))'
     case_insensitive: true
 
   - name: "Sandbox unlocked"
     description: "In-game achievement: Reach day 31 of story mode."
     icon: "🏖️"
-    match: 'GAME ACHIEVEMENT: (sandbox \||[^|]*\| [^|]*Sandbox[ _.,!?-]*unlocked)'
+    match: '(?:ACHIEVEMENT DONE: sandbox \||GAME ACHIEVEMENT: (sandbox \||[^|]*\| [^|]*Sandbox[ _.,!?-]*unlocked))'
     case_insensitive: true
 
   - name: "Alpha completed"
     description: "In-game achievement: Reach day 48 of story mode."
     icon: "🏁"
     # The lookbehind keeps "Pre-alpha completed" (id prealphaFinish) from unlocking this one.
-    match: 'GAME ACHIEVEMENT: (alphaFinish \||[^|]*\| [^|]*(?<![a-z-])Alpha[ _.,!?-]*completed)'
+    match: '(?:ACHIEVEMENT DONE: alphaFinish \||GAME ACHIEVEMENT: (alphaFinish \||[^|]*\| [^|]*(?<![a-z-])Alpha[ _.,!?-]*completed))'
     case_insensitive: true
 
   - name: "7 hours"
     description: "In-game achievement: Find the Jolly plushie in the tutorial."
     icon: "🧸"
-    match: 'GAME ACHIEVEMENT: (jolly \||[^|]*\| [^|]*7[ _-]*hours?)'
+    match: '(?:ACHIEVEMENT DONE: jolly \||GAME ACHIEVEMENT: (jolly \||[^|]*\| [^|]*7[ _-]*hours?))'
     case_insensitive: true
 
   - name: "Upgrade"
     description: "In-game achievement: Assemble your first Kerfur Omega."
     icon: "🤖"
-    match: 'GAME ACHIEVEMENT: (kerfurO \||[^|]*\| [^|]*Upgrade)'
+    match: '(?:ACHIEVEMENT DONE: kerfurO \||GAME ACHIEVEMENT: (kerfurO \||[^|]*\| [^|]*Upgrade))'
     case_insensitive: true
 
   - name: "Maid"
     description: "In-game achievement: Find the Kerfur-Omega maid outfit."
     icon: "👗"
-    match: 'GAME ACHIEVEMENT: (maid \||[^|]*\| [^|]*Maid)'
+    match: '(?:ACHIEVEMENT DONE: maid \||GAME ACHIEVEMENT: (maid \||[^|]*\| [^|]*Maid))'
     case_insensitive: true
 
   - name: "Yoink"
     description: "In-game achievement: Get the Rozital capsule thrown by Igetis."
     icon: "🪂"
-    match: 'GAME ACHIEVEMENT: (capsule \||[^|]*\| [^|]*Yoink)'
+    match: '(?:ACHIEVEMENT DONE: capsule \||GAME ACHIEVEMENT: (capsule \||[^|]*\| [^|]*Yoink))'
     case_insensitive: true
     hidden: true
 
   - name: "Feed argemia"
     description: "In-game achievement: Feed Argemia with 100 shrimp packs."
     icon: "🦐"
-    match: 'GAME ACHIEVEMENT: (argemFeed \||[^|]*\| [^|]*Feed[ _.,!?-]*argemia)'
+    match: '(?:ACHIEVEMENT DONE: argemFeed \||GAME ACHIEVEMENT: (argemFeed \||[^|]*\| [^|]*Feed[ _.,!?-]*argemia))'
     case_insensitive: true
 
   - name: "Sandbox ariral"
     description: "In-game achievement: Feed a Nuclear Argemia plush with 69 shrimp packs."
     icon: "☢️"
-    match: 'GAME ACHIEVEMENT: (secretArir \||[^|]*\| [^|]*Sandbox[ _.,!?-]*ariral)'
+    match: '(?:ACHIEVEMENT DONE: secretArir \||GAME ACHIEVEMENT: (secretArir \||[^|]*\| [^|]*Sandbox[ _.,!?-]*ariral))'
     case_insensitive: true
     hidden: true
 
   - name: "Maxwell"
     description: "In-game achievement: Find Maxwell."
     icon: "🐈"
-    match: 'GAME ACHIEVEMENT: (maxwell \||[^|]*\| [^|]*Maxwell)'
+    match: '(?:ACHIEVEMENT DONE: maxwell \||GAME ACHIEVEMENT: (maxwell \||[^|]*\| [^|]*Maxwell))'
     case_insensitive: true
     hidden: true
 
   - name: "Argemwell"
     description: "In-game achievement: Find Argemwell."
     icon: "🐈‍⬛"
-    match: 'GAME ACHIEVEMENT: (argemwell \||[^|]*\| [^|]*Argemwell)'
+    match: '(?:ACHIEVEMENT DONE: argemwell \||GAME ACHIEVEMENT: (argemwell \||[^|]*\| [^|]*Argemwell))'
     case_insensitive: true
     hidden: true
 
   - name: "Super Gnarpy"
     description: "In-game achievement: Kick Gnarpy 1000 times."
     icon: "🦶"
-    match: 'GAME ACHIEVEMENT: (gnarpy \||[^|]*\| [^|]*Super[ _.,!?-]*Gnarpy)'
+    match: '(?:ACHIEVEMENT DONE: gnarpy \||GAME ACHIEVEMENT: (gnarpy \||[^|]*\| [^|]*Super[ _.,!?-]*Gnarpy))'
     case_insensitive: true
 
   - name: "Super burger finder"
     description: "In-game achievement: Find all 21 chicken burgers."
     icon: "🍔"
-    match: 'GAME ACHIEVEMENT: (burgerFinder \||[^|]*\| [^|]*Super[ _.,!?-]*burger[ _.,!?-]*finder)'
+    match: '(?:ACHIEVEMENT DONE: burgerFinder \||GAME ACHIEVEMENT: (burgerFinder \||[^|]*\| [^|]*Super[ _.,!?-]*burger[ _.,!?-]*finder))'
     case_insensitive: true
 
   - name: "Jackpot"
     description: "In-game achievement: Open a fully loaded MRE."
     icon: "🎰"
-    match: 'GAME ACHIEVEMENT: (jackpot \||[^|]*\| [^|]*Jackpot)'
+    match: '(?:ACHIEVEMENT DONE: jackpot \||GAME ACHIEVEMENT: (jackpot \||[^|]*\| [^|]*Jackpot))'
     case_insensitive: true
 
   - name: "Ripped off"
     description: "In-game achievement: Open an MRE with exactly one cracker."
     icon: "🍘"
-    match: 'GAME ACHIEVEMENT: (rippedOff \||[^|]*\| [^|]*Ripped[ _.,!?-]*off)'
+    match: '(?:ACHIEVEMENT DONE: rippedOff \||GAME ACHIEVEMENT: (rippedOff \||[^|]*\| [^|]*Ripped[ _.,!?-]*off))'
     case_insensitive: true
 
   - name: "Robbed"
     description: "In-game achievement: Open an empty MRE."
     icon: "🫙"
-    match: 'GAME ACHIEVEMENT: (robbed \||[^|]*\| [^|]*Robbed)'
+    match: '(?:ACHIEVEMENT DONE: robbed \||GAME ACHIEVEMENT: (robbed \||[^|]*\| [^|]*Robbed))'
     case_insensitive: true
 
   - name: "Charcoal fish"
     description: "In-game achievement: Catch the Charborg fish."
     icon: "🐟"
-    match: 'GAME ACHIEVEMENT: (char \||[^|]*\| [^|]*Charcoal[ _.,!?-]*fish)'
+    match: '(?:ACHIEVEMENT DONE: char \||GAME ACHIEVEMENT: (char \||[^|]*\| [^|]*Charcoal[ _.,!?-]*fish))'
     case_insensitive: true
 
   - name: "Fisherman"
     description: "In-game achievement: Catch all items."
     icon: "🎣"
-    match: 'GAME ACHIEVEMENT: (fisherman \||[^|]*\| [^|]*Fisherman)'
+    match: '(?:ACHIEVEMENT DONE: fisherman \||GAME ACHIEVEMENT: (fisherman \||[^|]*\| [^|]*Fisherman))'
     case_insensitive: true
 
   - name: "Suboptimal"
     description: "In-game achievement: Cook a fish alive."
     icon: "🔥"
-    match: 'GAME ACHIEVEMENT: (cooklivefish \||[^|]*\| [^|]*Suboptimal)'
+    match: '(?:ACHIEVEMENT DONE: cooklivefish \||GAME ACHIEVEMENT: (cooklivefish \||[^|]*\| [^|]*Suboptimal))'
     case_insensitive: true
 
   - name: "Treasure hunter"
     description: "In-game achievement: Dig up every treasure."
     icon: "⛏️"
-    match: 'GAME ACHIEVEMENT: (treasureHunter \||[^|]*\| [^|]*Treasure[ _.,!?-]*hunter)'
+    match: '(?:ACHIEVEMENT DONE: treasureHunter \||GAME ACHIEVEMENT: (treasureHunter \||[^|]*\| [^|]*Treasure[ _.,!?-]*hunter))'
     case_insensitive: true
 
   - name: "WOO!"
     description: "In-game achievement: Kick a drive into a slot."
     icon: "💾"
     # \b around WOO: "Object in the woods" would otherwise match it too.
-    match: 'GAME ACHIEVEMENT: (driveKick \||[^|]*\| [^|]*\bWOO\b)'
+    match: '(?:ACHIEVEMENT DONE: driveKick \||GAME ACHIEVEMENT: (driveKick \||[^|]*\| [^|]*\bWOO\b))'
     case_insensitive: true
 
   - name: "Super dunk"
     description: "In-game achievement: no in-game description."
     icon: "🏀"
-    match: 'GAME ACHIEVEMENT: (dunk \||[^|]*\| [^|]*Super[ _.,!?-]*dunk)'
+    match: '(?:ACHIEVEMENT DONE: dunk \||GAME ACHIEVEMENT: (dunk \||[^|]*\| [^|]*Super[ _.,!?-]*dunk))'
     case_insensitive: true
 
   - name: "Oven repair"
     description: "In-game achievement: Fix the oven."
     icon: "🔧"
-    match: 'GAME ACHIEVEMENT: (ovenfix \||[^|]*\| [^|]*Oven[ _.,!?-]*repair)'
+    match: '(?:ACHIEVEMENT DONE: ovenfix \||GAME ACHIEVEMENT: (ovenfix \||[^|]*\| [^|]*Oven[ _.,!?-]*repair))'
     case_insensitive: true
 
   - name: "Deer eater"
     description: "In-game achievement: Eat a deer corpse."
     icon: "🦌"
-    match: 'GAME ACHIEVEMENT: (deerEater \||[^|]*\| [^|]*Deer[ _.,!?-]*eater)'
+    match: '(?:ACHIEVEMENT DONE: deerEater \||GAME ACHIEVEMENT: (deerEater \||[^|]*\| [^|]*Deer[ _.,!?-]*eater))'
     case_insensitive: true
     hidden: true
 
   - name: "Welcome to earth"
     description: "In-game achievement: Leave a gift at the treehouse."
     icon: "🌳"
-    match: 'GAME ACHIEVEMENT: (wearth \||[^|]*\| [^|]*Welcome[ _.,!?-]*to[ _.,!?-]*earth)'
+    match: '(?:ACHIEVEMENT DONE: wearth \||GAME ACHIEVEMENT: (wearth \||[^|]*\| [^|]*Welcome[ _.,!?-]*to[ _.,!?-]*earth))'
     case_insensitive: true
     hidden: true
 
   - name: "Return to sender"
     description: "In-game achievement: Bounce the warning obelisk back with a trampoline."
     icon: "🛸"
-    match: 'GAME ACHIEVEMENT: (back2send \||[^|]*\| [^|]*Return[ _.,!?-]*to[ _.,!?-]*sender)'
+    match: '(?:ACHIEVEMENT DONE: back2send \||GAME ACHIEVEMENT: (back2send \||[^|]*\| [^|]*Return[ _.,!?-]*to[ _.,!?-]*sender))'
     case_insensitive: true
     hidden: true
 
   - name: "Insomniac"
     description: "In-game achievement: Stay awake for 7 in-game days in a row."
     icon: "😵"
-    match: 'GAME ACHIEVEMENT: (insomniac \||[^|]*\| [^|]*Insomniac)'
+    match: '(?:ACHIEVEMENT DONE: insomniac \||GAME ACHIEVEMENT: (insomniac \||[^|]*\| [^|]*Insomniac))'
     case_insensitive: true
 
   - name: "The wild one"
     description: "In-game achievement: Survive outside of the base for an entire in-game day."
     icon: "🌲"
-    match: 'GAME ACHIEVEMENT: (wildone \||[^|]*\| [^|]*The[ _.,!?-]*wild[ _.,!?-]*one)'
+    match: '(?:ACHIEVEMENT DONE: wildone \||GAME ACHIEVEMENT: (wildone \||[^|]*\| [^|]*The[ _.,!?-]*wild[ _.,!?-]*one))'
     case_insensitive: true
 
   - name: "The Snusk Lord"
     description: "In-game achievement: Eat the entire Snusk Loaf."
     icon: "🍞"
-    match: 'GAME ACHIEVEMENT: (snusklord \||[^|]*\| [^|]*The[ _.,!?-]*Snusk[ _.,!?-]*Lord)'
+    match: '(?:ACHIEVEMENT DONE: snusklord \||GAME ACHIEVEMENT: (snusklord \||[^|]*\| [^|]*The[ _.,!?-]*Snusk[ _.,!?-]*Lord))'
     case_insensitive: true
 
   - name: "Five. Hundred. Cigarettes."
     description: "In-game achievement: Smoke 500 cigarettes."
     icon: "🚬"
-    match: 'GAME ACHIEVEMENT: (500cigs \||[^|]*\| [^|]*Five[ _.,!?-]*Hundred[ _.,!?-]*Cigarettes)'
+    match: '(?:ACHIEVEMENT DONE: 500cigs \||GAME ACHIEVEMENT: (500cigs \||[^|]*\| [^|]*Five[ _.,!?-]*Hundred[ _.,!?-]*Cigarettes))'
     case_insensitive: true
 
   - name: "The Sky is Falling!"
     description: "In-game achievement: Get hit by the cloaking panel."
     icon: "🪟"
-    match: 'GAME ACHIEVEMENT: (fallingSky \||[^|]*\| [^|]*The[ _.,!?-]*Sky[ _.,!?-]*is[ _.,!?-]*Falling)'
+    match: '(?:ACHIEVEMENT DONE: fallingSky \||GAME ACHIEVEMENT: (fallingSky \||[^|]*\| [^|]*The[ _.,!?-]*Sky[ _.,!?-]*is[ _.,!?-]*Falling))'
     case_insensitive: true
     hidden: true
 
   - name: "Accepted"
     description: "In-game achievement: Take the vaccine from them."
     icon: "💉"
-    match: 'GAME ACHIEVEMENT: (vaccine \||[^|]*\| [^|]*Accepted)'
+    match: '(?:ACHIEVEMENT DONE: vaccine \||GAME ACHIEVEMENT: (vaccine \||[^|]*\| [^|]*Accepted))'
     case_insensitive: true
     hidden: true
 
   - name: "Green Fire Begone"
     description: "In-game achievement: Put out the green fire."
     icon: "🧯"
-    match: 'GAME ACHIEVEMENT: (greenfiregone \||[^|]*\| [^|]*Green[ _.,!?-]*Fire[ _.,!?-]*Begone)'
+    match: '(?:ACHIEVEMENT DONE: greenfiregone \||GAME ACHIEVEMENT: (greenfiregone \||[^|]*\| [^|]*Green[ _.,!?-]*Fire[ _.,!?-]*Begone))'
     case_insensitive: true
 
   - name: "Gift of the Red Crown"
     description: "In-game achievement: Summon the lamb."
     icon: "🩸"
-    match: 'GAME ACHIEVEMENT: (lambert \||[^|]*\| [^|]*Gift[ _.,!?-]*of[ _.,!?-]*the[ _.,!?-]*Red[ _.,!?-]*Crown)'
+    match: '(?:ACHIEVEMENT DONE: lambert \||GAME ACHIEVEMENT: (lambert \||[^|]*\| [^|]*Gift[ _.,!?-]*of[ _.,!?-]*the[ _.,!?-]*Red[ _.,!?-]*Crown))'
     case_insensitive: true
     hidden: true
 
   - name: "Portal"
     description: "In-game achievement: Open the portal."
     icon: "🌀"
-    match: 'GAME ACHIEVEMENT: (hellportal \||[^|]*\| [^|]*Portal)'
+    match: '(?:ACHIEVEMENT DONE: hellportal \||GAME ACHIEVEMENT: (hellportal \||[^|]*\| [^|]*Portal))'
     case_insensitive: true
     hidden: true
 
   - name: "ATV Airtime I"
     description: "In-game achievement: Stay airborne on the ATV for 1 second."
     icon: "🏍️"
-    match: 'GAME ACHIEVEMENT: (atvair_1 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(i|1)\b)'
+    match: '(?:ACHIEVEMENT DONE: atvair_1 \||GAME ACHIEVEMENT: (atvair_1 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(i|1)\b))'
     case_insensitive: true
 
   - name: "ATV Airtime II"
     description: "In-game achievement: Stay airborne on the ATV for 3 seconds."
     icon: "🏍️"
-    match: 'GAME ACHIEVEMENT: (atvair_2 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(ii|2)\b)'
+    match: '(?:ACHIEVEMENT DONE: atvair_2 \||GAME ACHIEVEMENT: (atvair_2 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(ii|2)\b))'
     case_insensitive: true
 
   - name: "ATV Airtime III"
     description: "In-game achievement: Stay airborne on the ATV for 5 seconds."
     icon: "🏍️"
-    match: 'GAME ACHIEVEMENT: (atvair_3 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(iii|3)\b)'
+    match: '(?:ACHIEVEMENT DONE: atvair_3 \||GAME ACHIEVEMENT: (atvair_3 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(iii|3)\b))'
     case_insensitive: true
 
   - name: "ATV Airtime IV"
     description: "In-game achievement: Stay airborne on the ATV for 10 seconds."
     icon: "🏍️"
-    match: 'GAME ACHIEVEMENT: (atvair_4 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(iv|4)\b)'
+    match: '(?:ACHIEVEMENT DONE: atvair_4 \||GAME ACHIEVEMENT: (atvair_4 \||[^|]*\| [^|]*atv[ _-]*airtime[ _-]*(iv|4)\b))'
     case_insensitive: true
 
-  - name: "ATV stunts"
-    description: "In-game achievement: Complete 100 ATV stunts."
+  - name: "ATV airtime"
+    description: "In-game achievement: Complete 100 ATV airtime stunts."
     icon: "🤸"
-    match: 'GAME ACHIEVEMENT: (atvStunts \||[^|]*\| [^|]*ATV[ _.,!?-]*stunts)'
+    match: '(?:ACHIEVEMENT DONE: atvStunts \||GAME ACHIEVEMENT: (atvStunts \||[^|]*\| ATV[ _.,!?-]*airtime \|))'
     case_insensitive: true
 
   - name: "ATV frontflip"
     description: "In-game achievement: Complete 100 ATV frontflips."
     icon: "🔄"
-    match: 'GAME ACHIEVEMENT: (frontflip \||[^|]*\| [^|]*ATV[ _.,!?-]*frontflip)'
+    match: '(?:ACHIEVEMENT DONE: frontflip \||GAME ACHIEVEMENT: (frontflip \||[^|]*\| [^|]*ATV[ _.,!?-]*frontflip))'
     case_insensitive: true
 
   - name: "ATV backflip"
     description: "In-game achievement: Complete 100 ATV backflips."
     icon: "🔁"
-    match: 'GAME ACHIEVEMENT: (backflip \||[^|]*\| [^|]*ATV[ _.,!?-]*backflip)'
+    match: '(?:ACHIEVEMENT DONE: backflip \||GAME ACHIEVEMENT: (backflip \||[^|]*\| [^|]*ATV[ _.,!?-]*backflip))'
     case_insensitive: true
 
   # The game has two achievements with this exact title; only their internal id tells them apart.
@@ -490,7 +494,7 @@ achievements:
     id: object-in-the-woods-white
     description: "In-game achievement: Find the strange white object."
     icon: "🧺"
-    match: 'GAME ACHIEVEMENT: arirShip \|'
+    match: '(?:ACHIEVEMENT DONE: arirShip \||GAME ACHIEVEMENT: arirShip \|)'
     case_insensitive: true
     hidden: true
 
@@ -498,166 +502,166 @@ achievements:
     id: object-in-the-woods-brass
     description: "In-game achievement: Find the strange brass object."
     icon: "⚙️"
-    match: 'GAME ACHIEVEMENT: rozShip \|'
+    match: '(?:ACHIEVEMENT DONE: rozShip \||GAME ACHIEVEMENT: rozShip \|)'
     case_insensitive: true
     hidden: true
 
   - name: "The hole"
     description: "In-game achievement: Find the weird hole in the ground."
     icon: "🕳️"
-    match: 'GAME ACHIEVEMENT: (hole \||[^|]*\| [^|]*The[ _.,!?-]*hole)'
+    match: '(?:ACHIEVEMENT DONE: hole \||GAME ACHIEVEMENT: (hole \||[^|]*\| [^|]*The[ _.,!?-]*hole))'
     case_insensitive: true
     hidden: true
 
   - name: "Where do you think youre going?"
     description: "In-game achievement: Find the breach in the fence."
     icon: "🚧"
-    match: 'GAME ACHIEVEMENT: (where \||[^|]*\| [^|]*where[ _-]*do[ _-]*you[ _-]*think)'
+    match: '(?:ACHIEVEMENT DONE: where \||GAME ACHIEVEMENT: (where \||[^|]*\| [^|]*where[ _-]*do[ _-]*you[ _-]*think))'
     case_insensitive: true
     hidden: true
 
   - name: "Fossilhound"
     description: "In-game achievement: Die to a fossilhound."
     icon: "🦴"
-    match: 'GAME ACHIEVEMENT: (deadFossil \||[^|]*\| [^|]*Fossilhound)'
+    match: '(?:ACHIEVEMENT DONE: deadFossil \||GAME ACHIEVEMENT: (deadFossil \||[^|]*\| [^|]*Fossilhound))'
     case_insensitive: true
 
   - name: "Revenge"
     description: "In-game achievement: Destroy a fossilhound."
     icon: "⚔️"
-    match: 'GAME ACHIEVEMENT: (ripFossil \||[^|]*\| [^|]*Revenge)'
+    match: '(?:ACHIEVEMENT DONE: ripFossil \||GAME ACHIEVEMENT: (ripFossil \||[^|]*\| [^|]*Revenge))'
     case_insensitive: true
 
   - name: "Bright death"
     description: "In-game achievement: Die to a yellow wisp."
     icon: "💛"
-    match: 'GAME ACHIEVEMENT: (kwispDeath \||[^|]*\| [^|]*Bright[ _.,!?-]*death)'
+    match: '(?:ACHIEVEMENT DONE: kwispDeath \||GAME ACHIEVEMENT: (kwispDeath \||[^|]*\| [^|]*Bright[ _.,!?-]*death))'
     case_insensitive: true
 
   - name: "Icarus"
     description: "In-game achievement: Get 100 fall damage."
     icon: "🪂"
-    match: 'GAME ACHIEVEMENT: (instaDeath \||[^|]*\| [^|]*Icarus)'
+    match: '(?:ACHIEVEMENT DONE: instaDeath \||GAME ACHIEVEMENT: (instaDeath \||[^|]*\| [^|]*Icarus))'
     case_insensitive: true
 
   - name: "Miracle"
     description: "In-game achievement: Get saved by Big Piramid from a Killer Wisp."
     icon: "🔺"
-    match: 'GAME ACHIEVEMENT: (piramidMiracle \||[^|]*\| [^|]*Miracle)'
+    match: '(?:ACHIEVEMENT DONE: piramidMiracle \||GAME ACHIEVEMENT: (piramidMiracle \||[^|]*\| [^|]*Miracle))'
     case_insensitive: true
     hidden: true
 
   - name: "Unleashed"
     description: "In-game achievement: Burn or microwave a deer skull."
     icon: "💀"
-    match: 'GAME ACHIEVEMENT: (microSkull \||[^|]*\| [^|]*Unleashed)'
+    match: '(?:ACHIEVEMENT DONE: microSkull \||GAME ACHIEVEMENT: (microSkull \||[^|]*\| [^|]*Unleashed))'
     case_insensitive: true
     hidden: true
 
   - name: "SHES ALIVE"
     description: "In-game achievement: Bring Erie to life."
     icon: "🧌"
-    match: 'GAME ACHIEVEMENT: (liveErie \||[^|]*\| [^|]*SHES[ _.,!?-]*ALIVE)'
+    match: '(?:ACHIEVEMENT DONE: liveErie \||GAME ACHIEVEMENT: (liveErie \||[^|]*\| [^|]*SHES[ _.,!?-]*ALIVE))'
     case_insensitive: true
 
   - name: "Cave sleeper"
     description: "In-game achievement: Fall asleep in the cave."
     icon: "🛌"
-    match: 'GAME ACHIEVEMENT: (cavesleep \||[^|]*\| [^|]*Cave[ _.,!?-]*sleeper)'
+    match: '(?:ACHIEVEMENT DONE: cavesleep \||GAME ACHIEVEMENT: (cavesleep \||[^|]*\| [^|]*Cave[ _.,!?-]*sleeper))'
     case_insensitive: true
 
   - name: "Abandoned Kerfur"
     description: "In-game achievement: Defeat an abandoned Kerfur."
     icon: "🪓"
-    match: 'GAME ACHIEVEMENT: (murderfur \||[^|]*\| [^|]*Abandoned[ _.,!?-]*Kerfur)'
+    match: '(?:ACHIEVEMENT DONE: murderfur \||GAME ACHIEVEMENT: (murderfur \||[^|]*\| [^|]*Abandoned[ _.,!?-]*Kerfur))'
     case_insensitive: true
 
   - name: "No Damage"
     description: "In-game achievement: Defeat an abandoned Kerfur without taking damage."
     icon: "🛡️"
-    match: 'GAME ACHIEVEMENT: (murderfurNoDmg \||[^|]*\| [^|]*No[ _.,!?-]*Damage)'
+    match: '(?:ACHIEVEMENT DONE: murderfurNoDmg \||GAME ACHIEVEMENT: (murderfurNoDmg \||[^|]*\| [^|]*No[ _.,!?-]*Damage))'
     case_insensitive: true
 
   - name: "The Thingy"
     description: "In-game achievement: Summon and defeat the Erie miniboss."
     icon: "👹"
-    match: 'GAME ACHIEVEMENT: (erieboss \||[^|]*\| [^|]*The[ _.,!?-]*Thingy)'
+    match: '(?:ACHIEVEMENT DONE: erieboss \||GAME ACHIEVEMENT: (erieboss \||[^|]*\| [^|]*The[ _.,!?-]*Thingy))'
     case_insensitive: true
 
   - name: "Rufus no more"
     description: "In-game achievement: Defeat Rufus."
     icon: "🦆"
-    match: 'GAME ACHIEVEMENT: (killRuf \||[^|]*\| [^|]*Rufus[ _.,!?-]*no[ _.,!?-]*more)'
+    match: '(?:ACHIEVEMENT DONE: killRuf \||GAME ACHIEVEMENT: (killRuf \||[^|]*\| [^|]*Rufus[ _.,!?-]*no[ _.,!?-]*more))'
     case_insensitive: true
 
   - name: "Thiccfus no more"
     description: "In-game achievement: Defeat Thiccfus."
     icon: "🐖"
-    match: 'GAME ACHIEVEMENT: (killThic \||[^|]*\| [^|]*Thiccfus[ _.,!?-]*no[ _.,!?-]*more)'
+    match: '(?:ACHIEVEMENT DONE: killThic \||GAME ACHIEVEMENT: (killThic \||[^|]*\| [^|]*Thiccfus[ _.,!?-]*no[ _.,!?-]*more))'
     case_insensitive: true
 
   - name: "Drowned"
     description: "In-game achievement: Drown."
     icon: "🌊"
-    match: 'GAME ACHIEVEMENT: (drown \||[^|]*\| [^|]*Drowned)'
+    match: '(?:ACHIEVEMENT DONE: drown \||GAME ACHIEVEMENT: (drown \||[^|]*\| [^|]*Drowned))'
     case_insensitive: true
 
   - name: "Nightmare"
     description: "In-game achievement: Get locked inside the cremator."
     icon: "⚰️"
-    match: 'GAME ACHIEVEMENT: (cremator \||[^|]*\| [^|]*Nightmare)'
+    match: '(?:ACHIEVEMENT DONE: cremator \||GAME ACHIEVEMENT: (cremator \||[^|]*\| [^|]*Nightmare))'
     case_insensitive: true
     hidden: true
 
   - name: "Big brain"
     description: "In-game achievement: Put a fork in an electrical socket."
     icon: "🍴"
-    match: 'GAME ACHIEVEMENT: (efork \||[^|]*\| [^|]*Big[ _.,!?-]*brain)'
+    match: '(?:ACHIEVEMENT DONE: efork \||GAME ACHIEVEMENT: (efork \||[^|]*\| [^|]*Big[ _.,!?-]*brain))'
     case_insensitive: true
     hidden: true
 
   - name: "Mannequin dream"
     description: "In-game achievement: Survive 120 seconds in the Mannequin dream."
     icon: "🧍"
-    match: 'GAME ACHIEVEMENT: (dream_mann \||[^|]*\| [^|]*Mannequin[ _.,!?-]*dream)'
+    match: '(?:ACHIEVEMENT DONE: dream_mann \||GAME ACHIEVEMENT: (dream_mann \||[^|]*\| [^|]*Mannequin[ _.,!?-]*dream))'
     case_insensitive: true
 
   - name: "Burger dream"
     description: "In-game achievement: Collect all 10 burgers in the Burger dream."
     icon: "🍟"
-    match: 'GAME ACHIEVEMENT: (dream_burger \||[^|]*\| [^|]*Burger[ _.,!?-]*dream)'
+    match: '(?:ACHIEVEMENT DONE: dream_burger \||GAME ACHIEVEMENT: (dream_burger \||[^|]*\| [^|]*Burger[ _.,!?-]*dream))'
     case_insensitive: true
 
   - name: "Bad Sun"
     description: "In-game achievement: Hide from the bad light."
     icon: "☀️"
-    match: 'GAME ACHIEVEMENT: (badSun \||[^|]*\| [^|]*Bad[ _.,!?-]*Sun)'
+    match: '(?:ACHIEVEMENT DONE: badSun \||GAME ACHIEVEMENT: (badSun \||[^|]*\| [^|]*Bad[ _.,!?-]*Sun))'
     case_insensitive: true
 
   - name: "You have seen everything"
     description: "In-game achievement: Die to the sunlight during Bad Sun."
     icon: "🌞"
-    match: 'GAME ACHIEVEMENT: (badSun_0 \||[^|]*\| [^|]*You[ _.,!?-]*have[ _.,!?-]*seen[ _.,!?-]*everything)'
+    match: '(?:ACHIEVEMENT DONE: badSun_0 \||GAME ACHIEVEMENT: (badSun_0 \||[^|]*\| [^|]*You[ _.,!?-]*have[ _.,!?-]*seen[ _.,!?-]*everything))'
     case_insensitive: true
     hidden: true
 
   - name: "Worst ending"
     description: "In-game achievement: Let the Evil reach Earth."
     icon: "💀"
-    match: 'GAME ACHIEVEMENT: (ending_evil \||[^|]*\| [^|]*Worst[ _.,!?-]*ending)'
+    match: '(?:ACHIEVEMENT DONE: ending_evil \||GAME ACHIEVEMENT: (ending_evil \||[^|]*\| [^|]*Worst[ _.,!?-]*ending))'
     case_insensitive: true
     hidden: true
 
   - name: "Easter Begin"
     description: "In-game achievement: Launch the game during the Easter event."
     icon: "🐣"
-    match: 'GAME ACHIEVEMENT: (easterBegin \||[^|]*\| [^|]*Easter[ _.,!?-]*Begin)'
+    match: '(?:ACHIEVEMENT DONE: easterBegin \||GAME ACHIEVEMENT: (easterBegin \||[^|]*\| [^|]*Easter[ _.,!?-]*Begin))'
     case_insensitive: true
 
   - name: "Easter Complete"
     description: "In-game achievement: Help the Easter Bunny collect all 12 eggs."
     icon: "🥚"
-    match: 'GAME ACHIEVEMENT: (easterComplete \||[^|]*\| [^|]*Easter[ _.,!?-]*Complete)'
+    match: '(?:ACHIEVEMENT DONE: easterComplete \||GAME ACHIEVEMENT: (easterComplete \||[^|]*\| [^|]*Easter[ _.,!?-]*Complete))'
     case_insensitive: true
 
   # The game has two achievements with this exact title; only their internal id tells them apart.
@@ -665,51 +669,51 @@ achievements:
     id: halloween-begin-launch
     description: "In-game achievement: Launch the game during the Halloween event."
     icon: "🎃"
-    match: 'GAME ACHIEVEMENT: halloween13st \|'
+    match: '(?:ACHIEVEMENT DONE: halloween13st \||GAME ACHIEVEMENT: halloween13st \|)'
     case_insensitive: true
 
   - name: "Halloween begin"
     id: halloween-begin-participate
     description: "In-game achievement: Participate in the Halloween event."
     icon: "👻"
-    match: 'GAME ACHIEVEMENT: halloween_e \|'
+    match: '(?:ACHIEVEMENT DONE: halloween_e \||GAME ACHIEVEMENT: halloween_e \|)'
     case_insensitive: true
 
   - name: "Halloween Part 1"
     description: "In-game achievement: Collect all 13 pumpkins."
     icon: "🕯️"
-    match: 'GAME ACHIEVEMENT: (halloween13_pt1 \||[^|]*\| [^|]*Halloween[ _.,!?-]*Part[ _.,!?-]*1)'
+    match: '(?:ACHIEVEMENT DONE: halloween13_pt1 \||GAME ACHIEVEMENT: (halloween13_pt1 \||[^|]*\| [^|]*Halloween[ _.,!?-]*Part[ _.,!?-]*1))'
     case_insensitive: true
 
   - name: "Halloween complete"
     description: "In-game achievement: Collect all 13 pumpkins in the Halloween mode."
     icon: "🌕"
-    match: 'GAME ACHIEVEMENT: (halloween13 \||[^|]*\| [^|]*Halloween[ _.,!?-]*complete)'
+    match: '(?:ACHIEVEMENT DONE: halloween13 \||GAME ACHIEVEMENT: (halloween13 \||[^|]*\| [^|]*Halloween[ _.,!?-]*complete))'
     case_insensitive: true
 
   - name: "THE HORSE"
     description: "In-game achievement: Complete the Halloween zombie horde."
     icon: "🐴"
-    match: 'GAME ACHIEVEMENT: (horde \||[^|]*\| [^|]*THE[ _.,!?-]*HORSE)'
+    match: '(?:ACHIEVEMENT DONE: horde \||GAME ACHIEVEMENT: (horde \||[^|]*\| [^|]*THE[ _.,!?-]*HORSE))'
     case_insensitive: true
     hidden: true
 
   - name: "Christmas begin"
     description: "In-game achievement: Launch the game during the Christmas event."
     icon: "🎄"
-    match: 'GAME ACHIEVEMENT: (christmas \||[^|]*\| [^|]*Christmas[ _.,!?-]*begin)'
+    match: '(?:ACHIEVEMENT DONE: christmas \||GAME ACHIEVEMENT: (christmas \||[^|]*\| [^|]*Christmas[ _.,!?-]*begin))'
     case_insensitive: true
 
   - name: "Snowman"
     description: "In-game achievement: Complete the snowman."
     icon: "⛄"
-    match: 'GAME ACHIEVEMENT: (snowman \||[^|]*\| [^|]*Snowman)'
+    match: '(?:ACHIEVEMENT DONE: snowman \||GAME ACHIEVEMENT: (snowman \||[^|]*\| [^|]*Snowman))'
     case_insensitive: true
 
   - name: "Krampus"
     description: "In-game achievement: Please Krampus with a jar of alcohol."
     icon: "🍶"
-    match: 'GAME ACHIEVEMENT: (krampus \||[^|]*\| [^|]*Krampus)'
+    match: '(?:ACHIEVEMENT DONE: krampus \||GAME ACHIEVEMENT: (krampus \||[^|]*\| [^|]*Krampus))'
     case_insensitive: true
     hidden: true
 
@@ -717,86 +721,92 @@ achievements:
   # IN-GAME ADVANCEMENTS (mirror, per save)
   # ======================================================================
 
+  - name: "Advancement: We are not alone"
+    description: "In-game advancement: Witness an alien ship."
+    icon: "🛸"
+    match: 'ADVANCEMENT DONE: arirShipEvent \|'
+    case_insensitive: true
+
   - name: "Advancement: Burger?"
     description: "In-game advancement: Find all chicken burgers on a save."
     icon: "🍔"
-    match: 'GAME ADVANCEMENT: .*Burger'
+    match: 'ADVANCEMENT DONE: burger \|'
     case_insensitive: true
 
   - name: "Advancement: Argemia plush"
     description: "In-game advancement: Find all Argemia plushies."
     icon: "🧸"
-    match: 'GAME ADVANCEMENT: .*argemia[ _-]*plush'
+    match: 'ADVANCEMENT DONE: argemDoll \|'
     case_insensitive: true
 
   - name: "Advancement: Funguy"
     description: "In-game advancement: Pick up 1000 mushrooms."
     icon: "🍄"
-    match: 'GAME ADVANCEMENT: .*Funguy'
+    match: 'ADVANCEMENT DONE: funguy \|'
     case_insensitive: true
 
   - name: "Advancement: Chipper"
     description: "In-game advancement: Throw 1000 items into the woodchipper."
     icon: "🪚"
-    match: 'GAME ADVANCEMENT: .*Chipper'
+    match: 'ADVANCEMENT DONE: chipper \|'
     case_insensitive: true
 
   - name: "Advancement: Roach eater"
     description: "In-game advancement: Eat 1000 roaches."
     icon: "🪳"
-    match: 'GAME ADVANCEMENT: .*Roach[ _.,!?-]*eater'
+    match: 'ADVANCEMENT DONE: roachEater \|'
     case_insensitive: true
 
   - name: "Advancement: Piramid"
     description: "In-game advancement: Witness Piramid."
     icon: "🔺"
-    match: 'GAME ADVANCEMENT: .*Piramid'
+    match: 'ADVANCEMENT DONE: piramid \|'
     case_insensitive: true
 
   - name: "Advancement: Buy Kerfur"
     description: "In-game advancement: Buy Kerfur."
     icon: "🤖"
-    match: 'GAME ADVANCEMENT: .*Buy[ _.,!?-]*Kerfur'
+    match: 'ADVANCEMENT DONE: getKerfur \|'
     case_insensitive: true
 
   - name: "Advancement: Clean toilet"
     description: "In-game advancement: Clean the toilet."
     icon: "🚽"
-    match: 'GAME ADVANCEMENT: .*Clean[ _.,!?-]*toilet'
+    match: 'ADVANCEMENT DONE: cleanToilet \|'
     case_insensitive: true
 
   - name: "Advancement: Clean sink"
     description: "In-game advancement: Clean the sink."
     icon: "🚰"
-    match: 'GAME ADVANCEMENT: .*Clean[ _.,!?-]*sink'
+    match: 'ADVANCEMENT DONE: cleanSink \|'
     case_insensitive: true
 
   - name: "Advancement: Clean shower"
     description: "In-game advancement: Clean the shower."
     icon: "🚿"
-    match: 'GAME ADVANCEMENT: .*Clean[ _.,!?-]*shower'
+    match: 'ADVANCEMENT DONE: cleanShower \|'
     case_insensitive: true
 
   - name: "Advancement: Pizza baker"
     description: "In-game advancement: Bake a pizza."
     icon: "🍕"
-    match: 'GAME ADVANCEMENT: .*Pizza[ _.,!?-]*baker'
+    match: 'ADVANCEMENT DONE: baker_pizza \|'
     case_insensitive: true
 
   - name: "Advancement: Bread baker"
     description: "In-game advancement: Bake a bread."
     icon: "🍞"
-    match: 'GAME ADVANCEMENT: .*Bread[ _.,!?-]*baker'
+    match: 'ADVANCEMENT DONE: baker_bread \|'
     case_insensitive: true
 
   - name: "Advancement: Cookie baker"
     description: "In-game advancement: Bake a tray of cookies."
     icon: "🍪"
-    match: 'GAME ADVANCEMENT: .*Cookie[ _.,!?-]*baker'
+    match: 'ADVANCEMENT DONE: baker_cookies \|'
     case_insensitive: true
 
   # ======================================================================
-  # ENCOUNTERS — actors spawning in your world (fuzzy class-name match)
+  # ENCOUNTERS — actors spawning in your world (fuzzy class-name match, needs TRACK_SPAWNS, on by default)
   # ======================================================================
 
   - name: "Meet Kerfur"
