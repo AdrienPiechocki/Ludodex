@@ -561,15 +561,26 @@ class LibraryMixin:
                     g.group(c)                       # on les groupe pour recevoir aussi l'evenement
                     break
 
-    def _on_row_primary(self, _gesture, _n_press, _x, _y, row):
+    @staticmethod
+    def _on_row_button(row, x, y):
+        """Vrai si le clic vise un bouton de la ligne (lanceur, menu ⋮) : le geste
+        de la ligne le reçoit aussi, mais la collection ne doit pas bouger."""
+        w = row.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while w is not None and w is not row:
+            if isinstance(w, (Gtk.Button, Gtk.MenuButton)):
+                return True
+            w = w.get_parent()
+        return False
+
+    def _on_row_primary(self, _gesture, _n_press, x, y, row):
         """Clic gauche : n'isoler que cette collection."""
-        if self._building_cols:
+        if self._building_cols or self._on_row_button(row, x, y):
             return
         self._isolate_col(row)
 
-    def _on_row_secondary(self, _gesture, _n_press, _x, _y, row):
+    def _on_row_secondary(self, _gesture, _n_press, x, y, row):
         """Clic droit : ajouter / retirer cette collection de la sélection."""
-        if self._building_cols:
+        if self._building_cols or self._on_row_button(row, x, y):
             return
         self._toggle_col(row)
 
