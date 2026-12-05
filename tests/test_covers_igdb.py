@@ -200,3 +200,68 @@ def test_fetch_missing_covers_unlimited_and_reports_progress(monkeypatch):
     found = []
     assert covers.fetch_missing_covers(c, limit=-1, delay=0, on_found=found.append) == 120
     assert found[-1] == 120 and len(found) == 120
+
+
+@pytest.mark.parametrize("nom,trouve", [
+    ("Deus Ex™ GOTY Edition", "Deus Ex"),
+    ("System Shock 2 (1999)", "System Shock 2"),
+    ("Thief 2: The Metal Age", "Thief II: The Metal Age"),
+    ("Gothic 2 Gold Edition", "Gothic II: Gold Classic"),
+    ("OCTOPATH TRAVELER 0 Prologue Demo", "OCTOPATH TRAVELER 0"),
+    ("Pokemon Coral", "Pokémon Coral Version"),
+])
+def test_name_variants_found(monkeypatch, nom, trouve):
+    monkeypatch.setattr(covers, "sgdb_get", lambda *a, **k: [{"id": 7, "name": trouve}])
+    assert covers.sgdb_find_game(nom) == 7
+
+
+def test_year_prefers_exact_title_over_subtitle(monkeypatch):
+    rows = [{"id": 1, "name": "System Shock 2: 25th Anniversary Remaster"}, {"id": 2, "name": "System Shock 2"}]
+    monkeypatch.setattr(covers, "sgdb_get", lambda *a, **k: rows)
+    assert covers.sgdb_find_game("System Shock 2 (1999)") == 2
+
+
+@pytest.mark.parametrize("nom,autre", [
+    ("Deus Ex: Human Revolution", "Deus Ex"),
+    ("Mega Man X", "Mega Man 10"),
+    ("Thief 2", "Thief III"),
+])
+def test_name_variants_stay_strict(monkeypatch, nom, autre):
+    monkeypatch.setattr(covers, "sgdb_get", lambda *a, **k: [{"id": 7, "name": autre}])
+    assert covers.sgdb_find_game(nom) is None
+
+
+def _sgdb(monkeypatch, jeux):
+    """SGDB factice : `jeux` = {id: nom}, chacun avec une grille."""
+    def get(path, params=None, timeout=15):
+        if path.startswith("/search/"):
+            return [{"id": i, "name": n} for i, n in jeux.items()]
+        return [{"url": f"https://x/grid{path.rsplit('/', 1)[1]}.png"}]
+    monkeypatch.setattr(covers, "sgdb_key", lambda: "k")
+    monkeypatch.setattr(covers, "sgdb_get", get)
+    monkeypatch.setattr(covers, "igdb_post", _post([]))
+
+
+@pytest.mark.parametrize("jeux,grille", [
+    ({1: "Lacuna", 2: "Lacuna – A Sci-Fi Noir Adventure"}, "grid2"),  # le nom complet d'abord
+    ({1: "Lacuna"}, "grid1"),
+])
+def test_subtitle_dropped_only_as_last_resort(con, monkeypatch, tmp_path, jeux, grille):
+    monkeypatch.setattr(covers, "covers_dir", lambda: tmp_path)
+    _sgdb(monkeypatch, jeux)
+    g = _game(con, "heroic", "1", "Lacuna – A Sci-Fi Noir Adventure")
+    f = _fetch(["grid"])
+    assert covers.fetch_cover(con, g, f)
+    assert len(f.seen) == 1 and grille in f.seen[0]
+    sid = con.execute("SELECT sgdb_id FROM games").fetchone()[0]
+    assert sid == (2 if grille == "grid2" else 0)
+
+
+def test_full_name_on_igdb_beats_short_name_on_sgdb(con, monkeypatch, tmp_path):
+    monkeypatch.setattr(covers, "covers_dir", lambda: tmp_path)
+    _sgdb(monkeypatch, {1: "Lacuna"})
+    monkeypatch.setattr(covers, "igdb_post", _post([{"name": "Lacuna: Noir", "cover": {"image_id": "complet"}}]))
+    g = _game(con, "heroic", "1", "Lacuna: Noir")
+    f = _fetch(["grid", "complet"])
+    assert covers.fetch_cover(con, g, f)
+    assert len(f.seen) == 1 and "complet" in f.seen[0]

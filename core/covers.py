@@ -138,11 +138,34 @@ def _norm(s):
     repli avalerait les titres chinois ou cyrilliques, qui n'ont pas d'accents, et
     deux d'entre eux s'égaliseraient par leur vide commun — soit une mauvaise
     couverture garantie."""
-    s = unicodedata.normalize("NFKD", _MARKS.sub("", s).casefold())
+    s = unicodedata.normalize("NFKD", _arabe(_MARKS.sub("", s).casefold()))
     return re.sub(r"[\W_]+", "", "".join(c for c in s if not unicodedata.combining(c)))
 
 
 _MARKS = re.compile(r"[™®©℠]")   # marques déposées : « Tomb Raider™ » = « Tomb Raider »
+
+
+# Chiffres romains isolés : « Thief 2 » = « Thief II ». I, V et X seuls restent tels
+# quels : ce sont aussi des lettres (« Mega Man X »).
+_ROMAINS = {r: str(n) for n, r in enumerate("ii iii iv - vi vii viii ix - xi xii xiii xiv xv".split(), 2) if r != "-"}
+_ROMAIN = re.compile(r"\b(" + "|".join(_ROMAINS) + r")\b", flags=re.I)
+
+
+def _arabe(s):
+    return _ROMAIN.sub(lambda m: _ROMAINS[m[0].lower()], s)
+
+
+# Mention d'édition ou année en fin de titre. « Edition » doit suivre un qualificatif
+# connu ; seuls « GOTY » et « Game of the Year » se suffisent.
+_QUALIF = (r"(?:game of the year|goty|gold|deluxe|definitive|complete|ultimate|enhanced|special|"
+           r"anniversary|collector[’']?s|standard|premium|legendary)")
+_EDITION = re.compile(r"[\s:,\-–—(]*(?:\b(?:(?:" + _QUALIF + r"\s+)+edition|goty(?:\s+edition)?|"
+                      r"game of the year)\b|\((?:19|20)\d\d(?=\)))\)?\s*$", flags=re.I)
+
+
+def _sans_edition(name):
+    """Nom sans « GOTY Edition », « Gold Edition », « (1999) »… en fin de titre."""
+    return _EDITION.sub("", name) or name
 
 
 def steamgrid_name(name):
@@ -152,7 +175,7 @@ def steamgrid_name(name):
     Les symboles ™ ® © ℠ sautent aussi : ils faussent la recherche et la comparaison.
     Renvoie '' quand il ne reste rien : il n'y a alors rien à chercher."""
     name = re.sub(r"\s{2,}", " ", _MARKS.sub("", name)).strip()
-    return re.sub(r"[\s:,.!()\-–—]*\bdemo\b[\s:,.!()\-–—]*$", "", name, flags=re.I)
+    return re.sub(r"[\s:,.!()\-–—]*(?:\bprologue\s+)?\bdemo\b[\s:,.!()\-–—]*$", "", name, flags=re.I)
 
 
 def _sans_marques(name):
@@ -171,7 +194,7 @@ def _prefixes_sous_titre(name):
     Worlds »), et le numéro 1 (« I », « 1 ») peut même disparaître (« Underworld : The
     Stygian Abyss »). Les autres titres restent soumis à l'égalité stricte : sans numéro,
     « Hades » ne doit jamais prendre « Hades: Battle Out of Hell »."""
-    nom = steamgrid_name(_sans_marques(name))
+    nom = _sans_edition(steamgrid_name(name))
     if not re.search(r"\s" + _NUMERO + r"$", nom, flags=re.I):
         return []
     out = [nom]
@@ -183,17 +206,34 @@ def _prefixes_sous_titre(name):
 
 def _a_sous_titre(candidat, prefixe):
     """`candidat` est-il « <prefixe> : <sous-titre> » ? (marques et casse ignorées)"""
-    c = unicodedata.normalize("NFKC", _MARKS.sub("", candidat)).casefold()
-    p = unicodedata.normalize("NFKC", prefixe).casefold()
+    c = _arabe(unicodedata.normalize("NFKC", _MARKS.sub("", candidat)).casefold())
+    p = _arabe(unicodedata.normalize("NFKC", prefixe).casefold())
     return re.match(re.escape(p) + r"\s*[:\-–—]\s*\S", c) is not None
+
+
+def _noms_a_chercher(name):
+    """Noms essayés tour à tour, du plus fidèle au plus dépouillé."""
+    nom = steamgrid_name(name)
+    noms = [_sans_marques(name), nom, _sans_edition(nom), *_prefixes_sous_titre(name)[1:]]
+    return [n for n in dict.fromkeys(noms) if n]  # ordre conservé, doublons retirés
+
+
+def _sans_sous_titre(name):
+    """Titre principal, avant le premier « : » ou « - » détaché ; '' sans sous-titre."""
+    nom = _sans_edition(steamgrid_name(name))
+    court = re.split(r"\s*:\s|\s+[-–—]\s+", nom, maxsplit=1)[0].strip()
+    return court if court != nom else ""
 
 
 def _choisir(resultats, nom, name, cle=lambda d: d):
     """Élément de `resultats` (liste de dicts avec « name ») qui correspond à `nom` :
-    égalité exacte d'abord, puis — pour les titres numérotés seulement — « préfixe : sous-titre »."""
-    for d in resultats:
-        if _norm(d.get("name", "")) == _norm(nom):
-            return d
+    égalité exacte d'abord (puis au « Version » final près : « Pokémon Coral Version »),
+    puis — pour les titres numérotés seulement — « préfixe : sous-titre »."""
+    sobre = _sans_edition(nom)
+    for voulu in (nom, sobre, nom + " Version"):
+        for d in resultats:
+            if _norm(d.get("name", "")) == _norm(voulu):
+                return d
     for pre in _prefixes_sous_titre(name):
         for d in resultats:
             if _a_sous_titre(d.get("name", ""), pre):
@@ -218,10 +258,7 @@ def sgdb_find_game(name):
     """id SteamGridDB si un résultat porte exactement le même nom (on préfère pas de
     couverture à la mauvaise). Une démo retombe sur le jeu complet : le nom exact est
     cherché d'abord, puis sans son « Demo » final — c'est le seul nom qui existe."""
-    candidats = [_sans_marques(name), steamgrid_name(name), *_prefixes_sous_titre(name)[1:]]
-    for nom in dict.fromkeys(candidats):  # ordre conservé, doublon retiré
-        if not nom:
-            continue
+    for nom in _noms_a_chercher(name):
         d = _choisir(sgdb_get("/search/autocomplete/" + urllib.parse.quote(nom, safe="")) or [], nom, name)
         if d:
             return d["id"]
@@ -268,6 +305,29 @@ def _grille(path):
             raise
         return None
     return grids[0]["url"] if grids else None
+
+
+def _cover_titre_principal(g, fetch=None, post=None):
+    """Tout dernier recours, quand le nom complet n'a donné de jaquette NULLE PART :
+    le titre sans son sous-titre, sur SGDB puis IGDB. (nom du fichier, origine).
+
+    L'id SteamGridDB trouvé ici n'est pas retenu : il désigne peut-être un autre jeu
+    (l'épisode d'origine d'une série), le nom complet doit rester cherché."""
+    court = _sans_sous_titre(g["name"])
+    if not court:
+        return "", ""
+    if sgdb_key():
+        sid = sgdb_find_game(court)
+        url = _grille(f"/grids/game/{sid}") if sid else None
+        name = _ecrire(g, url, SGDB_UA, fetch) if url else ""
+        if name:
+            return name, "sgdb"
+    if igdb_configured() and not IGDB_STATE["error"]:
+        image = igdb_find_image(court, post)
+        name = _ecrire(g, IGDB_IMG.format(image_id=image), IGDB_UA, fetch) if image else ""
+        if name:
+            return name, "igdb"
+    return "", ""
 
 
 def _cover_sgdb(g, sid, fetch=None):
@@ -392,9 +452,7 @@ def igdb_find_image(name, post=None):
     Même politique que SteamGridDB : pas de couverture plutôt que la mauvaise. Une démo
     retombe sur le jeu complet (nom sans son « Demo » final)."""
     post = post or igdb_post
-    for nom in dict.fromkeys([_sans_marques(name), steamgrid_name(name), *_prefixes_sous_titre(name)[1:]]):
-        if not nom:
-            continue
+    for nom in _noms_a_chercher(name):
         rows = post("/games", f'search "{_apicalypse_str(nom)}"; fields name,cover.image_id; '
                               f'where cover != null; limit 10;') or []
         d = _choisir([r for r in rows if (r.get("cover") or {}).get("image_id")], nom, name)
@@ -422,6 +480,7 @@ def fetch_cover(con, g, fetch=None):
     sid = g["sgdb_id"] or None
     name = ""
     src = ""                                # origine de la couverture : 'sgdb' ou 'steam'
+    panne = False                           # une source n'a pas pu répondre sur le nom complet
     if sgdb_key():
         try:
             name, sid = _cover_sgdb(g, sid, fetch)
@@ -432,7 +491,7 @@ def fetch_cover(con, g, fetch=None):
             # répondait. La panne se limite-t-elle à SGDB, le secours la couvre ;
             # tout est en rade, c'est le CDN qui lèvera — et la boucle cassera, comme
             # il se doit hors ligne.
-            name = ""
+            name, panne = "", True
         else:
             if name:
                 src = "sgdb"
@@ -453,7 +512,7 @@ def fetch_cover(con, g, fetch=None):
         except IgdbAuthError as e:
             IGDB_STATE["error"] = str(e)
         except NETWORK_ERRORS:
-            name = ""
+            name, panne = "", True
         if name:
             src = "igdb"
     if not name and ancien and (covers_dir() / ancien).exists():
@@ -462,6 +521,15 @@ def fetch_cover(con, g, fetch=None):
         # case blanche pour rien. L'ancienne vaut IGDB si elle en vient, sinon CDN
         # — jamais SGDB : l'origine reste ainsi connue.
         name, src = ancien, ("igdb" if ancien_src == "igdb" else "steam")
+    if not name and not panne and not IGDB_STATE["error"]:
+        # Aucune jaquette du tout, et toutes les sources ont répondu : en panne, on
+        # attend plutôt que de figer la jaquette d'un titre approchant.
+        try:
+            name, src = _cover_titre_principal(g, fetch)
+        except IgdbAuthError as e:
+            IGDB_STATE["error"] = str(e)
+        except NETWORK_ERRORS:
+            name = src = ""
     if name:  # remplacement : le fichier d'une autre extension ne doit pas survivre
         for f in covers_dir().glob(f"{g['id']}.*"):
             if f.name != name:
