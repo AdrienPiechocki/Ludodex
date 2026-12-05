@@ -36,6 +36,8 @@ CSS = """
 .navigation-sidebar row.col-sep separator { margin: 3px 8px; }
 .navigation-sidebar row.col-on { background-color: @accent_bg_color; color: @accent_fg_color; }
 .navigation-sidebar row.col-on:hover { background-color: @accent_bg_color; }
+.navigation-sidebar row.col-off { background-color: alpha(@error_bg_color, 0.25); }
+.navigation-sidebar row.col-off .title { text-decoration: line-through; }
 .retro-col { border-radius: 8px; padding: 6px; background-color: alpha(currentColor, 0.06); }
 .retro-col.today { background-color: @accent_bg_color; color: @accent_fg_color; }
 .retro-col.today .retro-cell { background-color: alpha(currentColor, 0.16); }

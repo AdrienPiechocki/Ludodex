@@ -53,6 +53,7 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         # coché par défaut — seule une valeur explicite « 0 » le désactive
         self.lib_group = P.get_setting(self.con, "lib_group") != "0"
         self.col_selected, self.col_game_ids, self._building_cols = set(), set(), False
+        self.col_excluded, self.col_excluded_ids = set(), set()
         self._tiles, self._cover_queue, self._tex_cache, self._lib_gen = [], [], {}, 0
         # toutes les pages sont construites (leur état sert ailleurs) ; seuls les modules
         # activés sont ajoutés à la barre

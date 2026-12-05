@@ -234,6 +234,8 @@ class LibraryMixin:
             return False
         if self.col_selected and g["id"] not in self.col_game_ids:
             return False
+        if g["id"] in self.col_excluded_ids:  # l'exclusion l'emporte sur l'inclusion
+            return False
         return self.search.get_text().strip().casefold() in child._hay
 
     def _sort_key(self, g):
@@ -478,15 +480,17 @@ class LibraryMixin:
 
     # ---------- collections ----------
     def _recompute_col_ids(self):
-        ids = set()
-        for cid in self.col_selected:
-            ids |= P.collection_game_ids(self.con, cid)
-        self.col_game_ids = ids
+        def union(cids):
+            return set().union(*(P.collection_game_ids(self.con, cid) for cid in cids))
+        self.col_game_ids = union(self.col_selected)
+        self.col_excluded_ids = union(self.col_excluded)
 
     def _refresh_collections(self):
         cols = P.list_collections(self.con, include_hidden=self.show_hidden,
                                   include_not_installed=self.show_not_installed)
-        self.col_selected &= {c["id"] for c in cols}
+        ids = {c["id"] for c in cols}
+        self.col_selected &= ids
+        self.col_excluded &= ids
         self._build_collections(cols)
         self._recompute_col_ids()
         self._refresh_pick_collections()
@@ -572,11 +576,16 @@ class LibraryMixin:
             w = w.get_parent()
         return False
 
-    def _on_row_primary(self, _gesture, _n_press, x, y, row):
-        """Clic gauche : n'isoler que cette collection."""
+    def _on_row_primary(self, gesture, _n_press, x, y, row):
+        """Clic gauche : n'isoler que cette collection. Maj + clic : l'exclure."""
         if self._building_cols or self._on_row_button(row, x, y):
             return
-        self._isolate_col(row)
+        if gesture.get_current_event_state() & Gdk.ModifierType.SHIFT_MASK:
+            # « claim » : sinon un double Maj+clic atteindrait la liste, qui isolerait
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            self._exclude_col(row)
+        else:
+            self._isolate_col(row)
 
     def _on_row_secondary(self, _gesture, _n_press, x, y, row):
         """Clic droit : ajouter / retirer cette collection de la sélection."""
@@ -593,18 +602,33 @@ class LibraryMixin:
     def _isolate_col(self, row):
         cid = getattr(row, "_cid", None)
         self.col_selected = set() if cid is None else {cid}
-        self._recompute_col_ids()
-        self._apply_filter()
-        self._update_col_highlight()
+        self.col_excluded = set()
+        self._col_filter_changed()
 
     def _toggle_col(self, row):
         cid = getattr(row, "_cid", None)
         if cid is None:                 # « Tous les jeux » : reinitialise la selection
-            self.col_selected = set()
+            self.col_selected, self.col_excluded = set(), set()
         elif cid in self.col_selected:  # recliquer une collection la deselectionne
             self.col_selected.discard(cid)
         else:
             self.col_selected.add(cid)
+            self.col_excluded.discard(cid)
+        self._col_filter_changed()
+
+    def _exclude_col(self, row):
+        """Exclure les jeux de cette collection ; recommencer annule l'exclusion."""
+        cid = getattr(row, "_cid", None)
+        if cid is None:                 # « Tous les jeux » : reinitialise tout
+            self.col_selected, self.col_excluded = set(), set()
+        elif cid in self.col_excluded:
+            self.col_excluded.discard(cid)
+        else:
+            self.col_excluded.add(cid)
+            self.col_selected.discard(cid)
+        self._col_filter_changed()
+
+    def _col_filter_changed(self):
         self._recompute_col_ids()
         self._apply_filter()
         self._update_col_highlight()
@@ -614,8 +638,11 @@ class LibraryMixin:
         while child:
             cid = getattr(child, "_cid", None)
             if hasattr(child, "_cid"):  # ligne « Tous les jeux » (None) ou collection
-                on = (not self.col_selected) if cid is None else (cid in self.col_selected)
+                on = (not self.col_selected and not self.col_excluded) if cid is None \
+                    else cid in self.col_selected
                 child.remove_css_class("col-on") if not on else child.add_css_class("col-on")
+                off = cid in self.col_excluded
+                child.add_css_class("col-off") if off else child.remove_css_class("col-off")
             child = child.get_next_sibling()
 
     # ---------- sélection : plusieurs jeux poussés dans une collection ----------
