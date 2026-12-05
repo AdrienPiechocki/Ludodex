@@ -5,7 +5,8 @@ from html import unescape
 
 from i18n import tr
 from .db import LUTRIS_DBS, ITCH_DBS, _ro
-from .sources import source_cond
+from .gog import gog_product_id
+from .sources import source_cond, source_enabled
 
 # ---------- tags du magasin (Steam, mots clés itch.io) et genres Lutris ----------
 FETCH_STORE_TAGS = True  # False = 100 % hors-ligne (pas de tags du magasin)
@@ -156,6 +157,48 @@ def fetch_missing_tags(con, limit=100, delay=1.5, progress=None):
         done += 1
         if progress:
             progress(tr("  {name}: {tags}", name=r["name"], tags=", ".join(stored.split(",")[:5]) if stored else tr("(no tags)")))
+        time.sleep(delay)
+    return done
+
+
+GOG_PRODUCT_API = "https://api.gog.com/products/{}"
+
+
+def fetch_gog_url(product_id, timeout=10):
+    """Adresse de la fiche d'un produit d'après l'API publique de GOG ; '' si elle n'en donne pas."""
+    try:
+        d = json.loads(http_get(GOG_PRODUCT_API.format(product_id), {"User-Agent": BROWSER_UA}, timeout))
+        url = d["links"]["product_card"]
+    except (ValueError, TypeError, KeyError):
+        return ""
+    return url if isinstance(url, str) and url.startswith("https://www.gog.com/") else ""
+
+
+def fetch_gog_links(con, limit=200, delay=0.3, progress=None, fetch=fetch_gog_url):
+    """Récupère une seule fois la fiche de chaque jeu GOG importé par Heroic, puis la garde en local.
+    S'arrête au premier souci réseau : on reprendra au prochain lancement."""
+    if not FETCH_STORE_TAGS or not source_enabled(con, "heroic"):
+        return 0
+    rows = con.execute("""SELECT id, source, ext_id, name FROM games
+                          WHERE source='heroic' AND (store_url IS NULL OR store_url='')""").fetchall()
+    done = 0
+    for r in [r for r in rows if gog_product_id(r)][:limit]:
+        try:
+            url = fetch(r["ext_id"])
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 410):
+                if progress:
+                    progress(f"! GOG: {e}")
+                break
+            url = ""
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if progress:
+                progress(f"! GOG: {e}")
+            break
+        if url:  # produit retiré ou sans fiche : la recherche par titre reste le repli
+            con.execute("UPDATE games SET store_url=? WHERE id=?", (url, r["id"]))
+            con.commit()
+            done += 1
         time.sleep(delay)
     return done
 

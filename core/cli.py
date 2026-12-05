@@ -6,7 +6,7 @@ from i18n import available, get_lang, tr
 from .db import db, find, save_lang, get_note, set_note
 from .launch import launch_text, set_launch_override, check_command
 from .steam import backfill_steam_logs
-from .tags import diagnose, fetch_missing_tags
+from .tags import diagnose, fetch_gog_links, fetch_missing_tags
 from .covers import sgdb_key, covers_dir, cover_file, fetch_missing_covers, fetch_cover, SgdbAuthError, \
     set_custom_cover, clear_custom_cover, igdb_credentials, igdb_configured, save_igdb_credentials, igdb_token, \
     IgdbAuthError
@@ -340,6 +340,7 @@ def main():
         if args.retry:
             con.execute("UPDATE games SET tags_fetched=0 WHERE store_tags='' AND source IN ('steam', 'itch', 'lutris')")
             con.commit()
+        fetch_gog_links(con, progress=print)
         print(tr("{n} game(s) tagged", n=fetch_missing_tags(con, args.limit, progress=print)))
     elif args.cmd == "backfill":
         added, nfiles, nlines = backfill_steam_logs(con)

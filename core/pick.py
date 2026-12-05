@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """pick.py — tirage pondéré d'un jeu selon l'humeur, le temps et les filtres."""
-import math, random, time
+import math, random, re, time, urllib.parse
 
-from i18n import tr
+from i18n import tr, get_lang
 from .platform import open_url
+from .gog import gog_product_id
 from .db import get_setting, set_setting
 from .sources import source_cond
 from .launch import launch
@@ -75,13 +76,30 @@ def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, 
 def store_page(g):
     """URL de la fiche magasin d'un jeu ('' si aucune).
 
-    Steam via l'appid, Flatpak via Flathub, sinon le `store_url` (lutris.net, itch.io).
+    Steam via l'appid, Flatpak via Flathub, Epic et GOG (Heroic) via `heroic_store_page`,
+    sinon le `store_url` (lutris.net, itch.io).
     """
     if g["source"] == "steam" and g["ext_id"]:
         return f"https://store.steampowered.com/app/{g['ext_id']}/"
     if g["source"] == "flatpak" and g["ext_id"]:
         return f"https://flathub.org/apps/{g['ext_id']}"
+    if g["source"] == "heroic" and g["ext_id"]:
+        return heroic_store_page(g)
     return g["store_url"] or ""
+
+
+def heroic_store_page(g):
+    """Fiche d'un jeu Epic ou GOG.
+
+    GOG : la fiche résolue par `fetch_gog_links`, sinon une recherche par titre. Epic :
+    toujours une recherche — le lien que Heroic met en cache est souvent deviné d'après
+    le titre traduit, et mène alors à une page introuvable.
+    """
+    query = urllib.parse.quote(" ".join(re.sub("[™®©]", "", g["name"]).split()))
+    fr = get_lang() == "fr"
+    if gog_product_id(g):
+        return g["store_url"] or f"https://www.gog.com/{'fr' if fr else 'en'}/games?query={query}"
+    return f"https://store.epicgames.com/{'fr' if fr else 'en-US'}/browse?q={query}&sortBy=relevancy&sortDir=DESC"
 
 
 def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None, finish_in=None):

@@ -425,7 +425,7 @@ class PickViewMixin:
         def work():
             try:
                 con = P.db()
-                n = P.fetch_missing_tags(con)
+                n = P.fetch_gog_links(con) + P.fetch_missing_tags(con)
                 con.close()
             finally:
                 self._tagging = False

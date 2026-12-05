@@ -230,7 +230,7 @@ def heroic_library_files():
 
 
 def parse_heroic_library(data, key):
-    """Jeux possédés d'un cache de bibliothèque de Heroic -> [{ext_id, name, store_url}].
+    """Jeux possédés d'un cache de bibliothèque de Heroic -> [{ext_id, name}].
 
     Les DLC y sont des entrées à part entière (`install.is_dlc` reste renseigné même
     sans installation, ou `is_dlc` en tête), et GOG y ajoute en première position ses
@@ -252,11 +252,7 @@ def parse_heroic_library(data, key):
         install = install if isinstance(install, dict) else {}
         if e.get("is_dlc") or install.get("is_dlc"):
             continue
-        extra = e.get("extra")
-        extra = extra if isinstance(extra, dict) else {}
-        out.append({"ext_id": str(ext), "name": str(name),
-                    "store_url": str(_first(e, "store_url", default="") or
-                                     _first(extra, "storeUrl", "store_url", default=""))})
+        out.append({"ext_id": str(ext), "name": str(name)})
     return out
 
 
@@ -282,9 +278,6 @@ def import_heroic(con):
             continue
         for g in parse_heroic_library(data, key):
             upsert_owned(con, "heroic", g["ext_id"], g["name"])
-            if g["store_url"]:  # sert à chercher les mots clés : jamais de recouvrement
-                con.execute("UPDATE games SET store_url=? WHERE source='heroic' AND ext_id=? "
-                            "AND (store_url IS NULL OR store_url='')", (g["store_url"], g["ext_id"]))
             n += 1
     return n
 
