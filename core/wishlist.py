@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """wishlist.py — listes de souhaits unifiées entre les magasins.
 
-Synchronisées : Steam (liste publique du compte), GOG (session des réglages Succès) et
-itch.io (une collection publique choisie : itch.io n'a pas de liste de souhaits à lire).
-Epic Games n'offre aucune API utilisable : il n'est pas pris en charge. Un même jeu souhaité dans
+Synchronisées : Steam (liste publique du compte), GOG (session des réglages Succès), Epic Games
+(session de Heroic, lue sans jamais la renouveler) et itch.io (une collection publique choisie :
+itch.io n'a pas de liste de souhaits à lire). Un même jeu souhaité dans
 plusieurs magasins est regroupé sur une seule ligne, avec le meilleur prix en tête.
 """
 import datetime, hashlib
@@ -16,10 +16,12 @@ from .db import get_setting, set_setting
 from .tags import clean_tags
 from .gog import GogError, GogAuthError, gog_access_token, gog_logged_in, _gog_get
 from .steam import steam_id64
+from . import platform
 
 UA = "Mozilla/5.0 (X11; Linux x86_64)"
 STORES = [("steam", "Steam"), ("gog", "GOG"), ("epic", "Epic Games"), ("itch", "Itch"), ("other", "Other")]
 STORE_LABEL = dict(STORES)
+WISHLIST_STORES = [("steam", "Steam"), ("gog", "GOG"), ("epic", "Epic Games"), ("itch", "Itch")]   # filtre
 SYMBOLS = {"EUR": "€", "USD": "$"}
 STEAM_IMAGE = ("https://cdn.cloudflare.steamstatic.com/steam/apps/{0}/library_600x900.jpg"
                "|https://cdn.cloudflare.steamstatic.com/steam/apps/{0}/header.jpg")   # repli : « | »
@@ -78,7 +80,7 @@ def release_label(e, now=None):
     if e["release"] and e["release"] > (now or time.time()):
         d = time.localtime(e["release"])
         return tr("Releases {date}", date=time.strftime("%d/%m/%Y" if get_lang() == "fr" else "%Y-%m-%d", d))
-    if e["release_text"]:
+    if e["release_text"] and e["release_text"] != "-":
         return tr("Releases {date}", date=e["release_text"]) if e["release_text"] != "Coming soon" else tr("Coming soon")
     return ""
 
@@ -266,6 +268,22 @@ def fetch_gog_tags(pid, name, fetch=None):
     return "", "", ""
 
 
+def gog_catalog_release(pid, name, fetch=None):
+    """Date de sortie d'après le catalogue GOG (« 2013.11.15 »), quand la fiche produit n'en donne pas ; 0 sinon."""
+    try:
+        d = _json(GOG_CATALOG.format(urllib.parse.quote(name)), fetch=fetch)
+    except WishlistError:
+        return 0
+    for p in d.get("products") or []:
+        if str(p.get("id")) == str(pid):
+            try:
+                y, m, day = (int(x) for x in str(p.get("releaseDate") or "").split("."))
+                return int(datetime.datetime(y, m, day, 12, tzinfo=datetime.timezone.utc).timestamp())
+            except ValueError:
+                return 0
+    return 0
+
+
 def sync_gog(con, fetch=None):
     if not gog_logged_in(con):
         return 0
@@ -284,11 +302,16 @@ def sync_gog(con, fetch=None):
         name, url = (old["name"], old["url"]) if old else (None, "")
         rel, rtext = (old["release"], old["release_text"]) if old else (0, "")
         try:
-            if not name or old["price"] < 0:      # fiche relue tant qu'il n'y a pas de prix : la sortie bouge
+            if not name or old["price"] < 0 or (not old["release"] and old["release_text"] != "-"):
+                # fiche relue tant qu'il n'y a pas de prix (la sortie bouge) ou que la date n'est pas connue
                 prod = _json(GOG_PRODUCT.format(pid), fetch=fetch)
                 name = prod.get("title") or name or ""
                 url = ((prod.get("links") or {}).get("product_card")) or url
                 rel = parse_gog_release(prod.get("release_date")) or rel
+                if not rel:                 # la fiche n'a pas toujours la date : le catalogue, si
+                    rel = gog_catalog_release(pid, name, fetch=fetch)
+                if not rel and not rtext:
+                    rtext = "-"          # GOG ne donne pas de date : on ne la redemande pas à chaque fois
             if not name:
                 continue
             price = parse_gog_price(_json(GOG_PRICES.format(pid, cc), fetch=fetch), cur)
@@ -304,6 +327,128 @@ def sync_gog(con, fetch=None):
     _prune(con, "gog", set(ids))
     con.commit()
     return n
+
+
+# ---------- Epic Games Store : via la session de Heroic ----------
+EPIC_GRAPHQL = "https://store.epicgames.com/graphql"
+EPIC_FIELDS = """title releaseDate productSlug urlSlug
+  keyImages { type url }
+  price(country: $c) { totalPrice { discountPrice originalPrice currencyCode } }
+  offerMappings { pageSlug pageType }
+  catalogNs { mappings(pageType: "productHome") { pageSlug } }
+  tags { name groupName }"""
+EPIC_WISHLIST_Q = ("query($c: String!, $l: String) { Wishlist { wishlistItems { elements { offerId namespace "
+                   "offer(locale: $l) { " + EPIC_FIELDS + " } } } } }")
+EPIC_SEARCH_Q = ("query($c: String!, $l: String, $k: String) { Catalog { searchStore(keywords: $k, count: 20, "
+                 "country: $c, locale: $l, category: \"games/edition/base\") { elements { id namespace "
+                 + EPIC_FIELDS + " } } } }")
+
+
+def epic_session():
+    """Jeton d'accès Epic de Heroic (Legendary) ; None sans session. On ne le RAFRAÎCHIT jamais : Epic
+    ferait tourner le jeton de rafraîchissement et Heroic perdrait sa connexion. Heroic le renouvelle seul."""
+    for d in platform.legendary_dirs():
+        try:
+            u = json.loads((d / "user.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(u, dict) or not u.get("access_token"):
+            continue
+        try:
+            until = datetime.datetime.fromisoformat(str(u.get("expires_at")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            until = 0
+        if until <= time.time() + 60:
+            raise WishlistError(tr("Epic: session expired, open Heroic to renew it"))
+        return u["access_token"]
+    return None
+
+
+def _epic_query(query, variables, token=None, fetch=None):
+    body = json.dumps({"query": query, "variables": variables}).encode()
+    headers = {"Content-Type": "application/json", "User-Agent": ITCH_UA}
+    if token:
+        headers["Cookie"] = f"EPIC_EG1={token}"     # le magasin lit la session dans ce cookie
+    if fetch:
+        return fetch(EPIC_GRAPHQL, {**headers, "_body": body})
+    req = urllib.request.Request(EPIC_GRAPHQL, data=body, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        raise WishlistError(tr("Wishlist: network error ({code})", code=e.code), e.code) from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise WishlistError(tr("Wishlist: unreachable ({e})", e=e)) from e
+    except ValueError as e:
+        raise WishlistError(tr("Wishlist: unexpected answer")) from e
+
+
+def parse_epic_offer(o, cur):
+    """Champs d'une offre Epic : (titre, adresse, prix, normal, réduction, devise, sortie, texte, tags, image)."""
+    slug = o.get("productSlug") or next((m.get("pageSlug") for m in o.get("offerMappings") or []
+                                         if m.get("pageType") == "productHome"), None) \
+        or next((m.get("pageSlug") for m in ((o.get("catalogNs") or {}).get("mappings") or [])), None) \
+        or o.get("urlSlug") or ""
+    url = f"https://store.epicgames.com/{'fr' if get_lang() == 'fr' else 'en-US'}/p/{slug}" if slug else ""
+    tp = ((o.get("price") or {}).get("totalPrice") or {})
+    if tp.get("currencyCode") == cur and isinstance(tp.get("discountPrice"), int):
+        price, regular = tp["discountPrice"], tp.get("originalPrice") or tp["discountPrice"]
+        disc = round(100 - price * 100 / regular) if regular > price > 0 else 0
+    else:
+        price, regular, disc, cur = -1, -1, 0, ""
+    rel, rtext = 0, ""
+    try:
+        dt = datetime.datetime.fromisoformat(str(o.get("releaseDate")).replace("Z", "+00:00"))
+        if dt.year >= 2099:
+            rtext = "Coming soon"        # Epic note « à venir » par une date fictive lointaine
+        else:
+            rel = int(dt.timestamp())
+    except ValueError:
+        pass
+    tags = clean_tags(t.get("name") for t in o.get("tags") or [] if t.get("groupName") == "genre")
+    imgs = {i.get("type"): i.get("url") for i in o.get("keyImages") or [] if i.get("url")}
+    image = next((imgs[k] for k in ("OfferImageTall", "DieselStoreFrontTall", "Thumbnail") if k in imgs), "")
+    if image.startswith("https://"):
+        image += ("&" if "?" in image else "?") + "h=180&w=120&resize=1"
+    return o.get("title") or "", url, price, regular, disc, cur, rel, rtext, tags, image
+
+
+def sync_epic(con, fetch=None):
+    token = epic_session()
+    if not token:
+        return 0
+    data = _epic_query(EPIC_WISHLIST_Q, {"c": country(con), "l": "en-US"}, token, fetch)
+    wl = (((data or {}).get("data") or {}).get("Wishlist") or {}).get("wishlistItems")
+    if wl is None:            # réponse d'erreur (session refusée…) : ne surtout pas vider la liste
+        raise WishlistError(tr("Epic: wishlist unavailable, log in again in Heroic"))
+    keep, n = set(), 0
+    for el in wl.get("elements") or []:
+        o = el.get("offer") or {}
+        ext = f"{el.get('namespace')}:{el.get('offerId')}"
+        title, url, price, regular, disc, cur, rel, rtext, tags, image = parse_epic_offer(o, currency(con))
+        if not title:
+            continue
+        keep.add(ext)
+        _save(con, "epic", ext, title, url, 0, price, regular, disc, cur, release=rel, release_text=rtext,
+              tags=tags, image=image, demo="-")
+        n += 1
+    _prune(con, "epic", keep)
+    con.commit()
+    return n
+
+
+def find_epic_price(name, cc, cur, fetch=None):
+    """(id, url, prix, normal, réduction) du jeu au même titre exact sur l'Epic Games Store, ou None."""
+    data = _epic_query(EPIC_SEARCH_Q, {"c": cc, "l": "en-US", "k": name}, None, fetch)
+    key = norm_name(name)
+    for o in ((((data or {}).get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []:
+        if norm_name(o.get("title")) != key:
+            continue
+        title, url, price, regular, disc, c, *_ = parse_epic_offer(o, cur)
+        if price < 0 or not url:
+            return None
+        return f"{o.get('namespace')}:{o.get('id')}", url, price, regular, disc
+    return None
 
 
 # ---------- itch.io : une collection publique choisie par l'utilisateur ----------
@@ -375,6 +520,45 @@ def parse_itch_collection(html):
             if u.startswith("https://") and ".itch.io/" in u and t], p.next
 
 
+_MONTHS = {m: i for i, m in enumerate(("January", "February", "March", "April", "May", "June", "July", "August",
+                                       "September", "October", "November", "December"), 1)}
+
+
+def parse_itch_release(html):
+    """Epoch de la ligne « Release date » (sinon « Published ») d'une page de jeu itch.io ; 0 si absente.
+    Les mois sont lus à la main : `strptime` dépend de la langue du système."""
+    for label in ("Release date", "Published"):
+        m = re.search(r"<td[^>]*>\s*" + label + r"\s*</td>\s*<td[^>]*>\s*<abbr title=\"(\d{1,2}) (\w+) (\d{4}) @ (\d{1,2}):(\d{2})",
+                      html or "")
+        if m and m[2] in _MONTHS:
+            dt = datetime.datetime(int(m[3]), _MONTHS[m[2]], int(m[1]), int(m[4]), int(m[5]),
+                                   tzinfo=datetime.timezone.utc)
+            return int(dt.timestamp())
+    return 0
+
+
+def fill_itch_releases(con, fetch=None, limit=60, delay=0.5):
+    """Date de sortie des jeux itch.io (lue sur leur page, une seule fois ; « - » quand la page n'en donne pas)."""
+    rows = con.execute("SELECT id, url FROM wishlist WHERE source='itch' AND release=0 AND release_text='' "
+                       "AND url != '' LIMIT ?", (limit,)).fetchall()
+    n = 0
+    for r in rows:
+        try:
+            raw = (fetch or _fetch)(r["url"], {"User-Agent": ITCH_UA})
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 410):
+                break               # limitation ou blocage : on reprendra au prochain passage
+            raw = b""
+        except (urllib.error.URLError, TimeoutError, OSError):
+            break
+        rel = parse_itch_release(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
+        con.execute("UPDATE wishlist SET release=?, release_text=? WHERE id=?", (rel, "" if rel else "-", r["id"]))
+        con.commit()
+        n += 1
+        time.sleep(delay)
+    return n
+
+
 def sync_itch(con, fetch=None):
     cid = get_itch_collection(con)
     if not cid:
@@ -406,6 +590,7 @@ def sync_itch(con, fetch=None):
               image=im if im.startswith("https://") else "")
     _prune(con, "itch", set(games))
     con.commit()
+    fill_itch_releases(con, fetch=fetch)
     return len(games)
 
 
@@ -413,7 +598,7 @@ def sync_itch(con, fetch=None):
 GOG_SEARCH = ("https://catalog.gog.com/v1/catalog?limit=48&productType=in:game&locale=en-US"
               "&countryCode={}&currencyCode={}&query=like:{}")
 STEAM_SEARCH = "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc={}"
-COMPARE_STORES = ("steam", "gog")
+COMPARE_STORES = ("steam", "gog", "epic")
 PRICE_TTL, MISS_TTL = 86400, 14 * 86400
 
 
@@ -488,7 +673,8 @@ def compare_prices(con, fetch=None, limit=300, delay=0.15, progress=None):
         if store in blocked:
             continue
         try:
-            found = (find_gog_price if store == "gog" else find_steam_price)(g["name"], cc, cur, fetch=fetch)
+            finder = {"gog": find_gog_price, "steam": find_steam_price, "epic": find_epic_price}[store]
+            found = finder(g["name"], cc, cur, fetch=fetch)
         except WishlistError as e:
             if e.code in (400, 404):     # requête refusée pour CE titre (caractères, longueur…) : il compte comme absent
                 found = None
@@ -514,7 +700,7 @@ def wishlist_sync_all(con, fetch=None, progress=None):
     """Synchronise les magasins qui le permettent ; renvoie {magasin: nombre | message d'erreur}."""
     out = {}
     con.execute("PRAGMA busy_timeout = 30000")   # une autre instance de Ludodex peut écrire en même temps
-    for src, fn in (("steam", sync_steam), ("gog", sync_gog), ("itch", sync_itch)):
+    for src, fn in (("steam", sync_steam), ("gog", sync_gog), ("epic", sync_epic), ("itch", sync_itch)):
         try:
             out[src] = fn(con, fetch=fetch)
         except (WishlistError, GogError) as e:
@@ -671,13 +857,15 @@ def tag_counts(groups):
     return sorted(n.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
 
 
-def filter_groups(groups, query="", tags=(), demo_only=False):
-    """Garde les jeux dont le nom contient `query`, qui portent TOUS les `tags` choisis et, si `demo_only`,
-    dont une démo existe."""
+def filter_groups(groups, query="", tags=(), demo_only=False, store=None):
+    """Garde les jeux dont le nom contient `query`, qui portent TOUS les `tags` choisis, dont une démo existe
+    (si `demo_only`) et, si `store` est donné, souhaités dans ce magasin (un simple prix de comparaison
+    ne compte pas)."""
     q = (query or "").strip().casefold()
     want = set(tags)
     return [g for g in groups if (not q or q in g["name"].casefold()) and want <= g["tags"]
-            and (not demo_only or group_demo(g))]
+            and (not demo_only or group_demo(g))
+            and (not store or any(e["source"] == store and e["listed"] for e in g["entries"]))]
 
 
 def _release_rank(g, now):
@@ -687,7 +875,7 @@ def _release_rank(g, now):
     if dates:
         d = min(dates)
         return (0, d) if d > now else (2, -d)
-    if any(e["release_text"] for e in g["entries"]):
+    if any(e["release_text"] and e["release_text"] != "-" for e in g["entries"]):
         return (1, 0)
     return (3, 0)
 

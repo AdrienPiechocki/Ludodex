@@ -17,6 +17,7 @@ def con(monkeypatch):
     monkeypatch.setattr(W, "steam_id64", lambda _c: "7656")
     monkeypatch.setattr(W, "gog_logged_in", lambda _c: True)
     monkeypatch.setattr(W, "gog_access_token", lambda _c, fetch=None: "tok")
+    monkeypatch.setattr(W.time, "sleep", lambda _s: None)       # pas de pause entre requêtes simulées
     return c
 
 
@@ -94,7 +95,7 @@ def test_itch_sync_paginates_and_prunes(con):
     W._save(con, "itch", "https://dev.itch.io/old", "Old")
     pages = {"https://itch.io/c/5000/x": '<link rel="next" href="?page=2"/>' + ITCH_PAGE,
              "https://itch.io/c/5000/x?page=2": '<a class="game_title" href="https://dev.itch.io/three">Three</a>'}
-    assert W.sync_itch(con, fetch=lambda url, h=None: pages[url]) == 3
+    assert W.sync_itch(con, fetch=lambda url, h=None: pages.get(url, "")) == 3
     assert {r["name"] for r in con.execute("SELECT name FROM wishlist")} == {"Game & One", "Two", "Three"}
 
 
@@ -260,7 +261,7 @@ def test_compare_prices_adds_other_store_without_polluting(con):
     def fetch(url, headers=None):
         seen.append(url)
         return _gog_search("Hades") if "catalog.gog.com" in url else {"items": []}
-    assert W.compare_prices(con, fetch=fetch, delay=0) == 1          # GOG seul : Steam y est déjà
+    assert W.compare_prices(con, fetch=fetch, delay=0) == 2          # GOG et Epic : Steam y est déjà
     (g,) = W.wishlist_groups(con)
     assert [e["source"] for e in g["entries"]] == ["gog", "steam"] and g["best"]["source"] == "gog"
     assert g["entries"][0]["listed"] == 0 and g["discount"] == 50
@@ -310,7 +311,7 @@ def test_strictly_best(con):
 def test_compare_searches_every_new_game_regardless_of_limit(con):
     for i in range(5):
         W._save(con, "steam", str(i), f"Jeu {i}", price=100, regular=100, cur="EUR")
-    assert W.compare_prices(con, fetch=lambda u, h=None: {"products": []}, limit=2, delay=0) == 5
+    assert W.compare_prices(con, fetch=lambda u, h=None: {"products": []}, limit=2, delay=0) == 10   # GOG + Epic
 
 
 def test_compare_bad_request_does_not_block_the_store(con):
@@ -322,6 +323,108 @@ def test_compare_bad_request_does_not_block_the_store(con):
         if "Titre" in url:
             raise urllib.error.HTTPError(url, 400, "bad", None, None)
         return _gog_search("Hades")
-    assert W.compare_prices(con, fetch=fetch, delay=0) == 2
+    assert W.compare_prices(con, fetch=fetch, delay=0) == 4            # 2 jeux × (GOG, Epic)
     got = {r["name"]: r["price"] for r in con.execute("SELECT name, price FROM wishlist WHERE source='gog'")}
     assert got == {"Titre refusé": -1, "Hades": 10 * 100}
+
+
+def test_itch_release_parsing_and_fill(con):
+    page = '<td>Release date</td><td><abbr title="29 February 2024 @ 22:00 UTC"><span></span> Feb 29, 2024</abbr></td>'
+    assert W.parse_itch_release(page) == 1709244000
+    assert W.parse_itch_release('<td>Published</td><td><abbr title="1 March 2023 @ 08:05 UTC">') > 0
+    assert W.parse_itch_release("<td>Status</td>") == 0
+    W._save(con, "itch", "https://d.itch.io/a", "A", "https://d.itch.io/a")
+    W._save(con, "itch", "https://d.itch.io/b", "B", "https://d.itch.io/b")
+    pages = {"https://d.itch.io/a": page, "https://d.itch.io/b": "<td>Status</td>"}
+    assert W.fill_itch_releases(con, fetch=lambda u, h=None: pages[u], delay=0) == 2
+    got = {r["name"]: (r["release"], r["release_text"]) for r in con.execute("SELECT * FROM wishlist")}
+    assert got == {"A": (1709244000, ""), "B": (0, "-")}
+    assert W.fill_itch_releases(con, fetch=lambda u, h=None: 1 / 0, delay=0) == 0      # rien à redemander
+    assert W.release_label({"price": -1, "release": 0, "release_text": "-"}) == ""
+
+
+def test_gog_release_filled_for_priced_games(con):
+    W._save(con, "gog", "7", "Beat Cop", "https://www.gog.com/game/beat_cop", price=139, regular=1399, cur="EUR")
+    def fetch(url, headers=None):
+        if url == W.GOG_WISHLIST:
+            return {"wishlist": {"7": True}}
+        if "/prices" in url:
+            return {"_embedded": {"prices": [{"currency": {"code": "EUR"}, "basePrice": "1399 EUR", "finalPrice": "139 EUR"}]}}
+        if "catalog" in url:
+            return {"products": []}
+        return {"title": "Beat Cop", "release_date": "2017-03-30T15:55:00+0200", "links": {}}
+    W.sync_gog(con, fetch=fetch)
+    assert con.execute("SELECT release FROM wishlist WHERE ext_id='7'").fetchone()[0] > 0
+
+
+def test_gog_catalog_release_fallback(con):
+    cat = {"products": [{"id": "5", "title": "BG2", "releaseDate": "2013.11.15"}]}
+    assert W.gog_catalog_release("5", "BG2", fetch=lambda u, h=None: cat) > 0
+    assert W.gog_catalog_release("6", "BG2", fetch=lambda u, h=None: cat) == 0
+
+
+EPIC_OFFER = {"title": "Hades", "productSlug": "hades", "releaseDate": "2019-12-10T11:00:00.000Z",
+              "keyImages": [{"type": "Thumbnail", "url": "https://cdn1.epicgames.com/t.jpg"},
+                            {"type": "OfferImageTall", "url": "https://cdn1.epicgames.com/tall.jpg"}],
+              "price": {"totalPrice": {"discountPrice": 1225, "originalPrice": 2450, "currencyCode": "EUR"}},
+              "tags": [{"name": "Action", "groupName": "genre"}, {"name": "Windows", "groupName": "platform"}]}
+
+
+def test_epic_offer_parsing():
+    title, url, price, regular, disc, cur, rel, rtext, tags, image = W.parse_epic_offer(EPIC_OFFER, "EUR")
+    assert (title, price, regular, disc, cur, tags) == ("Hades", 1225, 2450, 50, "EUR", "Action")
+    assert url.endswith("/p/hades") and rel > 0 and rtext == ""
+    assert image.startswith("https://cdn1.epicgames.com/tall.jpg?") and "w=120" in image
+    soon = W.parse_epic_offer({**EPIC_OFFER, "releaseDate": "2099-01-01T00:00:00.000Z"}, "USD")
+    assert soon[2] == -1 and soon[6:8] == (0, "Coming soon")       # autre devise : pas de prix ; date fictive
+
+
+def test_epic_sync(con, monkeypatch):
+    monkeypatch.setattr(W, "epic_session", lambda: "tok")
+    W._save(con, "epic", "ns:old", "Ancien")
+    seen = {}
+
+    def fetch(url, headers=None):
+        seen.update(headers)
+        return {"data": {"Wishlist": {"wishlistItems": {"elements": [
+            {"offerId": "o1", "namespace": "ns", "offer": EPIC_OFFER}]}}}}
+    assert W.sync_epic(con, fetch=fetch) == 1
+    assert seen["Cookie"] == "EPIC_EG1=tok"
+    assert [r["name"] for r in con.execute("SELECT name FROM wishlist")] == ["Hades"]
+
+
+def test_epic_error_never_empties_the_list(con, monkeypatch):
+    monkeypatch.setattr(W, "epic_session", lambda: "tok")
+    W._save(con, "epic", "ns:o1", "Hades")
+    with pytest.raises(W.WishlistError):
+        W.sync_epic(con, fetch=lambda u, h=None: {"errors": [{}], "data": {"Wishlist": {"wishlistItems": None}}})
+    assert con.execute("SELECT COUNT(*) FROM wishlist").fetchone()[0] == 1
+
+
+def test_epic_session_expired_and_absent(tmp_path, monkeypatch):
+    import json as _j
+    from core import platform
+    monkeypatch.setattr(platform, "legendary_dirs", lambda: [tmp_path])
+    assert W.epic_session() is None
+    (tmp_path / "user.json").write_text(_j.dumps({"access_token": "x", "expires_at": "2000-01-01T00:00:00.000Z"}))
+    with pytest.raises(W.WishlistError):
+        W.epic_session()
+    (tmp_path / "user.json").write_text(_j.dumps({"access_token": "x", "expires_at": "2999-01-01T00:00:00.000Z"}))
+    assert W.epic_session() == "x"
+
+
+def test_find_epic_price():
+    data = {"data": {"Catalog": {"searchStore": {"elements": [
+        {**EPIC_OFFER, "title": "Hades II", "id": "z", "namespace": "n"}, {**EPIC_OFFER, "id": "i", "namespace": "n"}]}}}}
+    r = W.find_epic_price("Hades", "FR", "EUR", fetch=lambda u, h=None: data)
+    assert r[0] == "n:i" and r[2:] == (1225, 2450, 50)
+
+
+def test_store_filter_ignores_comparison_prices(con):
+    W._save(con, "steam", "1", "A", price=100, regular=100, cur="EUR")
+    W._save(con, "gog", "2", "A", price=90, regular=90, cur="EUR", listed=0)     # prix relevé seulement
+    W._save(con, "gog", "3", "B", price=90, regular=90, cur="EUR")
+    gs = W.wishlist_groups(con)
+    assert [g["name"] for g in W.filter_groups(gs, store="gog")] == ["B"]
+    assert [g["name"] for g in W.filter_groups(gs, store="steam")] == ["A"]
+    assert len(W.filter_groups(gs)) == 2

@@ -624,12 +624,16 @@
   "Filter by tags": "Filtrer par tags",
   "Search tags…": "Chercher un tag…",
   "Clear": "Effacer",
-  "Steam and GOG wishlists are fetched automatically (Steam ID and GOG login are in the settings). For itch.io, pick a public collection with +.": "Les listes de souhaits Steam et GOG sont récupérées automatiquement (identifiant Steam et connexion GOG dans les réglages). Pour itch.io, choisis une collection publique avec +.",
   "Demo": "Démo",
   "Open the demo page": "Ouvrir la page de la démo",
   "Only games with a demo": "Seulement les jeux avec une démo",
   "Release date": "Date de sortie",
   "Demo already in your library": "Démo déjà dans ta bibliothèque",
   "not in your wishlist there": "pas dans ta liste de souhaits là-bas",
-  "{shown} of {total} game(s)": "{shown} sur {total} jeu(x)"
+  "{shown} of {total} game(s)": "{shown} sur {total} jeu(x)",
+  "Steam, GOG and Epic Games wishlists are fetched automatically (Steam ID and GOG login are in the settings, Epic uses Heroic's session). For itch.io, pick a public collection with +.": "Les listes de souhaits Steam, GOG et Epic Games sont récupérées automatiquement (identifiant Steam et connexion GOG dans les réglages, Epic utilise la session de Heroic). Pour itch.io, choisis une collection publique avec +.",
+  "Epic: session expired, open Heroic to renew it": "Epic : session expirée, ouvre Heroic pour la renouveler",
+  "Epic: wishlist unavailable, log in again in Heroic": "Epic : liste de souhaits indisponible, reconnecte-toi dans Heroic",
+  "All stores": "Tous les magasins",
+  "Filter by store": "Filtrer par magasin"
 }

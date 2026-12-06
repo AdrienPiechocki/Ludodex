@@ -31,6 +31,11 @@ class WishlistMixin:
         self.wl_sort_dd.set_selected([k for k, _l in SORTS].index(self.wl_sort))
         self.wl_sort_dd.set_tooltip_text(tr("Sort"))
         self.wl_sort_dd.connect("notify::selected", self._on_wl_sort)
+        self.wl_store = None          # magasin choisi (None = tous)
+        self.wl_store_dd = Gtk.DropDown.new_from_strings(
+            [tr("All stores")] + [tr(label) for _k, label in P.WISHLIST_STORES])
+        self.wl_store_dd.set_tooltip_text(tr("Filter by store"))
+        self.wl_store_dd.connect("notify::selected", self._on_wl_store)
         self.wl_demo_btn = Gtk.ToggleButton(label=tr("Demo"), tooltip_text=tr("Only games with a demo"))
         self.wl_demo_btn.connect("toggled", self._on_wl_demo_toggled)
         self.wl_spinner = Gtk.Spinner(visible=False)
@@ -42,7 +47,7 @@ class WishlistMixin:
         itch.connect("clicked", self._on_wl_itch)
         # recherche centrée et de largeur bornée ; filtres et boutons dessous, centrés eux aussi
         tools = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        for w in (self.wl_sort_dd, self._build_wl_tags_button(), self.wl_demo_btn, self.wl_spinner, sync, itch):
+        for w in (self.wl_sort_dd, self.wl_store_dd, self._build_wl_tags_button(), self.wl_demo_btn, self.wl_spinner, sync, itch):
             tools.append(w)
         bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                       margin_top=8, margin_bottom=6, margin_start=12, margin_end=12)
@@ -56,9 +61,9 @@ class WishlistMixin:
                           margin_start=12, margin_end=12)
         scroll = Gtk.ScrolledWindow(child=clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         empty = Adw.StatusPage(icon_name="emblem-favorite-symbolic", title=tr("No wishlist yet"),
-                               description=tr("Steam and GOG wishlists are fetched automatically (Steam ID and GOG "
-                                              "login are in the settings). For itch.io, pick a public collection "
-                                              "with +."))
+                               description=tr("Steam, GOG and Epic Games wishlists are fetched automatically "
+                                              "(Steam ID and GOG login are in the settings, Epic uses Heroic's "
+                                              "session). For itch.io, pick a public collection with +."))
         self.wl_stack = Gtk.Stack()
         self.wl_stack.add_named(scroll, "list")
         self.wl_stack.add_named(empty, "empty")
@@ -118,6 +123,11 @@ class WishlistMixin:
         self._fill_wl_tag_list()
         self._fill_wishlist()
 
+    def _on_wl_store(self, dd, _p):
+        i = dd.get_selected()
+        self.wl_store = P.WISHLIST_STORES[i - 1][0] if i > 0 else None
+        self._fill_wishlist()
+
     def _on_wl_demo_toggled(self, btn):
         self.wl_demo_only = btn.get_active()
         self._fill_wishlist()
@@ -138,7 +148,7 @@ class WishlistMixin:
         self._wl_library = {}     # nom normalisé → jeu de la bibliothèque (repli quand la jaquette du magasin manque)
         for r in self.con.execute("SELECT * FROM games"):
             self._wl_library.setdefault(P.norm_name(P.steamgrid_name(r["name"]) or r["name"]), r)
-        shown = P.filter_groups(groups, self.wl_search.get_text(), self.wl_tags, self.wl_demo_only)
+        shown = P.filter_groups(groups, self.wl_search.get_text(), self.wl_tags, self.wl_demo_only, self.wl_store)
         for g in P.sort_groups(shown, self.wl_sort):
             self.wl_list.append(self._wl_row(g, cur))
         # « 844 jeux », ou « 120 sur 844 jeux » quand un filtre est actif
