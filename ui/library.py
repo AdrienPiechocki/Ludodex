@@ -1,4 +1,5 @@
 """library.py — page « Bibliothèque » : grille, tri, filtres et collections."""
+import math
 import threading
 
 import gi
@@ -7,7 +8,10 @@ gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
+import cairo
+
 import picker as P
+from core import covers as _covers
 from core import hltb as H
 from i18n import available, get_lang, tr
 from .theme import STATUTS, TILE_W, TILE_H, COVER_PX
@@ -274,7 +278,34 @@ class LibraryMixin:
         cover = Gtk.Overlay(child=placeholder, width_request=w, height_request=h, css_classes=["card"])
         cover.set_overflow(Gtk.Overflow.HIDDEN)
         cover.add_overlay(pic)
+        if self.ribbon_demo and _covers.is_demo(g["name"]):
+            cover.add_overlay(self._corner_ribbon("DEMO", (0.18, 0.62, 0.28)))
+        elif self.ribbon_ea and g["early_access"]:
+            cover.add_overlay(self._corner_ribbon("EARLY ACCESS", (0.85, 0.5, 0.1)))
         return cover, pic
+
+    @staticmethod
+    def _corner_ribbon(text, rgb):
+        """Bandeau coloré en diagonale dans le coin inférieur droit de la pochette."""
+        def draw(_area, cr, w, h):
+            long = len(text) > 4
+            t, c = w * (0.13 if long else 0.15), w * (0.27 if long else 0.19)  # épaisseur, distance au coin
+            cr.rectangle(0, 0, w, h)
+            cr.clip()
+            cr.translate(w, h)
+            cr.rotate(-math.pi / 4)
+            cr.rectangle(-w, -c - t / 2, 2 * w, t)
+            cr.set_source_rgb(*rgb)
+            cr.fill()
+            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(t * (0.42 if long else 0.62))
+            ext = cr.text_extents(text)
+            cr.move_to(-ext.width / 2 - ext.x_bearing, -c + ext.height / 2)
+            cr.set_source_rgb(1, 1, 1)
+            cr.show_text(text)
+        area = Gtk.DrawingArea(can_target=False, hexpand=True, vexpand=True)
+        area.set_draw_func(draw)
+        return area
 
     def _cover_texture(self, g):
         """Texture réduite de la couverture (gardée en cache tant que le fichier ne change pas)."""
@@ -1262,10 +1293,9 @@ class LibraryMixin:
                 col_group.remove(w)
             col_rows.clear()
             member = P.collections_of_game(self.con, gid)
-            gsrc = self.con.execute("SELECT source FROM games WHERE id=?", (gid,)).fetchone()["source"]
             for c in P.list_collections(self.con):
                 if c["kind"] == "auto":  # lecture seule : simple indicateur, aucune option cliquable
-                    if c["auto_source"] != gsrc:
+                    if c["id"] not in member:
                         continue
                     row = Adw.ActionRow(title=GLib.markup_escape_text(self._col_label(c)), subtitle=tr("Automatic"))
                     row.add_prefix(Gtk.Image(icon_name="object-select-symbolic", valign=Gtk.Align.CENTER,

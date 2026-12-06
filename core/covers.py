@@ -168,6 +168,14 @@ def _sans_edition(name):
     return _EDITION.sub("", name) or name
 
 
+_DEMO_END = re.compile(r"[\s:,.!()\-–—]*(?:\bprologue\s+)?\bdemo\b[\s:,.!()\-–—]*$", re.I)
+
+
+def is_demo(name):
+    """Vrai si le nom finit par le mot isolé « Demo » (« Demo Man » et « Demolition » non)."""
+    return bool(_DEMO_END.search(name or "")) and bool(steamgrid_name(name))
+
+
 def steamgrid_name(name):
     """Nom sans le « Demo » final : SteamGridDB n'a pas d'art pour les démos, mais il
     a celui du jeu complet. Seul le mot isolé en fin de chaîne saute — « Demo Man »,
@@ -175,7 +183,7 @@ def steamgrid_name(name):
     Les symboles ™ ® © ℠ sautent aussi : ils faussent la recherche et la comparaison.
     Renvoie '' quand il ne reste rien : il n'y a alors rien à chercher."""
     name = re.sub(r"\s{2,}", " ", _MARKS.sub("", name)).strip()
-    return re.sub(r"[\s:,.!()\-–—]*(?:\bprologue\s+)?\bdemo\b[\s:,.!()\-–—]*$", "", name, flags=re.I)
+    return _DEMO_END.sub("", name)
 
 
 def _sans_marques(name):

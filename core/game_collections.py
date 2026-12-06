@@ -6,8 +6,26 @@ Le nom évite `collections.py`, qui masquerait le module standard du même nom.
 import time
 
 from i18n import tr
-from .db import get_setting, set_setting, AUTO_SOURCES, ensure_auto_collections  # noqa: F401 (surface publique)
+from .db import get_setting, set_setting, AUTO_SOURCES, AUTO_FEATURES, ensure_auto_collections  # noqa: F401 (surface publique)
+from .covers import is_demo
 from .sources import source_cond, source_enabled
+
+_FEATURES = {src for src, _ in AUTO_FEATURES}
+
+
+def _auto_rows(con, src, alias=""):
+    """[(id, hidden, installed)] des jeux d'une collection automatique : une plateforme, ou une nature
+    (démos d'après le nom, accès anticipé d'après le magasin). Les plateformes désactivées sont exclues."""
+    cond = source_cond(con)
+    where = f" AND {cond}" if cond else ""
+    if src == "demo":
+        return [(r["id"], r["hidden"], r["installed"]) for r in
+                con.execute(f"SELECT id, name, hidden, installed FROM games WHERE 1{where}") if is_demo(r["name"])]
+    if src == "early_access":
+        return [(r["id"], r["hidden"], r["installed"]) for r in
+                con.execute(f"SELECT id, hidden, installed FROM games WHERE early_access=1{where}")]
+    return [(r["id"], r["hidden"], r["installed"]) for r in
+            con.execute(f"SELECT id, hidden, installed FROM games WHERE source=?{where}", (src,))]
 
 # ---------- collections ----------
 def _collection_row(con, cid):
@@ -22,11 +40,8 @@ def collection_count(con, c, include_hidden=False, include_not_installed=True):
     """Nombre de jeux d'une collection ; masqués/non-installés ne comptent que s'ils sont affichés."""
     ni = "" if include_not_installed else " AND installed=1"
     if c["kind"] == "auto":
-        where = "source=?" + ("" if include_hidden else " AND hidden=0") + ni
-        cond = source_cond(con)
-        if cond:
-            where += f" AND {cond}"
-        return con.execute(f"SELECT COUNT(*) FROM games WHERE {where}", (c["auto_source"],)).fetchone()[0]
+        return sum(1 for _i, hid, inst in _auto_rows(con, c["auto_source"])
+                   if (include_hidden or not hid) and (include_not_installed or inst))
     where = "cg.collection_id=?" + ("" if include_hidden else " AND g.hidden=0") \
             + ("" if include_not_installed else " AND g.installed=1")
     cond = source_cond(con, "g")  # plateformes désactivées : leurs jeux n'apparaissent pas non plus
@@ -44,7 +59,7 @@ def list_collections(con, include_disabled=False, include_hidden=False, include_
                 auto.append(c)
         else:
             manual.append(c)
-    order = {src: i for i, (src, _) in enumerate(AUTO_SOURCES)}
+    order = {src: i for i, (src, _) in enumerate(AUTO_SOURCES + AUTO_FEATURES)}
     manual.sort(key=lambda c: c["name"].casefold())
     auto.sort(key=lambda c: order[c["auto_source"]])
     return [{"id": c["id"], "name": c["name"],
@@ -52,7 +67,7 @@ def list_collections(con, include_disabled=False, include_hidden=False, include_
              "kind": c["kind"], "auto_source": c["auto_source"]} for c in manual + auto]
 
 def auto_collection_enabled(con, source):
-    if not source_enabled(con, source):  # plateforme désactivée → sa collection auto disparaît aussi
+    if source not in _FEATURES and not source_enabled(con, source):  # plateforme désactivée → sa collection auto disparaît aussi
         return False
     return get_setting(con, f"auto_off_{source}") != "1"
 
@@ -101,20 +116,15 @@ def delete_collection(con, cid):
 def collections_of_game(con, gid):
     """ids des collections (manuelles + auto) contenant ce jeu."""
     manual = {r["collection_id"] for r in con.execute("SELECT collection_id FROM collection_games WHERE game_id=?", (gid,))}
-    src = con.execute("SELECT source FROM games WHERE id=?", (gid,)).fetchone()
-    auto = {r["id"] for r in con.execute("SELECT id FROM collections WHERE kind='auto' AND auto_source=?",
-                                         (src["source"],))} if src else set()
+    auto = {r["id"] for r in con.execute("SELECT id, auto_source FROM collections WHERE kind='auto'")
+            if gid in {i for i, _h, _n in _auto_rows(con, r["auto_source"])}}
     return manual | auto
 
 def collection_game_ids(con, cid):
     """ids des jeux d'une collection (dynamique pour les collections automatiques)."""
     c = _collection_row(con, cid)
     if c and c["kind"] == "auto":
-        sql = "SELECT id FROM games WHERE source=?"
-        cond = source_cond(con)
-        if cond:
-            sql += " AND " + cond
-        return {r["id"] for r in con.execute(sql, (c["auto_source"],))}
+        return {i for i, _h, _n in _auto_rows(con, c["auto_source"])}
     return {r["game_id"] for r in con.execute("SELECT game_id FROM collection_games WHERE collection_id=?", (cid,))}
 
 def set_game_collections(con, gid, cids):

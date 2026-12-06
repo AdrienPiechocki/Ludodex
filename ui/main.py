@@ -52,6 +52,9 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         # regroupement en trois paliers (installés > non installés > masqués) :
         # coché par défaut — seule une valeur explicite « 0 » le désactive
         self.lib_group = P.get_setting(self.con, "lib_group") != "0"
+        # bandeaux de pochette (DEMO, EARLY ACCESS) : affichés par défaut
+        self.ribbon_demo = P.get_setting(self.con, "ribbon_demo") != "0"
+        self.ribbon_ea = P.get_setting(self.con, "ribbon_ea") != "0"
         self.col_selected, self.col_game_ids, self._building_cols = set(), set(), False
         self.col_excluded, self.col_excluded_ids = set(), set()
         self._tiles, self._cover_queue, self._tex_cache, self._lib_gen = [], [], {}, 0

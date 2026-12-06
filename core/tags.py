@@ -38,6 +38,97 @@ def fetch_steam_genres(appid, timeout=10):
     return [g["description"] for g in data.get("genres", []) if g.get("description")] or None
 
 
+def fetch_early_access(appid, timeout=10):
+    """Vrai/faux d'après le genre « Early Access » de l'API du magasin — l'état ACTUEL (un jeu sorti en 1.0
+    le perd), contrairement aux tags, gardés une fois pour toutes et limités aux plus populaires."""
+    req = urllib.request.Request(APPDETAILS_URL.format(appid), headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        try:
+            d = json.loads(r.read().decode("utf-8", "ignore"))
+        except ValueError:
+            return None
+    entry = d.get(str(appid)) or {}
+    if not entry.get("success"):
+        return False  # fiche retirée : plus rien à signaler
+    genres = (entry.get("data") or {}).get("genres") or []
+    return any(str(g.get("id")) == "70" or g.get("description") == "Early Access" for g in genres)
+
+
+GOG_EA_API = ("https://catalog.gog.com/v1/catalog?limit=48&productType=in:game"
+              "&releaseStatuses=in:early-access&locale=en-US&page={}")
+
+
+def fetch_gog_early_access(timeout=10):
+    """Identifiants (texte) de tous les jeux GOG actuellement en accès anticipé, d'après le catalogue public."""
+    ids, page, pages = set(), 1, 1
+    while page <= pages and page <= 20:
+        d = json.loads(http_get(GOG_EA_API.format(page), {"User-Agent": BROWSER_UA}, timeout))
+        pages = int(d.get("pages") or 1)
+        ids.update(str(p["id"]) for p in d.get("products") or [] if p.get("id"))
+        page += 1
+    return ids
+
+
+def parse_itch_in_development(page):
+    """Vrai si le panneau d'infos itch.io donne « Status : In development » ; None si la page n'est pas reconnue."""
+    if "game_info_panel_widget" not in page:
+        return None
+    return bool(re.search(r"<td[^>]*>\s*Status\s*</td>\s*<td[^>]*>\s*(?:<a\b[^>]*>)?\s*In development\b", page, re.I))
+
+
+def fetch_missing_early_access(con, limit=300, delay=1.0, progress=None):
+    """Renseigne `early_access` : Steam (genre du magasin), GOG (catalogue « Early Access », via Heroic) et
+    itch.io (statut « In development »). Une fois pour chaque jeu, puis tous les 7 jours tant qu'il l'est
+    (pour voir passer la 1.0). Les autres plateformes n'ont pas de signal fiable. S'arrête au premier
+    souci réseau d'une plateforme."""
+    if not FETCH_STORE_TAGS:
+        return 0
+    cutoff = int(time.time()) - 7 * 86400
+    where = ("(source='steam' OR (source='itch' AND store_url != '')"
+             " OR (source='heroic' AND ext_id != '' AND ext_id NOT GLOB '*[^0-9]*'))"
+             " AND (ea_fetched=0 OR (early_access=1 AND ea_fetched < ?))")
+    cond = source_cond(con)
+    if cond:
+        where += f" AND {cond}"
+    rows = con.execute(f"SELECT id, source, ext_id, store_url, name FROM games WHERE {where} "
+                       f"ORDER BY source = 'steam', ea_fetched LIMIT ?", (cutoff, limit)).fetchall()
+    done, blocked, gog_ids = 0, set(), None
+    for r in rows:
+        src = r["source"]
+        if src in blocked:
+            continue
+        try:
+            if src == "steam":
+                ea = fetch_early_access(r["ext_id"])
+            elif src == "itch":
+                ea = parse_itch_in_development(http_get(r["store_url"], ITCH_HEADERS))
+            else:
+                if gog_ids is None:
+                    gog_ids = fetch_gog_early_access()
+                ea = r["ext_id"] in gog_ids
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                ea = False
+            else:
+                if progress:
+                    progress(tr("! tags {source}: {e}", source=src, e=e))
+                blocked.add(src)
+                continue
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            if progress:
+                progress(tr("! tags {source}: {e}", source=src, e=e))
+            blocked.add(src)
+            continue
+        if ea is None:
+            continue
+        con.execute("UPDATE games SET early_access=?, ea_fetched=? WHERE id=?", (int(ea), int(time.time()), r["id"]))
+        con.commit()
+        done += 1
+        if src != "heroic":
+            time.sleep(delay)
+    return done
+
+
 def fetch_store_tags(appid, timeout=10):
     req = urllib.request.Request(STORE_URL.format(appid),
                                  headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)", "Cookie": STORE_COOKIE})

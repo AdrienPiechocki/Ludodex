@@ -105,11 +105,17 @@ class SettingsMixin:
         grow.add_prefix(gchk)
         lib_group.add(grow)
         self._group_games_chk = gchk  # référence pour les tests
+        for key, label, attr in (("ribbon_demo", "“Demo” banner on covers", "ribbon_demo"),
+                                 ("ribbon_ea", "“Early Access” banner on covers", "ribbon_ea")):
+            sw = Adw.SwitchRow(title=tr(label), active=getattr(self, attr))
+            sw.connect("notify::active", self._on_ribbon, key, attr)
+            lib_group.add(sw)
+            setattr(self, f"_{attr}_sw", sw)  # références pour les tests
         page.add(lib_group)
 
         self._auto_group = auto_group = Adw.PreferencesGroup(title=tr("Automatic collections"))
         self._auto_rows = {}
-        for src, label in P.AUTO_SOURCES:
+        for src, label in P.AUTO_SOURCES + P.AUTO_FEATURES:
             sw = Adw.SwitchRow(title=tr(label), active=P.auto_collection_enabled(self.con, src))
             sw.connect("notify::active", self._on_auto_collection, src)
             auto_group.add(sw)
@@ -362,6 +368,11 @@ class SettingsMixin:
         self.notes_font_size = v
         P.set_setting(self.con, "notes_font_size", str(v))
         self._apply_note_font(v)
+
+    def _on_ribbon(self, sw, _p, key, attr):
+        setattr(self, attr, sw.get_active())
+        P.set_setting(self.con, key, "1" if sw.get_active() else "0")
+        self._build_lib()
 
     def _on_retro_enable(self, sw, _p, kind):
         P.set_setting(self.con, f"retro_enable_{kind}", "1" if sw.get_active() else "0")

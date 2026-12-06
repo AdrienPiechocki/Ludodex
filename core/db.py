@@ -103,6 +103,8 @@ FLATPAK_IGNORE = {"com.valvesoftware.Steam", "net.lutris.Lutris", "org.libretro.
 AUTO_SOURCES = [("steam", "Steam"), ("itch", "Itch"), ("flatpak", "Flatpak"),
                 ("lutris", "Lutris"), ("retroarch", "RetroArch"),
                 ("heroic", "Heroic"), ("custom", "Imported")]
+# Collections automatiques « de nature » (et non de plateforme) : leur `auto_source` est une clé spéciale.
+AUTO_FEATURES = [("demo", "Demos"), ("early_access", "Early Access")]
 
 
 def db():
@@ -121,7 +123,7 @@ def db():
 def ensure_auto_collections(con):
     """Crée les collections automatiques manquantes (une par plateforme) ; jamais dupliquées."""
     have = {r["auto_source"] for r in con.execute("SELECT auto_source FROM collections WHERE kind='auto'")}
-    for src, label in AUTO_SOURCES:
+    for src, label in AUTO_SOURCES + AUTO_FEATURES:
         if src not in have:
             con.execute("INSERT INTO collections (name, created, kind, auto_source) VALUES (?, ?, 'auto', ?)",
                         (label, int(time.time()), src))

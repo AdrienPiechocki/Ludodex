@@ -115,8 +115,14 @@ def m_6_gog_achievements(con):
         PRIMARY KEY (game_id, ach_id))""")
 
 
+def m_7_early_access(con):
+    """Statut « accès anticipé » du magasin Steam (1 = oui) et date de la dernière vérification."""
+    add_column(con, "games", "early_access", "INTEGER NOT NULL DEFAULT 0")
+    add_column(con, "games", "ea_fetched", "INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
-              (6, m_6_gog_achievements)]
+              (6, m_6_gog_achievements), (7, m_7_early_access)]
 LATEST = MIGRATIONS[-1][0]
 
 
