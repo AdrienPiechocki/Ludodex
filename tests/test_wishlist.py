@@ -1,0 +1,327 @@
+"""Listes de souhaits : Steam et GOG synchronisés (réseau simulé), saisies manuelles, regroupement."""
+import json
+import sqlite3
+
+import pytest
+
+from core import wishlist as W
+from core.migrations import migrate
+
+
+@pytest.fixture
+def con(monkeypatch):
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    migrate(c)
+    monkeypatch.setattr(W, "country", lambda _c: "FR")
+    monkeypatch.setattr(W, "steam_id64", lambda _c: "7656")
+    monkeypatch.setattr(W, "gog_logged_in", lambda _c: True)
+    monkeypatch.setattr(W, "gog_access_token", lambda _c, fetch=None: "tok")
+    return c
+
+
+def steam_fetch(wished, items):
+    def fetch(url, headers=None):
+        if "GetWishlist" in url:
+            return {"response": {"items": [{"appid": a, "date_added": 100 + a} for a in wished]}}
+        return {"response": {"store_items": items}}
+    return fetch
+
+
+def item(appid, name, final=None, orig=None, pct=0):
+    it = {"appid": appid, "name": name}
+    if final is not None:
+        it["best_purchase_option"] = {"final_price_in_cents": str(final), "original_price_in_cents": str(orig or final),
+                                      "discount_pct": pct}
+    return it
+
+
+def test_steam_sync_stores_prices_and_prunes(con):
+    W._save(con, "steam", "999", "Ancien")
+    n = W.sync_steam(con, fetch=steam_fetch([1, 2], [item(1, "Hades", 1225, 2450, 50), item(2, "Bientôt")]))
+    assert n == 2
+    rows = {r["name"]: r for r in con.execute("SELECT * FROM wishlist")}
+    assert set(rows) == {"Hades", "Bientôt"}            # « Ancien » n'est plus souhaité
+    h = rows["Hades"]
+    assert (h["price"], h["regular"], h["discount"], h["currency"]) == (1225, 2450, 50, "EUR")
+    assert rows["Bientôt"]["price"] == -1
+
+
+def test_gog_sync(con):
+    def fetch(url, headers=None):
+        if url == W.GOG_WISHLIST:
+            assert headers["Authorization"] == "Bearer tok"
+            return {"wishlist": {"123": True}}
+        if url.endswith("/prices?countryCode=FR"):
+            return {"_embedded": {"prices": [{"currency": {"code": "EUR"}, "basePrice": "2000 EUR", "finalPrice": "1000 EUR"}]}}
+        return {"title": "Cyberpunk", "links": {"product_card": "https://www.gog.com/game/cp"}}
+    assert W.sync_gog(con, fetch=fetch) == 1
+    r = con.execute("SELECT * FROM wishlist").fetchone()
+    assert (r["name"], r["price"], r["regular"], r["discount"]) == ("Cyberpunk", 1000, 2000, 50)
+
+
+def test_groups_merge_stores_and_pick_cheapest(con):
+    W._save(con, "steam", "1", "Hades™", price=2450, regular=2450, cur="EUR")
+    W._save(con, "gog", "2", "Hades", price=1999, regular=2450, discount=18, cur="EUR")
+    W._save(con, "itch", "https://d.itch.io/h", "Hades")
+    con.execute("INSERT INTO games (source, ext_id, name) VALUES ('steam', '5', 'Hades')")
+    (g,) = W.wishlist_groups(con)
+    assert len(g["entries"]) == 3 and g["best"]["source"] == "gog" and g["discount"] == 18 and g["owned"]
+    assert g["entries"][-1]["source"] == "itch"        # sans prix : en dernier
+
+
+def test_sort_and_format(con):
+    W._save(con, "steam", "1", "B", price=500, regular=1000, discount=50, cur="EUR")
+    W._save(con, "steam", "2", "A", price=900, regular=900, cur="EUR")
+    names = lambda how: [g["name"] for g in W.sort_groups(W.wishlist_groups(con), how)]
+    assert names("name") == ["A", "B"] and names("discount") == ["B", "A"] and names("price") == ["B", "A"]
+    assert W.format_price(1225, "EUR") == "12,25 €" and W.format_price(1225, "USD") == "$12.25"
+
+
+ITCH_PAGE = ('<link rel="next" href="?page=2"/>' if False else '') + "".join(
+    f'<div class="game_cell"><a href="https://dev.itch.io/{s}" class="title game_link">{t}</a></div>'
+    for s, t in (("one", "Game &amp; One"), ("two", "Two")))
+
+
+def test_itch_collection_id():
+    assert W.itch_collection_id("https://itch.io/c/5000/stuff") == "5000"
+    assert W.itch_collection_id(" 42 ") == "42"
+    assert W.itch_collection_id("https://example.com/c/5") is None
+
+
+def test_itch_sync_paginates_and_prunes(con):
+    W.set_itch_collection(con, "https://itch.io/c/5000/stuff")
+    W._save(con, "itch", "https://dev.itch.io/old", "Old")
+    pages = {"https://itch.io/c/5000/x": '<link rel="next" href="?page=2"/>' + ITCH_PAGE,
+             "https://itch.io/c/5000/x?page=2": '<a class="game_title" href="https://dev.itch.io/three">Three</a>'}
+    assert W.sync_itch(con, fetch=lambda url, h=None: pages[url]) == 3
+    assert {r["name"] for r in con.execute("SELECT name FROM wishlist")} == {"Game & One", "Two", "Three"}
+
+
+def test_itch_private_collection_and_unset(con):
+    import urllib.error
+    W.set_itch_collection(con, "9")
+    def nf(url, h=None):
+        raise urllib.error.HTTPError(url, 404, "nf", None, None)
+    with pytest.raises(W.WishlistError):
+        W.sync_itch(con, fetch=nf)
+    with pytest.raises(W.WishlistError):
+        W.set_itch_collection(con, "nonsense")
+    W._save(con, "itch", "u", "X")
+    W.set_itch_collection(con, "")                       # on oublie la collection : ses jeux partent
+    assert con.execute("SELECT COUNT(*) FROM wishlist").fetchone()[0] == 0
+
+
+def test_release_labels(con):
+    import time
+    future = int(time.time()) + 86400 * 30
+    e = lambda **k: {"price": -1, "release": 0, "release_text": "", **k}
+    from i18n import tr
+    assert W.release_label(e(release=future)) != "" and "Q4" not in W.release_label(e(release=future))
+    assert W.release_label(e(release_text="Q4 2026")) == tr("Releases {date}", date="Q4 2026")
+    assert W.release_label(e(release_text="Coming soon")) == tr("Coming soon")
+    assert W.release_label(e(release=future, price=1999)) == ""      # un prix : rien à annoncer
+    assert W.release_label(e(release=1000)) == ""                    # sortie passée, sans prix
+
+
+def test_steam_and_gog_release_parsing(con):
+    assert W.parse_steam_release({"release": {"steam_release_date": 1800000000}}) == (1800000000, "")
+    assert W.parse_steam_release({"release": {"custom_release_date_message": "Q4 2026"}}) == (0, "Q4 2026")
+    assert W.parse_steam_release({"is_coming_soon": True}) == (0, "Coming soon")
+    assert W.parse_gog_release("2027-03-12T00:00:00+0100") > 0 and W.parse_gog_release(None) == 0
+    W.sync_steam(con, fetch=steam_fetch([5], [{"appid": 5, "name": "Futur", "release": {"steam_release_date": 4102444800}}]))
+    r = con.execute("SELECT * FROM wishlist").fetchone()
+    assert r["price"] == -1 and r["release"] == 4102444800
+
+
+def test_free_to_play(con):
+    from i18n import tr
+    W.sync_steam(con, fetch=steam_fetch([570, 7], [{"appid": 570, "name": "Dota 2", "is_free": True},
+                                                  {"appid": 7, "name": "Payant", "best_purchase_option": {"final_price_in_cents": "999"}}]))
+    rows = {r["name"]: dict(r) for r in con.execute("SELECT * FROM wishlist")}
+    assert rows["Dota 2"]["price"] == 0 and W.price_label(rows["Dota 2"]) == tr("Free to play")
+    assert W.price_label(rows["Payant"]) == "9,99 €"
+    gog = {**rows["Dota 2"], "source": "gog"}
+    assert W.price_label(gog) == tr("Free")
+
+
+def test_tags_sync_filter_and_counts(con):
+    W._TAGNAMES.clear()
+    W._TAGNAMES.update({1: "RPG", 2: "Co-op"})
+    W.sync_steam(con, fetch=steam_fetch([1, 2], [{"appid": 1, "name": "A", "tagids": [1, 2]},
+                                                {"appid": 2, "name": "B", "tagids": [1]}]))
+    W._save(con, "gog", "9", "A", tags="RPG,Fantasy")           # même jeu sur GOG : tags réunis
+    W._save(con, "itch", "https://d.itch.io/c", "C", tags="rpg,Indie")
+    groups = W.wishlist_groups(con)
+    counts = dict(W.tag_counts(groups))
+    assert counts["RPG"] == 3 and counts["Co-op"] == 1 and counts["Fantasy"] == 1
+    assert [g["name"] for g in W.filter_groups(groups, tags={"RPG", "Co-op"})] == ["A"]
+    assert {g["name"] for g in W.filter_groups(groups, "b", {"RPG"})} == {"B"}
+    W._TAGNAMES.clear()
+
+
+def test_itch_genre_attached_to_game():
+    page = ('<a class="game_title" href="https://d.itch.io/a">A</a><div class="game_cell"><div class="game_genre">Strategy</div></div>'
+            '<a class="title game_link" href="https://d.itch.io/b">B</a><div class="game_genre">Action</div>')
+    games, _ = W.parse_itch_collection(page)
+    assert games == [("https://d.itch.io/a", "A", "Strategy", ""), ("https://d.itch.io/b", "B", "Action", "")]
+
+
+def test_itch_thumbnail_attached_by_url():
+    page = ('<div class="game_cell"><a class="thumb_link game_link" href="https://d.itch.io/a"><img data-lazy_src="https://img.itch.zone/a.png"/></a></div>'
+            '<a class="title game_link" href="https://d.itch.io/a">A</a>')
+    (g,), _ = W.parse_itch_collection(page)
+    assert g[3] == "https://img.itch.zone/a.png"       # l'image précède le titre : le lien l'y rattache
+
+
+def test_covers(con, tmp_path, monkeypatch):
+    from core import covers
+    monkeypatch.setattr(covers, "covers_dir", lambda: tmp_path)
+    W.sync_steam(con, fetch=steam_fetch([1], [{"appid": 1, "name": "A"}]))
+    (img,) = W.wishlist_covers_todo(con)
+    assert img.startswith("https://") and "|" in img               # repli header.jpg
+    assert W.download_cover(img, fetch=lambda u, h=None: b"X" if u.endswith("header.jpg") else (_ for _ in ()).throw(OSError())) == b"X"
+    f = W.wishlist_cover_file(img)
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b"x")
+    assert W.wishlist_covers_todo(con) == []
+    g = W.wishlist_groups(con)[0]
+    assert W.group_image(g) == img
+
+
+def test_demo_links(con):
+    W.sync_steam(con, fetch=steam_fetch([1, 2], [
+        {"appid": 1, "name": "Avec", "related_items": {"demo_appid": [77]}}, {"appid": 2, "name": "Sans"}]))
+    rows = {r["name"]: r["demo_url"] for r in con.execute("SELECT name, demo_url FROM wishlist")}
+    assert rows == {"Avec": "https://store.steampowered.com/app/77/", "Sans": "-"}
+    gs = {g["name"]: W.group_demo(g) for g in W.wishlist_groups(con)}
+    assert gs == {"Avec": "https://store.steampowered.com/app/77/", "Sans": ""}
+
+
+def test_gog_demo_found_in_catalog(con):
+    cat = {"products": [{"id": "5", "title": "Inscryption", "genres": [], "tags": [], "coverVertical": "https://i/x.jpg"},
+                        {"id": "6", "title": "Inscryption Demo", "storeLink": "https://www.gog.com/game/inscryption_demo"}]}
+    tags, image, demo = W.fetch_gog_tags("5", "Inscryption", fetch=lambda u, h=None: cat)
+    assert demo == "https://www.gog.com/game/inscryption_demo" and image.endswith("_product_card_v2_thumbnail_271.jpg")
+    assert W.fetch_gog_tags("5", "Autre", fetch=lambda u, h=None: {"products": cat["products"][:1]})[2] == "-"
+    assert W.fetch_gog_tags("9", "X", fetch=lambda u, h=None: cat) == ("", "", "")
+
+
+def test_steam_image_prefers_hashed_assets():
+    it = {"assets": {"asset_url_format": "steam/apps/9/${FILENAME}?t=1", "library_capsule": "abc/library_capsule.jpg",
+                     "header": "def/header.jpg"}}
+    urls = W.steam_image(it, 9).split("|")
+    assert urls[0] == W.ASSETS + "steam/apps/9/abc/library_capsule.jpg?t=1"
+    assert urls[1].endswith("/steam/apps/9/library_600x900.jpg") and len(urls) == 4
+    assert W.steam_image({}, 9).split("|")[0].endswith("library_600x900.jpg")      # sans assets : anciennes adresses
+
+
+def test_demo_only_filter(con):
+    W._save(con, "steam", "1", "A", demo="https://store.steampowered.com/app/2/")
+    W._save(con, "steam", "3", "B", demo="-")
+    gs = W.wishlist_groups(con)
+    assert [g["name"] for g in W.filter_groups(gs, demo_only=True)] == ["A"]
+    assert len(W.filter_groups(gs)) == 2
+
+
+def test_sort_by_release(con):
+    now = 1_000_000
+    W._save(con, "steam", "1", "Passé récent", release=now - 100)
+    W._save(con, "steam", "2", "Passé ancien", release=now - 9000)
+    W._save(con, "steam", "3", "Bientôt", release=now + 100)
+    W._save(con, "steam", "4", "Plus tard", release=now + 5000)
+    W._save(con, "steam", "5", "Trimestre", release_text="Q4 2026")
+    W._save(con, "steam", "6", "Inconnu")
+    names = [g["name"] for g in W.sort_groups(W.wishlist_groups(con), "release", now=now)]
+    assert names == ["Bientôt", "Plus tard", "Trimestre", "Passé récent", "Passé ancien", "Inconnu"]
+
+
+def test_demo_in_library(con):
+    con.execute("INSERT INTO games (source, ext_id, name) VALUES ('steam', '77', 'X Demo')")
+    con.execute("INSERT INTO games (source, ext_id, name, store_url) VALUES ('heroic', '1', 'Y Demo', "
+                "'https://www.gog.com/game/y_demo')")
+    owned = W.owned_demo_keys(con)
+    assert W.demo_in_library("https://store.steampowered.com/app/77/", owned)
+    assert not W.demo_in_library("https://store.steampowered.com/app/78/", owned)
+    assert W.demo_in_library("https://www.gog.com/en/game/y_demo", owned)       # avec ou sans préfixe de langue
+    assert not W.demo_in_library("-", owned) and not W.demo_in_library("", owned)
+
+
+def _gog_search(title, final="10.00", base="20.00", cur="EUR"):
+    return {"products": [{"id": 9, "title": title, "storeLink": "https://www.gog.com/en/game/x",
+                          "price": {"finalMoney": {"amount": final, "currency": cur},
+                                    "baseMoney": {"amount": base, "currency": cur}}}]}
+
+
+def test_compare_prices_adds_other_store_without_polluting(con):
+    W._save(con, "steam", "1", "Hades", price=2450, regular=2450, cur="EUR")
+    seen = []
+
+    def fetch(url, headers=None):
+        seen.append(url)
+        return _gog_search("Hades") if "catalog.gog.com" in url else {"items": []}
+    assert W.compare_prices(con, fetch=fetch, delay=0) == 1          # GOG seul : Steam y est déjà
+    (g,) = W.wishlist_groups(con)
+    assert [e["source"] for e in g["entries"]] == ["gog", "steam"] and g["best"]["source"] == "gog"
+    assert g["entries"][0]["listed"] == 0 and g["discount"] == 50
+    n = len(seen)
+    assert W.compare_prices(con, fetch=fetch, delay=0) == 0 and len(seen) == n   # rien à refaire avant le délai
+
+
+def test_compare_exact_title_only_and_miss_remembered(con):
+    W._save(con, "steam", "1", "Hades", price=2450, regular=2450, cur="EUR")
+    W.compare_prices(con, fetch=lambda u, h=None: _gog_search("Hades II"), delay=0)
+    (g,) = W.wishlist_groups(con)
+    assert [e["source"] for e in g["entries"]] == ["steam"]                  # « Hades II » n'est pas « Hades »
+    assert con.execute("SELECT COUNT(*) FROM wishlist WHERE source='gog' AND listed=0").fetchone()[0] == 1
+    assert W.compare_prices(con, fetch=lambda u, h=None: _gog_search("Hades II"), delay=0) == 0
+
+
+def test_compare_drops_orphans_and_listing_upgrades(con):
+    W._save(con, "steam", "1", "Hades", price=2450, regular=2450, cur="EUR")
+    W.compare_prices(con, fetch=lambda u, h=None: _gog_search("Hades"), delay=0)
+    W._save(con, "gog", "9", "Hades", price=900, regular=2000, cur="EUR")    # il est ensuite souhaité sur GOG
+    assert con.execute("SELECT listed FROM wishlist WHERE source='gog'").fetchone()[0] == 1
+    con.execute("DELETE FROM wishlist WHERE listed=1")                         # plus souhaité nulle part
+    W.compare_prices(con, fetch=lambda u, h=None: {"products": [], "items": []}, delay=0)
+    assert con.execute("SELECT COUNT(*) FROM wishlist").fetchone()[0] == 0
+
+
+def test_steam_search_price(con):
+    r = W.find_steam_price("Hades", "FR", "EUR", fetch=lambda u, h=None: {"items": [
+        {"id": 5, "name": "Hades", "price": {"currency": "EUR", "initial": 2450, "final": 1225}}]})
+    assert r == ("5", "https://store.steampowered.com/app/5/", 1225, 2450, 50)
+    assert W.find_steam_price("Hades", "FR", "EUR", fetch=lambda u, h=None: {"items": [
+        {"id": 5, "name": "Hades", "price": {"currency": "USD", "initial": 1, "final": 1}}]}) is None
+
+
+def test_strictly_best(con):
+    W._save(con, "steam", "1", "Egal", price=1000, regular=1000, cur="EUR")
+    W._save(con, "gog", "2", "Egal", price=1000, regular=1000, cur="EUR")
+    W._save(con, "steam", "3", "Seul", price=500, regular=500, cur="EUR")
+    W._save(con, "steam", "4", "Nette", price=900, regular=900, cur="EUR")
+    W._save(con, "gog", "5", "Nette", price=700, regular=900, cur="EUR")
+    W._save(con, "itch", "https://d.itch.io/n", "Nette")                   # sans prix : ne compte pas
+    res = {g["name"]: W.strictly_best(g) for g in W.wishlist_groups(con)}
+    assert res["Egal"] is None and res["Seul"] is None
+    assert res["Nette"]["source"] == "gog"
+
+
+def test_compare_searches_every_new_game_regardless_of_limit(con):
+    for i in range(5):
+        W._save(con, "steam", str(i), f"Jeu {i}", price=100, regular=100, cur="EUR")
+    assert W.compare_prices(con, fetch=lambda u, h=None: {"products": []}, limit=2, delay=0) == 5
+
+
+def test_compare_bad_request_does_not_block_the_store(con):
+    import urllib.error
+    W._save(con, "steam", "1", "Titre refusé", price=100, regular=100, cur="EUR")
+    W._save(con, "steam", "2", "Hades", price=100, regular=100, cur="EUR")
+
+    def fetch(url, headers=None):
+        if "Titre" in url:
+            raise urllib.error.HTTPError(url, 400, "bad", None, None)
+        return _gog_search("Hades")
+    assert W.compare_prices(con, fetch=fetch, delay=0) == 2
+    got = {r["name"]: r["price"] for r in con.execute("SELECT name, price FROM wishlist WHERE source='gog'")}
+    assert got == {"Titre refusé": -1, "Hades": 10 * 100}

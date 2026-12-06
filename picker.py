@@ -25,11 +25,12 @@ from core import cli as _mod_cli
 from core import tracker as _mod_tracker
 from core import ra as _mod_ra
 from core import gog as _mod_gog
+from core import wishlist as _mod_wishlist
 from core import games as _mod_games  # après covers : réexporte aussi `covers_dir`, sans écraser celui de covers
 
 _OWNER_MODULES = (_mod_db, _mod_launch, _mod_steam, _mod_sources, _mod_tags, _mod_covers,
                   _mod_stats, _mod_collections, _mod_importers, _mod_pick, _mod_cli, _mod_tracker,
-                  _mod_ra, _mod_gog, _mod_games)
+                  _mod_ra, _mod_gog, _mod_wishlist, _mod_games)
 
 # Réexpose tous les noms de premier niveau (y compris les helpers _soulignés), comme
 # le faisait le picker.py monolithique.

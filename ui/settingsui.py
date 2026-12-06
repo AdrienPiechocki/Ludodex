@@ -80,7 +80,7 @@ class SettingsMixin:
             description=tr("Hide a screen from the main window. Nothing is deleted."))
         self._module_sw = {}
         for name, label in (("pick", "Pick"), ("retro", "Retrospective"), ("notes", "Notes"),
-                            ("achievements", "Achievements")):
+                            ("achievements", "Achievements"), ("wishlist", "Wishlist")):
             sw = Adw.SwitchRow(title=tr(label), active=P.module_enabled(self.con, name))
             sw.connect("notify::active", self._on_module, name)
             mod_group.add(sw)
@@ -358,6 +358,8 @@ class SettingsMixin:
     def _on_module(self, sw, _p, name):
         P.set_setting(self.con, f"module_{name}", "1" if sw.get_active() else "0")
         self._sync_modules()
+        if name == "wishlist" and sw.get_active():
+            self._sync_wishlist_bg()
 
     def _on_notes_font(self, spin, _p):
         v = int(spin.get_value())

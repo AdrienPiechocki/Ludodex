@@ -15,12 +15,13 @@ from .library import LibraryMixin
 from .retrospec import RetroMixin
 from .notes import NotesMixin
 from .achievements import AchievementsMixin
+from .wishlist import WishlistMixin
 from .settingsui import SettingsMixin
 
-MODULES = ("pick", "retro", "notes", "achievements")  # ordre CANONIQUE de la barre de navigation
+MODULES = ("pick", "retro", "notes", "achievements", "wishlist")  # ordre CANONIQUE de la barre de navigation
 
 
-class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, SettingsMixin, Adw.ApplicationWindow):
+class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SettingsMixin, Adw.ApplicationWindow):
 
     def __init__(self, app, do_import=True):
         super().__init__(application=app, title="Ludodex", default_width=1000, default_height=720)
@@ -44,7 +45,8 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
                            "lib": (tr("Library"), "view-grid-symbolic"),
                            "retro": (tr("Retrospective"), "document-open-recent-symbolic"),
                            "notes": (tr("Notes"), "document-edit-symbolic"),
-                           "achievements": (tr("Achievements"), "starred-symbolic")}
+                           "achievements": (tr("Achievements"), "starred-symbolic"),
+                           "wishlist": (tr("Wishlist"), "emblem-favorite-symbolic")}
         self.lib_sort = P.get_setting(self.con, "lib_sort")
         if self.lib_sort not in ("name", "recent", "played"):
             self.lib_sort = "name"
@@ -62,7 +64,8 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         # activés sont ajoutés à la barre
         self._pages = {"pick": self._build_pick(), "lib": self._build_library_page(),
                        "retro": self._build_retro_page(), "notes": self._build_notes_page(),
-                       "achievements": self._build_achievements_page()}
+                       "achievements": self._build_achievements_page(),
+                       "wishlist": self._build_wishlist_page()}
         # le sélecteur doit exister avant _sync_modules : il se détache et se rebranche
         # à chaque reconstruction de la barre
         self._switcher = Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE)
@@ -93,6 +96,8 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         self.add_controller(shortcuts)
         self._fetch_tags_bg()
         self._fetch_covers_bg()
+        self._sync_wishlist_bg()
+        self._fetch_wl_covers_bg()
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self._refresh_stats())
         self.connect("close-request", self._on_close)
         if moved:

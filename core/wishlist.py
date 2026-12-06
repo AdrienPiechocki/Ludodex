@@ -1,0 +1,706 @@
+#!/usr/bin/env python3
+"""wishlist.py — listes de souhaits unifiées entre les magasins.
+
+Synchronisées : Steam (liste publique du compte), GOG (session des réglages Succès) et
+itch.io (une collection publique choisie : itch.io n'a pas de liste de souhaits à lire).
+Epic Games n'offre aucune API utilisable : il n'est pas pris en charge. Un même jeu souhaité dans
+plusieurs magasins est regroupé sur une seule ligne, avec le meilleur prix en tête.
+"""
+import datetime, hashlib
+from html import unescape
+from html.parser import HTMLParser
+import json, re, time, unicodedata, urllib.error, urllib.parse, urllib.request
+
+from i18n import get_lang, tr
+from .db import get_setting, set_setting
+from .tags import clean_tags
+from .gog import GogError, GogAuthError, gog_access_token, gog_logged_in, _gog_get
+from .steam import steam_id64
+
+UA = "Mozilla/5.0 (X11; Linux x86_64)"
+STORES = [("steam", "Steam"), ("gog", "GOG"), ("epic", "Epic Games"), ("itch", "Itch"), ("other", "Other")]
+STORE_LABEL = dict(STORES)
+SYMBOLS = {"EUR": "€", "USD": "$"}
+STEAM_IMAGE = ("https://cdn.cloudflare.steamstatic.com/steam/apps/{0}/library_600x900.jpg"
+               "|https://cdn.cloudflare.steamstatic.com/steam/apps/{0}/header.jpg")   # repli : « | »
+STEAM_WISHLIST = "https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid={}"
+STEAM_ITEMS = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?"
+GOG_WISHLIST = "https://embed.gog.com/user/wishlist.json"
+GOG_PRODUCT = "https://api.gog.com/products/{}"
+ITCH_COLLECTION = "https://itch.io/c/{}/{}"
+ITCH_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+GOG_PRICES = "https://api.gog.com/products/{}/prices?countryCode={}"
+SYNC_EVERY = 6 * 3600
+
+
+class WishlistError(ValueError):
+    def __init__(self, msg="", code=None):
+        super().__init__(msg)
+        self.code = code        # code HTTP quand l'erreur vient d'une réponse
+
+
+# ---------- réglages ----------
+def country(con):
+    """Pays des prix : réglage `wishlist_country`, sinon FR en français et US sinon."""
+    c = get_setting(con, "wishlist_country").strip().upper()
+    return c if c in ("FR", "US") else ("FR" if get_lang() == "fr" else "US")
+
+
+def currency(con):
+    return "EUR" if country(con) == "FR" else "USD"
+
+
+# ---------- accès HTTP (`fetch` est injectable : les tests n'ouvrent aucune connexion) ----------
+def _fetch(url, headers=None, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _json(url, headers=None, fetch=None):
+    try:
+        raw = (fetch or _fetch)(url, headers or {})
+        return raw if isinstance(raw, (dict, list)) else json.loads(raw.decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        raise WishlistError(tr("Wishlist: network error ({code})", code=e.code), e.code) from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise WishlistError(tr("Wishlist: unreachable ({e})", e=e)) from e
+    except ValueError as e:
+        raise WishlistError(tr("Wishlist: unexpected answer")) from e
+
+
+# ---------- dates de sortie ----------
+def release_label(e, now=None):
+    """Sortie PRÉVUE d'une entrée sans prix ou gratuite (« Releases 12/03/2027 », « Coming soon »), '' sinon :
+    une sortie déjà passée, ou un jeu qui a un prix, n'affiche rien."""
+    if e["price"] > 0:
+        return ""
+    if e["release"] and e["release"] > (now or time.time()):
+        d = time.localtime(e["release"])
+        return tr("Releases {date}", date=time.strftime("%d/%m/%Y" if get_lang() == "fr" else "%Y-%m-%d", d))
+    if e["release_text"]:
+        return tr("Releases {date}", date=e["release_text"]) if e["release_text"] != "Coming soon" else tr("Coming soon")
+    return ""
+
+
+# ---------- stockage ----------
+def _save(con, source, ext_id, name, url="", added=0, price=-1, regular=-1, discount=0, cur="",
+          release=0, release_text="", tags="", image="", demo="", listed=1):
+    con.execute(
+        """INSERT INTO wishlist (source, ext_id, name, url, added, price, regular, discount, currency, fetched,
+                                 release, release_text, tags, image, demo_url, listed)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(source, ext_id) DO UPDATE SET
+             name=excluded.name, url=CASE WHEN excluded.url != '' THEN excluded.url ELSE url END,
+             added=CASE WHEN excluded.added > 0 THEN excluded.added ELSE added END,
+             price=excluded.price, regular=excluded.regular, discount=excluded.discount,
+             currency=excluded.currency, fetched=excluded.fetched,
+             release=excluded.release, release_text=excluded.release_text,
+             tags=CASE WHEN excluded.tags != '' THEN excluded.tags ELSE tags END,
+             image=CASE WHEN excluded.image != '' THEN excluded.image ELSE image END,
+             demo_url=CASE WHEN excluded.demo_url != '' THEN excluded.demo_url ELSE demo_url END,
+             listed=MAX(listed, excluded.listed)""",
+        (source, ext_id, name, url, added, price, regular, discount, cur, int(time.time()),
+         release, release_text, tags, image, demo, listed))
+
+
+def _prune(con, source, keep_ids):
+    """Retire les jeux synchronisés qui ne sont plus souhaités (les saisies manuelles restent)."""
+    for r in con.execute("SELECT id, ext_id FROM wishlist WHERE source=? AND listed=1", (source,)).fetchall():
+        if r["ext_id"] not in keep_ids:
+            con.execute("DELETE FROM wishlist WHERE id=?", (r["id"],))
+
+
+# ---------- Steam ----------
+def parse_steam_wishlist(data):
+    """[(appid, date_ajout)] d'une réponse IWishlistService/GetWishlist."""
+    items = ((data or {}).get("response") or {}).get("items") or []
+    return [(str(i["appid"]), int(i.get("date_added") or 0)) for i in items if i.get("appid")]
+
+
+def parse_steam_item(it, cur):
+    """(prix, prix_normal, réduction, devise) d'un élément de GetItems ; -1 si aucun prix (gratuit, à venir)."""
+    opt = it.get("best_purchase_option") or {}
+    try:
+        price = int(opt.get("final_price_in_cents"))
+    except (TypeError, ValueError):
+        if it.get("is_free"):
+            return 0, 0, 0, cur     # gratuit (free to play) : prix 0, et non « pas de prix »
+        return -1, -1, 0, ""
+    try:
+        regular = int(opt.get("original_price_in_cents") or price)
+    except (TypeError, ValueError):
+        regular = price
+    return price, regular, int(opt.get("discount_pct") or 0), cur
+
+
+_TAGNAMES = {}
+
+
+def steam_tag_names(fetch=None):
+    """{tagid: nom anglais} de la liste publique des tags Steam (récupérée une fois par session).
+    {} si elle est injoignable : les souhaits n'auront alors pas de tags cette fois-ci."""
+    if not _TAGNAMES:
+        try:
+            d = _json("https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english", fetch=fetch)
+            _TAGNAMES.update({t["tagid"]: t["name"] for t in (d.get("response") or {}).get("tags") or []})
+        except (WishlistError, KeyError, AttributeError):
+            pass
+    return _TAGNAMES
+
+
+ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets/"
+
+
+def steam_image(it, appid):
+    """Adresses candidates de la jaquette, séparées par « | » (la première qui répond sert). Les jeux récents
+    rangent leurs images sous un chemin à empreinte (`assets`) et n'ont plus les anciennes adresses : on essaie
+    d'abord ce chemin, puis l'ancien en repli."""
+    assets = it.get("assets") or {}
+    fmt = assets.get("asset_url_format") or ""
+    urls = []
+    if fmt and "${FILENAME}" in fmt:
+        for key in ("library_capsule", "header"):
+            if assets.get(key):
+                urls.append(ASSETS + fmt.replace("${FILENAME}", assets[key]))
+    legacy = STEAM_IMAGE.format(appid).split("|")
+    return "|".join(urls[:1] + legacy[:1] + urls[1:] + legacy[1:])
+
+
+def steam_demo_url(it):
+    """Fiche de la démo d'un jeu Steam d'après `related_items` ('-' si le magasin n'en annonce aucune)."""
+    demos = (it.get("related_items") or {}).get("demo_appid") or []
+    return f"https://store.steampowered.com/app/{demos[0]}/" if demos else "-"
+
+
+def parse_steam_release(it):
+    """(epoch, texte) de sortie d'un élément de GetItems : la date si Steam la donne, sinon son message
+    libre (« Q4 2026 »), sinon « Coming soon » pour un jeu annoncé sans date."""
+    rel = it.get("release") or {}
+    try:
+        stamp = int(rel.get("steam_release_date") or 0)
+    except (TypeError, ValueError):
+        stamp = 0
+    text = " ".join(str(rel.get("custom_release_date_message") or "").split())[:60]
+    if not stamp and not text and (it.get("is_coming_soon") or rel.get("is_coming_soon")):
+        text = "Coming soon"
+    return stamp, text
+
+
+def sync_steam(con, fetch=None):
+    sid = steam_id64(con)
+    if not sid:
+        return 0
+    wished = parse_steam_wishlist(_json(STEAM_WISHLIST.format(sid), fetch=fetch))
+    cc, lang = country(con), ("french" if get_lang() == "fr" else "english")
+    n, tagnames = 0, steam_tag_names(fetch)
+    for i in range(0, len(wished), 50):
+        chunk = wished[i:i + 50]
+        added = dict(chunk)
+        q = json.dumps({"ids": [{"appid": int(a)} for a, _ in chunk],
+                        "context": {"language": lang, "country_code": cc},
+                        "data_request": {"include_basic_info": True, "include_release": True,
+                                         "include_tag_count": 10, "include_assets": True}})
+        data = _json(STEAM_ITEMS + urllib.parse.urlencode({"input_json": q}), fetch=fetch)
+        for it in ((data or {}).get("response") or {}).get("store_items") or []:
+            appid = str(it.get("appid") or "")
+            if not appid or not it.get("name"):
+                continue
+            p, reg, disc, cur = parse_steam_item(it, currency(con))
+            rel, rtext = parse_steam_release(it)
+            _save(con, "steam", appid, it["name"], f"https://store.steampowered.com/app/{appid}/",
+                  added.get(appid, 0), p, reg, disc, cur, release=rel, release_text=rtext,
+                  tags=clean_tags(tagnames.get(t) for t in it.get("tagids") or []),
+                  image=steam_image(it, appid), demo=steam_demo_url(it))
+            n += 1
+        con.commit()
+    _prune(con, "steam", {a for a, _ in wished})
+    con.commit()
+    return n
+
+
+# ---------- GOG ----------
+def parse_gog_price(data, cur):
+    """(prix, prix_normal, réduction, devise) d'une réponse /products/<id>/prices, en centimes."""
+    for p in ((data or {}).get("_embedded") or {}).get("prices") or []:
+        if (p.get("currency") or {}).get("code") != cur:
+            continue
+        try:
+            final = int(str(p["finalPrice"]).split()[0])
+            base = int(str(p["basePrice"]).split()[0])
+        except (KeyError, ValueError, IndexError):
+            return -1, -1, 0, ""
+        return final, base, (round(100 - final * 100 / base) if base > final > 0 else 0), cur
+    return -1, -1, 0, ""
+
+
+def parse_gog_release(text):
+    """Epoch d'un `release_date` GOG (« 2027-03-12T00:00:00+0100 ») ; 0 si absent ou illisible."""
+    try:
+        return int(datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    except ValueError:
+        return 0
+
+
+GOG_CATALOG = "https://catalog.gog.com/v1/catalog?limit=48&productType=in:game&locale=en-US&query=like:{}"
+
+
+def fetch_gog_tags(pid, name, fetch=None):
+    """(tags, jaquette, démo) GOG d'un produit, trouvés en cherchant son titre dans le catalogue ; ('', '', '')
+    si le produit n'y est pas. La démo est un produit à part (« <titre> Demo ») de la même réponse ; '-' si
+    elle n'y figure pas."""
+    try:
+        d = _json(GOG_CATALOG.format(urllib.parse.quote(name)), fetch=fetch)
+    except WishlistError:
+        return "", "", ""
+    prods = d.get("products") or []
+    for p in prods:
+        if str(p.get("id")) == str(pid):
+            cover = p.get("coverVertical") or ""
+            key = norm_name(name)
+            demo = next((q.get("storeLink") for q in prods if norm_name(q.get("title")) == key + "demo"
+                         and str(q.get("storeLink") or "").startswith("https://")), "-")
+            return (clean_tags([x.get("name") for x in (p.get("genres") or []) + (p.get("tags") or [])]),
+                    cover[:-4] + "_product_card_v2_thumbnail_271.jpg" if cover.endswith((".jpg", ".png")) else "",
+                    demo)
+    return "", "", ""
+
+
+def sync_gog(con, fetch=None):
+    if not gog_logged_in(con):
+        return 0
+    token = gog_access_token(con, fetch=fetch)
+    try:
+        data = _gog_get(GOG_WISHLIST, {"Authorization": f"Bearer {token}", "Accept": "application/json"}, fetch=fetch)
+    except GogAuthError:
+        raise
+    except GogError as e:
+        raise WishlistError(str(e)) from e
+    ids = [str(i) for i in ((data or {}).get("wishlist") or {})]
+    cc, cur, n = country(con), currency(con), 0
+    for pid in ids:
+        old = con.execute("SELECT name, url, price, release, release_text, tags, image, demo_url FROM wishlist "
+                          "WHERE source='gog' AND ext_id=?", (pid,)).fetchone()
+        name, url = (old["name"], old["url"]) if old else (None, "")
+        rel, rtext = (old["release"], old["release_text"]) if old else (0, "")
+        try:
+            if not name or old["price"] < 0:      # fiche relue tant qu'il n'y a pas de prix : la sortie bouge
+                prod = _json(GOG_PRODUCT.format(pid), fetch=fetch)
+                name = prod.get("title") or name or ""
+                url = ((prod.get("links") or {}).get("product_card")) or url
+                rel = parse_gog_release(prod.get("release_date")) or rel
+            if not name:
+                continue
+            price = parse_gog_price(_json(GOG_PRICES.format(pid, cc), fetch=fetch), cur)
+        except WishlistError:
+            continue   # un produit retiré du catalogue ne bloque pas les autres
+        tags, image, demo = (old["tags"], old["image"], old["demo_url"]) \
+            if old and old["tags"] and old["image"] and old["demo_url"] else fetch_gog_tags(pid, name, fetch=fetch)
+        _save(con, "gog", pid, name, url, 0, *price, release=rel, release_text=rtext,
+              tags=tags or (old["tags"] if old else ""), image=image or (old["image"] if old else ""),
+              demo=demo or (old["demo_url"] if old else ""))
+        con.commit()          # pas de verrou d'écriture gardé pendant les requêtes réseau suivantes
+        n += 1
+    _prune(con, "gog", set(ids))
+    con.commit()
+    return n
+
+
+# ---------- itch.io : une collection publique choisie par l'utilisateur ----------
+def itch_collection_id(text):
+    """Identifiant numérique d'une collection d'après son adresse (itch.io/c/<id>/<nom>) ; None sinon."""
+    m = re.search(r"itch\.io/c/(\d+)", text or "") or re.fullmatch(r"\s*(\d+)\s*", text or "")
+    return m.group(1) if m else None
+
+
+def get_itch_collection(con):
+    return get_setting(con, "wishlist_itch_collection")
+
+
+def set_itch_collection(con, text):
+    """Mémorise la collection ('' l'oublie) ; ValueError si l'adresse n'en est pas une."""
+    text = (text or "").strip()
+    cid = itch_collection_id(text) if text else ""
+    if text and not cid:
+        raise WishlistError(tr("not an itch.io collection link (https://itch.io/c/…)"))
+    set_setting(con, "wishlist_itch_collection", cid or "")
+    if not cid:
+        _prune(con, "itch", set())
+        con.commit()
+
+
+class _ItchCells(HTMLParser):
+    """Jeux d'une page de collection : (adresse, titre) des liens de titre ; `next` si une page suit."""
+
+    def __init__(self):
+        super().__init__()
+        self.games, self.next, self._cur, self._genre = [], False, None, False
+        self.images, self._thumb = {}, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and a.get("rel") == "next":
+            self.next = True
+        if tag == "div" and "game_genre" in (a.get("class") or "").split() and self.games:
+            self._genre = True           # le genre se rattache au dernier titre lu (l'ordre varie selon la vue)
+        if tag == "a" and a.get("href") and "thumb_link" in (a.get("class") or "").split():
+            self._thumb = a["href"]       # la vignette porte l'adresse du jeu : l'image s'y rattache sans ambiguïté
+        if tag == "img" and self._thumb:
+            self.images.setdefault(self._thumb, a.get("data-lazy_src") or a.get("src") or "")
+        if tag == "a" and a.get("href"):
+            c = (a.get("class") or "").split()
+            if "game_title" in c or ("title" in c and "game_link" in c):
+                self._cur = [a["href"], ""]
+
+    def handle_data(self, data):
+        if self._cur is not None:
+            self._cur[1] += data
+        elif self._genre:
+            self.games[-1][2] += data
+
+    def handle_endtag(self, tag):
+        if tag == "div":
+            self._genre = False
+        if tag == "a" and self._thumb:
+            self._thumb = None
+        if tag == "a" and self._cur:
+            self.games.append([self._cur[0], " ".join(self._cur[1].split()), ""])
+            self._cur = None
+
+
+def parse_itch_collection(html):
+    p = _ItchCells()
+    p.feed(html)
+    return [(u, t, " ".join(g.split()), p.images.get(u, "")) for u, t, g in p.games
+            if u.startswith("https://") and ".itch.io/" in u and t], p.next
+
+
+def sync_itch(con, fetch=None):
+    cid = get_itch_collection(con)
+    if not cid:
+        return 0
+    games, seen = {}, set()
+    for page in range(1, 41):         # borné : une collection de 1 200 jeux au plus
+        url = ITCH_COLLECTION.format(cid, "x") + (f"?page={page}" if page > 1 else "")
+        try:
+            raw = (fetch or _fetch)(url, {"User-Agent": ITCH_UA})
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise WishlistError(tr("itch.io: collection not found or private")) from e
+            raise WishlistError(tr("Wishlist: network error ({code})", code=e.code)) from e
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise WishlistError(tr("Wishlist: unreachable ({e})", e=e)) from e
+        found, more = parse_itch_collection(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
+        new = {u: (t, g, im) for u, t, g, im in found if u not in seen}
+        if not new:
+            break
+        seen.update(new)
+        games.update(new)
+        for u, t, g, im in found:         # une même vue peut répéter un jeu : on garde genre et image trouvés
+            if u in games and (g or im):
+                games[u] = (games[u][0], g or games[u][1], im or games[u][2])
+        if not more:
+            break
+    for u, (t, g, im) in games.items():
+        _save(con, "itch", u, unescape(t), u, 0, -1, -1, 0, "", tags=clean_tags([unescape(g)] if g else []),
+              image=im if im.startswith("https://") else "")
+    _prune(con, "itch", set(games))
+    con.commit()
+    return len(games)
+
+
+# ---------- comparaison : le prix des autres magasins, même hors de leur liste de souhaits ----------
+GOG_SEARCH = ("https://catalog.gog.com/v1/catalog?limit=48&productType=in:game&locale=en-US"
+              "&countryCode={}&currencyCode={}&query=like:{}")
+STEAM_SEARCH = "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc={}"
+COMPARE_STORES = ("steam", "gog")
+PRICE_TTL, MISS_TTL = 86400, 14 * 86400
+
+
+def _cents(text):
+    try:
+        return int(round(float(text) * 100))
+    except (TypeError, ValueError):
+        return None
+
+
+def find_gog_price(name, cc, cur, fetch=None):
+    """(id, url, prix, normal, réduction) du jeu au même titre exact sur GOG, ou None."""
+    d = _json(GOG_SEARCH.format(cc, cur, urllib.parse.quote(name)), fetch=fetch)
+    key = norm_name(name)
+    for p in d.get("products") or []:
+        if norm_name(p.get("title")) != key:
+            continue
+        money = (p.get("price") or {})
+        final, base = _cents((money.get("finalMoney") or {}).get("amount")), _cents((money.get("baseMoney") or {}).get("amount"))
+        if final is None or (money.get("finalMoney") or {}).get("currency") != cur:
+            return None
+        base = base if base is not None else final
+        return (str(p["id"]), p.get("storeLink") or "", final, base,
+                round(100 - final * 100 / base) if base > final > 0 else 0)
+    return None
+
+
+def find_steam_price(name, cc, cur, fetch=None):
+    """Idem sur Steam (recherche du magasin, titre exact)."""
+    d = _json(STEAM_SEARCH.format(urllib.parse.quote(name), cc), fetch=fetch)
+    key = norm_name(name)
+    for it in d.get("items") or []:
+        pr = it.get("price") or {}
+        if norm_name(it.get("name")) != key or pr.get("currency") != cur or "final" not in pr:
+            continue
+        final, base = int(pr["final"]), int(pr.get("initial") or pr["final"])
+        return (str(it["id"]), f"https://store.steampowered.com/app/{it['id']}/", final, base,
+                round(100 - final * 100 / base) if base > final > 0 else 0)
+    return None
+
+
+def compare_prices(con, fetch=None, limit=300, delay=0.15, progress=None):
+    """Pour chaque jeu souhaité quelque part, cherche son prix sur Steam et GOG quand il n'y est pas souhaité.
+    Ces lignes (`listed` = 0) ne servent qu'à comparer : prix rafraîchi chaque jour, absence revérifiée
+    toutes les deux semaines (au plus `limit` rafraîchissements par passage). Seuls les titres EXACTEMENT identiques sont retenus, pour ne jamais comparer
+    deux jeux différents. Renvoie le nombre de recherches faites."""
+    cc, cur, now = country(con), currency(con), int(time.time())
+    have = {}                               # (magasin, nom normalisé) → ligne existante
+    for r in con.execute("SELECT id, source, name, price, fetched, listed FROM wishlist"):
+        have.setdefault((r["source"], norm_name(r["name"])), r)
+    groups = [g for g in wishlist_groups(con)]
+    keys = {g["key"] for g in groups}
+    for r in con.execute("SELECT id, source, name, listed FROM wishlist WHERE listed=0").fetchall():
+        if norm_name(r["name"]) not in keys:
+            con.execute("DELETE FROM wishlist WHERE id=?", (r["id"],))    # plus souhaité nulle part : on oublie
+    todo = []
+    for g in groups:
+        for store in COMPARE_STORES:
+            row = have.get((store, g["key"]))
+            if row is None:
+                todo.append((0, g, store))
+            elif not row["listed"]:
+                age = now - row["fetched"]
+                if age > (PRICE_TTL if row["price"] >= 0 else MISS_TTL):
+                    todo.append((1, g, store))
+    # tout jeu jamais cherché l'est dans ce passage (sinon la comparaison resterait incomplète pendant des
+    # lancements) ; seuls les rafraîchissements de prix sont plafonnés par `limit`
+    first = [t for t in todo if t[0] == 0]
+    todo = first + [t for t in todo if t[0] == 1][:limit]
+    done, blocked = 0, set()
+    for _prio, g, store in todo:
+        if store in blocked:
+            continue
+        try:
+            found = (find_gog_price if store == "gog" else find_steam_price)(g["name"], cc, cur, fetch=fetch)
+        except WishlistError as e:
+            if e.code in (400, 404):     # requête refusée pour CE titre (caractères, longueur…) : il compte comme absent
+                found = None
+            else:
+                if progress:
+                    progress(f"! {store}: {e}")
+                blocked.add(store)
+                continue
+        if found:
+            pid, url, price, regular, disc = found
+            con.execute("DELETE FROM wishlist WHERE source=? AND listed=0 AND ext_id LIKE 'n:%' AND name=?",
+                        (store, g["name"]))
+            _save(con, store, pid, g["name"], url, 0, price, regular, disc, cur, listed=0)
+        else:                                # absent (ou titre différent) : on le note pour ne pas redemander
+            _save(con, store, "n:" + g["key"], g["name"], "", 0, -1, -1, 0, "", listed=0)
+        con.commit()
+        done += 1
+        time.sleep(delay)
+    return done
+
+
+def wishlist_sync_all(con, fetch=None, progress=None):
+    """Synchronise les magasins qui le permettent ; renvoie {magasin: nombre | message d'erreur}."""
+    out = {}
+    con.execute("PRAGMA busy_timeout = 30000")   # une autre instance de Ludodex peut écrire en même temps
+    for src, fn in (("steam", sync_steam), ("gog", sync_gog), ("itch", sync_itch)):
+        try:
+            out[src] = fn(con, fetch=fetch)
+        except (WishlistError, GogError) as e:
+            out[src] = str(e)
+            if progress:
+                progress(f"! {src}: {e}")
+    try:
+        out["compare"] = compare_prices(con, fetch=fetch, progress=progress)
+    except (WishlistError, GogError) as e:
+        out["compare"] = str(e)
+    set_setting(con, "wishlist_synced", str(int(time.time())))
+    return out
+
+
+def sync_due(con):
+    try:
+        return time.time() - int(get_setting(con, "wishlist_synced") or 0) > SYNC_EVERY
+    except ValueError:
+        return True
+
+
+# ---------- lecture : un jeu = une ligne, tous magasins confondus ----------
+def norm_name(name):
+    s = unicodedata.normalize("NFKD", re.sub("[™®©]", "", name or "")).casefold()
+    return re.sub(r"[^a-z0-9]+", "", s)
+
+
+def price_label(e):
+    """Texte du bouton d'un magasin : prix (ou « Free to play » chez Steam), puis la sortie prévue s'il y a lieu."""
+    free = tr("Free to play") if e["source"] == "steam" else None
+    return " · ".join(t for t in (format_price(e["price"], e["currency"], free), release_label(e)) if t)
+
+
+def format_price(cents, cur, free=None):
+    """Prix affiché ; `free` remplace « Gratuit » pour un prix nul (« Free to play » chez Steam)."""
+    if cents is None or cents < 0:
+        return ""
+    if cents == 0:
+        return free or tr("Free")
+    sym = SYMBOLS.get(cur, cur)
+    txt = f"{cents / 100:.2f}"
+    return f"{txt.replace('.', ',')} {sym}" if cur == "EUR" else f"{sym}{txt}"
+
+
+def wishlist_groups(con):
+    """[dict] : un par jeu, avec ses entrées par magasin et la moins chère (`best`) ; `owned` si le
+    jeu est déjà dans la bibliothèque. Les prix ne se comparent que dans la devise courante."""
+    cur = currency(con)
+    owned = {norm_name(r["name"]) for r in con.execute("SELECT name FROM games")}
+    groups, canon = {}, {}      # canon : « rpg » et « RPG » ne font qu'un tag (première graphie rencontrée)
+    for r in con.execute("SELECT * FROM wishlist ORDER BY listed DESC, id"):
+        if not r["listed"] and (norm_name(r["name"]) not in groups or r["price"] < 0):
+            continue                # prix de comparaison : seulement pour un jeu réellement souhaité, et trouvé
+        g = groups.setdefault(norm_name(r["name"]), {"key": norm_name(r["name"]), "name": r["name"],
+                                                     "entries": [], "added": 0})
+        g["entries"].append(dict(r))
+        g["added"] = max(g["added"], r["added"])
+        g.setdefault("tags", set()).update(canon.setdefault(t.casefold(), t) for t in r["tags"].split(",") if t)
+    out = []
+    for g in groups.values():
+        priced = [e for e in g["entries"] if e["price"] >= 0 and e["currency"] == cur]
+        g["best"] = min(priced, key=lambda e: e["price"]) if priced else None
+        g["discount"] = max((e["discount"] for e in g["entries"]), default=0)
+        g["owned"] = g["key"] in owned
+        g["entries"].sort(key=lambda e: (e["price"] < 0, e["price"]))
+        out.append(g)
+    return out
+
+
+# ---------- jaquettes (petites, téléchargées à part) ----------
+def wishlist_cover_file(url):
+    """Fichier local d'une jaquette de souhait (peut ne pas exister encore)."""
+    from .covers import covers_dir
+    return covers_dir() / "wishlist" / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".jpg")
+
+
+def group_image(g):
+    """Adresse de la jaquette à montrer pour un jeu : la première trouvée, dans l'ordre des magasins."""
+    return next((e["image"] for e in g["entries"] if e.get("image")), "")
+
+
+def strictly_best(g):
+    """L'entrée au prix le plus bas SI elle bat nettement les autres prix comparables (même devise) ;
+    None s'il y a égalité ou rien à comparer."""
+    priced = [e for e in g["entries"] if e["price"] >= 0 and e["currency"] == (g["best"] or {}).get("currency")]
+    if len(priced) < 2:
+        return None
+    low = min(e["price"] for e in priced)
+    winners = [e for e in priced if e["price"] == low]
+    return winners[0] if len(winners) == 1 else None
+
+
+def group_demo(g):
+    """Lien vers la démo d'un jeu (celle du premier magasin qui en annonce une), '' s'il n'y en a pas."""
+    return next((e["demo_url"] for e in g["entries"] if e["demo_url"].startswith("https://")), "")
+
+
+def _demo_key(url):
+    """Clé d'un lien de démo : « steam:<appid> » ou « gog:<nom> » ; None pour tout autre lien."""
+    m = re.search(r"store\.steampowered\.com/app/(\d+)", url or "")
+    if m:
+        return "steam:" + m[1]
+    m = re.search(r"gog\.com/(?:[a-z-]+/)?game/([^/?#]+)", url or "")
+    return "gog:" + m[1] if m else None
+
+
+def owned_demo_keys(con):
+    """Clés des jeux de la bibliothèque qui peuvent être une démo de souhait (Steam par appid, GOG par nom)."""
+    keys = set()
+    for r in con.execute("SELECT source, ext_id, store_url FROM games WHERE source IN ('steam', 'heroic')"):
+        if r["source"] == "steam":
+            keys.add("steam:" + str(r["ext_id"]))
+        else:
+            k = _demo_key(r["store_url"])
+            if k:
+                keys.add(k)
+    return keys
+
+
+def demo_in_library(url, owned):
+    """Vrai si la démo à ce lien est déjà dans la bibliothèque (installée ou non)."""
+    return _demo_key(url) in owned
+
+
+def wishlist_covers_todo(con):
+    """[adresse] des jaquettes à télécharger : ni en cache, ni déjà reconnues introuvables."""
+    out = []
+    for r in con.execute("SELECT DISTINCT image FROM wishlist WHERE image != ''"):
+        f = wishlist_cover_file(r["image"])
+        if not f.exists() and not f.with_suffix(".none").exists():
+            out.append(r["image"])
+    return out
+
+
+def download_cover(image, fetch=None):
+    """Octets de la première adresse qui répond (`image` peut en lister plusieurs, séparées par « | ») ;
+    None si aucune ne répond."""
+    for url in image.split("|"):
+        try:
+            data = (fetch or _fetch)(url, {})
+            if data:
+                return data
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            continue
+    return None
+
+
+def tag_counts(groups):
+    """[(tag, nombre de jeux)] sur toute la liste, du plus fréquent au moins fréquent."""
+    n = {}
+    for g in groups:
+        for t in g["tags"]:
+            n[t] = n.get(t, 0) + 1
+    return sorted(n.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
+
+
+def filter_groups(groups, query="", tags=(), demo_only=False):
+    """Garde les jeux dont le nom contient `query`, qui portent TOUS les `tags` choisis et, si `demo_only`,
+    dont une démo existe."""
+    q = (query or "").strip().casefold()
+    want = set(tags)
+    return [g for g in groups if (not q or q in g["name"].casefold()) and want <= g["tags"]
+            and (not demo_only or group_demo(g))]
+
+
+def _release_rank(g, now):
+    """(rang, date) d'un jeu pour le tri par sortie : à venir (le plus proche d'abord), à venir sans date
+    précise (« Q4 2026 », « Coming soon »), puis déjà sorti (le plus récent d'abord), puis inconnu."""
+    dates = [e["release"] for e in g["entries"] if e["release"] > 0]
+    if dates:
+        d = min(dates)
+        return (0, d) if d > now else (2, -d)
+    if any(e["release_text"] for e in g["entries"]):
+        return (1, 0)
+    return (3, 0)
+
+
+def sort_groups(groups, how="name", now=None):
+    if how == "discount":
+        return sorted(groups, key=lambda g: (-g["discount"], g["name"].casefold()))
+    if how == "price":
+        return sorted(groups, key=lambda g: (g["best"] is None, g["best"]["price"] if g["best"] else 0,
+                                             g["name"].casefold()))
+    if how == "release":
+        t = now or time.time()
+        return sorted(groups, key=lambda g: (*_release_rank(g, t), g["name"].casefold()))
+    if how == "added":
+        return sorted(groups, key=lambda g: (-g["added"], g["name"].casefold()))
+    return sorted(groups, key=lambda g: g["name"].casefold())

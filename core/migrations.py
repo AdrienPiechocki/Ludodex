@@ -121,8 +121,52 @@ def m_7_early_access(con):
     add_column(con, "games", "ea_fetched", "INTEGER NOT NULL DEFAULT 0")
 
 
+def m_8_wishlist(con):
+    """Listes de souhaits unifiées : une ligne par jeu et par magasin (prix en centimes, -1 = inconnu)."""
+    con.execute("""CREATE TABLE IF NOT EXISTS wishlist (
+        id INTEGER PRIMARY KEY,
+        source TEXT NOT NULL,                 -- steam | gog | epic | itch | other
+        ext_id TEXT NOT NULL,                 -- appid / id produit ; « m<epoch> » pour une saisie manuelle
+        name TEXT NOT NULL,
+        url TEXT NOT NULL DEFAULT '',
+        added INTEGER NOT NULL DEFAULT 0,
+        price INTEGER NOT NULL DEFAULT -1,    -- prix actuel
+        regular INTEGER NOT NULL DEFAULT -1,  -- prix hors réduction
+        discount INTEGER NOT NULL DEFAULT 0,  -- pourcentage de réduction
+        currency TEXT NOT NULL DEFAULT '',
+        fetched INTEGER NOT NULL DEFAULT 0,
+        manual INTEGER NOT NULL DEFAULT 0,    -- 1 = saisi à la main : jamais retiré par la synchronisation
+        UNIQUE (source, ext_id))""")
+
+
+def m_9_wishlist_release(con):
+    """Date de sortie prévue d'un souhait : date exacte (epoch, 0 = inconnue) ou texte libre (« Q4 2026 »)."""
+    add_column(con, "wishlist", "release", "INTEGER NOT NULL DEFAULT 0")
+    add_column(con, "wishlist", "release_text", "TEXT NOT NULL DEFAULT ''")
+
+
+def m_10_wishlist_tags(con):
+    """Tags / catégories d'un souhait (séparés par des virgules), pour filtrer la liste."""
+    add_column(con, "wishlist", "tags", "TEXT NOT NULL DEFAULT ''")
+
+
+def m_11_wishlist_image(con):
+    """Adresse de la jaquette d'un souhait (téléchargée en petit format, hors de la base)."""
+    add_column(con, "wishlist", "image", "TEXT NOT NULL DEFAULT ''")
+
+
+def m_12_wishlist_demo(con):
+    """Lien vers la démo d'un souhait ('' = pas encore cherchée, '-' = cherchée, aucune)."""
+    add_column(con, "wishlist", "demo_url", "TEXT NOT NULL DEFAULT ''")
+
+
+def m_13_wishlist_listed(con):
+    """1 = vraiment dans la liste de souhaits du magasin ; 0 = prix relevé seulement, pour comparer."""
+    add_column(con, "wishlist", "listed", "INTEGER NOT NULL DEFAULT 1")
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
-              (6, m_6_gog_achievements), (7, m_7_early_access)]
+              (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed)]
 LATEST = MIGRATIONS[-1][0]
 
 
