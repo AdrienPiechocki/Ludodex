@@ -277,6 +277,7 @@ class GameWindow:
         self.get_pids, self.name, self.on_change, self.get_since = get_pids, name, on_change, get_since
         self.backend = None
         self.last = False          # ≠ de tout résultat possible : le premier est toujours notifié
+        self.window = None         # dernière fenêtre du jeu trouvée (Win), None si inconnue
         self._busy = False
         self._kwin_loaded = False
         self._bound = None         # CyberRealm : wid déjà signalé au compositeur
@@ -308,6 +309,7 @@ class GameWindow:
             # fenêtres déjà là au démarrage du suivi : jamais le jeu (il n'existait pas encore)
             self._wid_floor = max((w.wid for w in wins if w.wid is not None), default=0)
         pick = pick_window(wins, self.get_pids(), self.name, self.get_since(), wid_floor=self._wid_floor)
+        self.window = pick
         self._bind(pick)
         key = None if pick is None else (pick.width, pick.height, pick.minimized, pick.x, pick.y, pick.covered)
         if key != self.last:

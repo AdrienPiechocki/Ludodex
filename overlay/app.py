@@ -14,7 +14,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Gdk, Gio, GLib, Graphene, Gsk, Gtk
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Graphene, Gsk, Gtk
 
 try:
     gi.require_version("Gtk4LayerShell", "1.0")
@@ -25,14 +26,16 @@ except (ValueError, ImportError):
 import cairo
 
 from core import tracker
-from core.db import db, get_note, set_note
+from core.db import add_note, db, delete_note, note_label, notes_of, save_note
 from i18n import tr
-from . import APP_ID, config, data, windows
+from . import APP_ID, config, data, rewind, windows
 from .mdrender import MarkdownRenderer
 from .shortcut import GlobalShortcut
 
 POLL_SEC = 2            # session et succès : un SELECT toutes les 2 s
 SESSION_WAIT_SEC = 15   # lancé avant que la session n'apparaisse en base : on patiente un peu
+ALERT_SEC = 20          # durée d'affichage d'un rappel de pause / de limite de session
+TOAST_ANIM_MS = 250     # entrée / sortie de la notification de succès
 
 CSS = """
 window.ludodex-overlay { background: transparent; }
@@ -61,7 +64,81 @@ progressbar.ld-bar trough { min-height: 6px; background: alpha(white, 0.15); bor
 progressbar.ld-bar progress { min-height: 6px; background: #f5c542; border-radius: 3px; }
 .ld-notes textview, .ld-notes text { background: transparent; color: #f4f4f5; }
 .ld-notes scrolledwindow { background: alpha(white, 0.06); border-radius: 8px; }
+.ld-alert { font-weight: 700; font-size: 13px; color: #f5c542; margin-top: 4px; }
+.ld-alert.limit { color: #ff6b6b; }
+.ld-queue { font-size: 11px; font-weight: 800; color: #0f1115; background: #f5c542; border-radius: 9px; padding: 0 7px; }
+.ld-pin, .ld-eye { min-height: 22px; min-width: 22px; padding: 0 3px; color: #f4f4f5; opacity: 0.45; }
+.ld-pin:checked { opacity: 1; background: alpha(#f5c542, 0.30); }
+.ld-eye:hover, .ld-pin:hover { opacity: 1; }
+.ld-chips { margin-bottom: 6px; }
+.ld-chips button { font-size: 11px; padding: 0 6px; min-height: 22px; color: #f4f4f5; }
+.ld-locked-icon { filter: grayscale(1); opacity: 0.55; }
+.ld-tracked-row { padding: 4px 0; }
+.ld-tracked-row.done .ld-list-title { color: #f5c542; }
+.ld-tabs button { font-size: 11px; padding: 0 8px; min-height: 22px; color: #f4f4f5; }
+.ld-rec { color: #ff6b6b; font-weight: 800; }
+.ld-rec.off { color: alpha(white, 0.45); }
+.ld-status { font-size: 12px; }
+.ld-section { font-size: 11px; font-weight: 700; opacity: 0.7; letter-spacing: 1px; margin-top: 8px; }
+.ld-thumb { border-radius: 6px; background: alpha(white, 0.06); }
+.ld-thumb-btn { padding: 0; border-radius: 6px; }
+.ld-recap-title { font-weight: 800; font-size: 15px; }
+.ld-rewind button { color: #f4f4f5; }
+picture.ld-preview { border-radius: 8px; }
 """
+
+
+def ach_icon(ov, a, px, locked=False):
+    """Icône d'un succès : sa vraie image (Steam, RetroAchievements, GOG — en cache local, téléchargée
+    en arrière-plan la première fois) si l'option est active, sinon son emoji. `locked` : grisée."""
+    url = a.get("icon_url")
+    if url and ov.cfg["widgets"]["achievements"]["icons"]:
+        path = rewind.cached_icon(url, lambda _p: GLib.idle_add(ov.icons_ready))
+        if path is not None:
+            try:
+                img = Gtk.Image.new_from_paintable(Gdk.Texture.new_from_filename(str(path)))
+                img.set_pixel_size(px)
+                img.set_valign(Gtk.Align.CENTER)
+                if locked:
+                    img.add_css_class("ld-locked-icon")
+                return img
+            except GLib.Error:
+                pass
+    label = "🔒" if locked else (a.get("icon") or data.TROPHY)
+    w = Gtk.Label(label=label, valign=Gtk.Align.CENTER)
+    w.set_markup(f'<span size="{int(px * 0.8 * 1024)}">{GLib.markup_escape_text(label)}</span>')
+    return w
+
+
+def scaled_texture(path, w, h):
+    """Image `path` réduite pour tenir dans w×h (proportions gardées), ou None si illisible.
+    Indispensable : un Gtk.Picture garde comme taille NATURELLE celle de son image (1920×1080 pour
+    une capture), et le canevas place chaque carte à sa taille naturelle — la carte exploserait."""
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, w, h, True)
+        return Gdk.Texture.new_for_pixbuf(pb)
+    except GLib.Error:
+        return None
+
+
+def chips(options, current, on_pick):
+    """Rangée de boutons liés à choix unique (pas de menu déroulant : les popups ne s'affichent pas
+    partout sous layer-shell). `on_pick(clé)` à chaque nouveau choix."""
+    row = Gtk.Box(css_classes=["linked", "ld-chips"])
+    first = None
+    for key, label in options:
+        b = Gtk.ToggleButton(label=label, hexpand=True, active=(key == current))
+        if first is None:
+            first = b
+        else:
+            b.set_group(first)
+
+        def picked(btn, k=key):
+            if btn.get_active():
+                on_pick(k)
+        b.connect("toggled", picked)
+        row.append(b)
+    return row
 
 
 # ------------------------------------------------------------------ canvas
@@ -219,7 +296,7 @@ class Card(Gtk.Box):
         sc.connect("value-changed", changed)
         return sc
 
-    def _spin(self, key, lo, hi, step=1):
+    def _spin(self, key, lo, hi, step=1, after=None):
         sp = Gtk.SpinButton.new_with_range(lo, hi, step)
         sp.set_value(self.cfg[key])
 
@@ -227,8 +304,20 @@ class Card(Gtk.Box):
             self.cfg[key] = int(s.get_value())
             self.ov.save()
             self.apply()
+            if after:
+                after()
         sp.connect("value-changed", changed)
         return sp
+
+    def _chips(self, key, options, after=None):
+        def pick(k):
+            if self.cfg[key] != k:
+                self.cfg[key] = k
+                self.ov.save()
+                self.apply()
+                if after:
+                    after()
+        self._pop_box.append(chips(options, self.cfg[key], pick))
 
     def build_settings(self):
         pass
@@ -270,6 +359,8 @@ class ClockCard(Card):
 
     def __init__(self, ov):
         self.running, self.accum, self.t0 = False, 0.0, 0.0
+        # rappels : dernière échéance vue (config.due_alert), session de référence, alerte affichée
+        self._alert_key, self._alert_base, self.alert, self.alert_until = None, None, None, 0.0
         super().__init__(ov)
         self._build_body()
         self.on_mode()
@@ -300,9 +391,14 @@ class ClockCard(Card):
         self._setting_row(tr("Show seconds"), self._switch("seconds"))
         self._setting_row(tr("Countdown (min)"), self._spin("countdown_min", 1, 600))
         self._setting_row(tr("Text size"), self._spin("size", 8, 120, 2))
+        # Rappels : ils s'affichent même quand l'horloge n'est pas « toujours visible ».
+        self._setting_row(tr("Break reminder"), self._switch("reminder"))
+        self._setting_row(tr("Remind every (min)"), self._spin("reminder_min", 5, 600, 5))
+        self._setting_row(tr("Session limit (min, 0 = none)"), self._spin("limit_min", 0, 1440, 15))
 
     def apply(self):
         super().apply()
+        self._alert_base = None          # réglages changés : pas d'alerte rétroactive
         if hasattr(self, "label"):
             self.tick()
 
@@ -318,6 +414,43 @@ class ClockCard(Card):
         self.controls.append(self.start_btn)
         self.controls.append(reset)
         self.body.append(self.controls)
+        self.alert_label = Gtk.Label(css_classes=["ld-alert"], xalign=1, wrap=True, max_width_chars=34,
+                                     visible=False)
+        self.body.append(self.alert_label)
+
+    def wants_display(self):
+        return self.cfg["pinned"] or self.alert is not None
+
+    def _check_alerts(self):
+        """Rappel de pause / limite de session : une alerte à chaque nouvelle échéance (jamais pour
+        celles déjà passées au démarrage de l'overlay ou à la découverte de la session)."""
+        c = self.cfg
+        if not c["enabled"]:
+            return False
+        started = self.ov.session_started
+        elapsed = time.time() - started
+        key = config.due_alert(elapsed, c["reminder_min"] if c["reminder"] else 0, c["limit_min"])
+        if started != self._alert_base:
+            self._alert_base, self._alert_key = started, key
+        elif key != self._alert_key:
+            self._alert_key = key
+            if key is not None:
+                played = config.duration_text(elapsed, False)
+                if key[0] == "limit":
+                    self.alert = (tr("Session limit reached ({time} of play)", time=played), "limit")
+                else:
+                    self.alert = (tr("{time} of play — time for a break?", time=played), "break")
+                self.alert_until = time.monotonic() + ALERT_SEC
+                rewind.play_sound()
+                self.ov.refresh()
+        if self.alert is not None and time.monotonic() >= self.alert_until:
+            self.alert = None
+            self.ov.refresh()
+        self.alert_label.set_visible(self.alert is not None)
+        if self.alert is not None:
+            self.alert_label.set_label(self.alert[0])
+            self.alert_label.set_css_classes(["ld-alert"] + (["limit"] if self.alert[1] == "limit" else []))
+        return bool(c["limit_min"]) and elapsed >= c["limit_min"] * 60
 
     def on_mode(self):
         self.controls.set_visible(self.interactive and self.cfg["mode"] in ("stopwatch", "countdown"))
@@ -341,11 +474,13 @@ class ClockCard(Card):
         if not hasattr(self, "label"):
             return
         c, mode = self.cfg, self.cfg["mode"]
+        over = self._check_alerts()
         done = False
         if mode == "clock":
             text = config.clock_text(datetime.datetime.now(), c["hour24"], c["seconds"])
         elif mode == "session":
             text = config.duration_text(time.time() - self.ov.session_started, c["seconds"])
+            done = over                  # limite de session dépassée : le temps passe au rouge
         elif mode == "stopwatch":
             text = config.duration_text(self.elapsed(), True)
         else:
@@ -359,15 +494,21 @@ class ClockCard(Card):
         self.queue_resize()
 
 
+SOURCE_LABELS = (("all", "All"), ("log", "YAML"), ("ra", "RetroAchievements"), ("steam", "Steam"), ("gog", "GOG"))
+
+
 class AchievementList(Gtk.Box):
-    """Sous-menu du widget des succès : liste complète du jeu (complétion, filtre, progression
-    des compteurs). Relue en base au rythme du sondage (2 s) quand elle est dépliée, et
-    reconstruite seulement si quelque chose a changé."""
+    """Sous-menu du widget des succès : liste complète du jeu (complétion, recherche, filtre, tri,
+    source, progression des compteurs, épinglage 📌, révélation d'un succès secret 👁). Relue au
+    rythme du sondage (2 s) quand elle est dépliée, et reconstruite seulement si quelque chose a changé."""
 
     def __init__(self, card):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, margin_top=8)
         self.card, self.ov, self.cfg = card, card.ov, card.cfg
         self._sig = None
+        self.query = ""
+        self.revealed = set()     # secrets révélés un par un (le temps de l'overlay seulement)
+        self._sources = None
         top = Gtk.Box(spacing=10, margin_bottom=6)
         self.summary = Gtk.Label(xalign=0, hexpand=True, css_classes=["ld-list-summary"])
         self.percent = Gtk.Label(xalign=1, css_classes=["ld-list-summary"])
@@ -377,50 +518,77 @@ class AchievementList(Gtk.Box):
         self.bar = Gtk.ProgressBar(margin_bottom=8)
         self.bar.add_css_class("ld-bar")
         self.append(self.bar)
-        # Filtre : boutons liés (pas de menu déroulant — popups, cf. ClockCard).
-        filters = Gtk.Box(css_classes=["linked"], margin_bottom=8)
-        first = None
-        for key, label in (("all", tr("All")), ("unlocked", tr("Unlocked")), ("locked", tr("Locked"))):
-            b = Gtk.ToggleButton(label=label, hexpand=True, active=(key == self.cfg["filter"]))
-            if first is None:
-                first = b
-            else:
-                b.set_group(first)
-
-            def picked(btn, k=key):
-                if btn.get_active() and self.cfg["filter"] != k:
-                    self.cfg["filter"] = k
-                    self.ov.save()
-                    self.reload()
-            b.connect("toggled", picked)
-            filters.append(b)
-        self.append(filters)
+        self.search = Gtk.SearchEntry(margin_bottom=6)
+        if hasattr(self.search, "set_placeholder_text"):   # GTK >= 4.10
+            self.search.set_placeholder_text(tr("Search achievements…"))
+        self.search.connect("search-changed", self._on_search)
+        self.append(self.search)
+        # Filtre, tri, source : boutons liés (pas de menu déroulant — popups, cf. ClockCard).
+        self.append(chips([("all", tr("All")), ("unlocked", tr("Unlocked")), ("locked", tr("Locked"))],
+                          self.cfg["filter"], lambda k: self._set("filter", k)))
+        self.append(chips([("origin", tr("Default")), ("recent", tr("Recent")), ("progress", tr("Progress")),
+                           ("points", tr("Points"))], self.cfg["sort"], lambda k: self._set("sort", k)))
+        self.source_slot = Gtk.Box()
+        self.append(self.source_slot)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.scroll = Gtk.ScrolledWindow(child=self.rows, hscrollbar_policy=Gtk.PolicyType.NEVER,
                                          css_classes=["ld-list-scroll"])
         self.append(self.scroll)
         self.apply()
 
+    def _set(self, key, value):
+        if self.cfg[key] != value:
+            self.cfg[key] = value
+            self.ov.save()
+            self.reload()
+
+    def _on_search(self, entry):
+        self.query = entry.get_text()
+        self.reload()
+
     def apply(self):
         self.scroll.set_size_request(self.cfg["width"], self.cfg["height"])
         self._sig = None
         self.reload()
+
+    def force(self):
+        self._sig = None
+        self.reload()
+
+    def _source_row(self, sources):
+        """Filtre par source, seulement si le jeu en a plusieurs."""
+        if sources == self._sources:
+            return
+        self._sources = sources
+        while (child := self.source_slot.get_first_child()) is not None:
+            self.source_slot.remove(child)
+        if len(sources) > 1:
+            opts = [(k, tr(l) if k == "all" else l) for k, l in SOURCE_LABELS if k == "all" or k in sources]
+            row = chips(opts, self.cfg["source"] if self.cfg["source"] in sources else "all",
+                        lambda k: self._set("source", k))
+            row.set_hexpand(True)
+            self.source_slot.append(row)
 
     def reload(self):
         """Relit les succès ; ne touche aux lignes que si l'affichage doit changer."""
         if self.ov.con is None or self.ov.gid is None:
             return
         try:
-            items = data.achievement_list(self.ov.con, self.ov.gid)
+            items = self.ov.achievements()
             reveal = tracker.show_hidden(self.ov.con)
         except Exception as e:   # base verrouillée, YAML illisible… : on garde l'affichage
             print("overlay:", e)
             return
-        sig = (self.ov.gid, self.cfg["filter"], self.cfg["size"], reveal,
-               tuple((a["title"], a["done"], a["progress"], a["unlocked_at"]) for a in items))
+        sources = data.sources_of(items)
+        source = self.cfg["source"] if self.cfg["source"] in sources else "all"
+        pins = tuple(self.ov.tracked_keys())
+        sig = (self.ov.gid, self.cfg["filter"], self.cfg["sort"], source, self.query, self.cfg["size"],
+               reveal, frozenset(self.revealed), pins, self.ov.icons_gen, self.cfg["icons"],
+               tuple((a["key"], a["done"], a["progress"], a["unlocked_at"]) for a in items))
         if sig == self._sig:
             return
         self._sig = sig
+        self._source_row(sources)
         done, total, frac = data.list_summary(items)
         self.card.set_summary(done, total, frac)
         self.summary.set_label(tr("{done}/{total} unlocked", done=done, total=total) if total
@@ -430,19 +598,26 @@ class AchievementList(Gtk.Box):
         self.bar.set_fraction(frac)
         while (child := self.rows.get_first_child()) is not None:
             self.rows.remove(child)
-        shown = tracker.filter_achievements(items, self.cfg["filter"], show_hidden=reveal)
+        shown = data.sort_items(data.visible_items(items, self.cfg["filter"], self.query, source,
+                                                   reveal, self.revealed), self.cfg["sort"])
         if total and not shown:
             self.rows.append(Gtk.Label(label=tr("no achievement matches the filter"),
                                        css_classes=["ld-ach-desc"], margin_top=8))
         for a in shown:
-            self.rows.append(self._row(a, tracker.is_masked(a, reveal)))
+            self.rows.append(self._row(a, tracker.is_masked(a, reveal or a["key"] in self.revealed), pins))
         self.card.queue_resize()
 
-    def _row(self, a, mask):
+    def _row(self, a, mask, pins):
         size = self.cfg["size"] * 1024
         row = Gtk.Box(spacing=10, css_classes=["ld-list-row"] + (["done"] if a["done"] else []))
-        row.append(Gtk.Label(label="❔" if mask else (a["icon"] if a["done"] else "🔒"),
-                             css_classes=["ld-list-icon"], valign=Gtk.Align.CENTER))
+        if mask:
+            lead = Gtk.Label(label="❔", css_classes=["ld-list-icon"], valign=Gtk.Align.CENTER)
+        elif a["done"] or a.get("icon_url"):
+            lead = ach_icon(self.ov, a, 26, locked=not a["done"])
+        else:
+            lead = Gtk.Label(label="🔒", css_classes=["ld-list-icon"], valign=Gtk.Align.CENTER)
+        lead.set_size_request(28, -1)
+        row.append(lead)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
         title = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-list-title"])
         title.set_markup(f'<span size="{size}">'
@@ -472,27 +647,41 @@ class AchievementList(Gtk.Box):
             if side is not None:
                 side.set_valign(Gtk.Align.CENTER)
                 row.append(side)
+        else:
+            eye = Gtk.Button(label="👁", has_frame=False, css_classes=["ld-eye"], valign=Gtk.Align.CENTER,
+                             tooltip_text=tr("Reveal this achievement"))
+            eye.connect("clicked", lambda _b, k=a["key"]: (self.revealed.add(k), self.reload()))
+            row.append(eye)
+        pin = Gtk.ToggleButton(label="📌", has_frame=False, css_classes=["ld-pin"], valign=Gtk.Align.CENTER,
+                               active=a["key"] in pins, tooltip_text=tr("Track this achievement"))
+        pin.connect("toggled", lambda b, k=a["key"]: self.ov.set_pinned(k, b.get_active()))
+        row.append(pin)
         return row
 
 
 class AchievementsCard(Card):
-    """Notifications des nouveaux succès ; overlay ouvert, un bouton déplie en sous-menu la liste
-    complète des succès du jeu (AchievementList)."""
+    """Notifications des nouveaux succès (icône réelle, points, file d'attente, son, animation) ;
+    overlay ouvert, un bouton déplie en sous-menu la liste complète des succès du jeu (AchievementList)."""
     KEY, TITLE = "achievements", "Achievements"
 
     def __init__(self, ov):
-        self.queue, self.current, self.until = deque(), None, 0.0
+        self.queue, self.current, self.until, self._leaving = deque(), None, 0.0, False
         super().__init__(ov)
-        self.icon = Gtk.Label(label=data.TROPHY, css_classes=["ld-ach-icon"])
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        self.icon_slot = Gtk.Box(valign=Gtk.Align.CENTER)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
         self.title, self.desc = (Gtk.Label(xalign=0, css_classes=["ld-ach-title"]),
                                  Gtk.Label(xalign=0, wrap=True, max_width_chars=36,
                                            css_classes=["ld-ach-desc"]))
         text.append(self.title)
         text.append(self.desc)
-        self.toast = Gtk.Box(spacing=12)
-        self.toast.append(self.icon)
-        self.toast.append(text)
+        self.queue_label = Gtk.Label(css_classes=["ld-queue"], valign=Gtk.Align.START, visible=False,
+                                     tooltip_text=tr("More achievements waiting"))
+        toast = Gtk.Box(spacing=12)
+        toast.append(self.icon_slot)
+        toast.append(text)
+        toast.append(self.queue_label)
+        self.toast = Gtk.Revealer(child=toast, transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                  transition_duration=TOAST_ANIM_MS, reveal_child=True)
         self.body.append(self.toast)
         # Bouton du sous-menu : « Liste des succès · 12/30 » ▸/▾ (déplié en ligne, pas de popover).
         self.list_btn = Gtk.ToggleButton(active=self.cfg["list_open"], css_classes=["ld-list-toggle"])
@@ -512,18 +701,22 @@ class AchievementsCard(Card):
 
     def build_settings(self):
         self._setting_row(tr("Display time (s)"), self._spin("duration", 2, 30))
+        self._setting_row(tr("Sound"), self._switch("sound"))
+        self._setting_row(tr("Achievement icons"), self._switch("icons"))
         self._setting_row(tr("List text size"), self._spin("size", 8, 40))
         self._setting_row(tr("List width"), self._spin("width", 200, 1200, 20))
         self._setting_row(tr("List height"), self._spin("height", 120, 1000, 20))
         test = Gtk.Button(label=tr("Test"))
         test.connect("clicked", lambda _b: self.push(
-            {"title": tr("Achievement unlocked"), "description": tr("Preview"), "icon": data.TROPHY}))
+            {"title": tr("Achievement unlocked"), "description": tr("Preview"), "icon": data.TROPHY,
+             "icon_url": "", "points": None}))
         self._pop_box.append(test)
 
     def apply(self):
         super().apply()
         if hasattr(self, "list"):
             self.list.apply()
+            self._render()
 
     def set_summary(self, done, total, frac):
         self.list_count.set_label(f"{done}/{total} · {round(frac * 100)} %" if total else "")
@@ -549,39 +742,168 @@ class AchievementsCard(Card):
         self.queue_resize()
 
     def push(self, ach):
+        if self.cfg["sound"]:
+            rewind.play_sound()
         self.queue.append(ach)
-        self.ov.refresh()
+        self.tick()
 
     def wants_display(self):
         return self.current is not None
 
     def tick(self):
         now = time.monotonic()
-        if self.current and now >= self.until:
-            self.current = None
+        if self.current and not self._leaving and now >= self.until:
+            self._leaving = True                     # sortie animée, puis on passe au suivant
+            self.toast.set_reveal_child(False)
+            GLib.timeout_add(TOAST_ANIM_MS + 50, self._left)
         if self.current is None and self.queue:
             self.current = self.queue.popleft()
             self.until = now + self.cfg["duration"]
+            self.toast.set_reveal_child(False)       # entrée animée : replié, puis déplié une fois affiché
+            self.ov.refresh()
+            GLib.timeout_add(30, lambda: self.toast.set_reveal_child(True) and False)
+        self._render()
+
+    def _left(self):
+        self.current, self._leaving = None, False
         self._render()
         self.ov.refresh()
+        if self.queue:
+            self.tick()
+        return False
 
     def _render(self):
         a = self.current or {"title": tr("Achievement unlocked"), "description": "", "icon": data.TROPHY}
-        self.icon.set_label(a["icon"])
+        if not hasattr(self, "toast"):
+            return
+        icon_sig = (id(self.current), a.get("icon_url"), a.get("icon"), self.ov.icons_gen, self.cfg["icons"])
+        if icon_sig != getattr(self, "_icon_sig", None):     # pas de reconstruction à chaque seconde
+            self._icon_sig = icon_sig
+            while (child := self.icon_slot.get_first_child()) is not None:
+                self.icon_slot.remove(child)
+            self.icon_slot.append(ach_icon(self.ov, a, 40))
         self.title.set_label(a["title"])
-        self.desc.set_label(a["description"])
-        self.desc.set_visible(bool(a["description"]))
+        desc = a["description"]
+        if a.get("points"):
+            desc = (desc + " · " if desc else "") + tr("{points} pts", points=a["points"])
+        self.desc.set_label(desc)
+        self.desc.set_visible(bool(desc))
+        self.queue_label.set_label(f"+{len(self.queue)}")
+        self.queue_label.set_visible(bool(self.queue) and self.current is not None)
         # Ouvert sans notification en cours : seul le sous-menu reste (pas de faux « Succès débloqué »).
-        if hasattr(self, "toast"):
-            self.toast.set_visible(self.current is not None or not self.interactive)
+        self.toast.set_visible(self.current is not None or not self.interactive)
+
+
+class TrackedCard(Card):
+    """Succès suivis : ceux épinglés (📌) dans la liste, avec leur progression ; aucun épinglé →
+    les plus avancés (option « auto »)."""
+    KEY, TITLE = "tracked", "Tracked achievements"
+
+    def __init__(self, ov):
+        self._sig, self._has = None, False
+        super().__init__(ov)
+        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.body.append(self.rows)
+        self.hint = Gtk.Label(label=tr("Pin achievements in the list (📌) to follow them here."),
+                              wrap=True, xalign=0, max_width_chars=34, css_classes=["ld-ach-desc"])
+        self.body.append(self.hint)
+        self.apply()
+
+    def build_settings(self):
+        self._setting_row(tr("Most advanced when none is pinned"), self._switch("auto", after=self.force))
+        self._setting_row(tr("How many (auto)"), self._spin("count", 1, 10, after=self.force))
+        self._setting_row(tr("Text size"), self._spin("size", 8, 40, after=self.force))
+        self._setting_row(tr("Width"), self._spin("width", 200, 1200, 20))
+
+    def apply(self):
+        super().apply()
+        if hasattr(self, "rows"):
+            self.rows.set_size_request(self.cfg["width"], -1)
+            self.hint.set_size_request(self.cfg["width"], -1)
+            self.reload()
+
+    def force(self):
+        self._sig = None
+        self.reload()
+
+    def wants_display(self):
+        return self.cfg["pinned"] and self._has
+
+    def on_mode(self):
+        if hasattr(self, "hint"):
+            self.hint.set_visible(self.interactive and not self._has)
+
+    def reload(self):
+        if self.ov.con is None or self.ov.gid is None:
+            return
+        try:
+            items = self.ov.achievements()
+            reveal = tracker.show_hidden(self.ov.con)
+        except Exception as e:
+            print("overlay:", e)
+            return
+        shown, auto = data.tracked_items(items, self.ov.tracked_keys(), self.cfg["auto"], self.cfg["count"])
+        sig = (self.ov.gid, auto, reveal, self.cfg["size"], self.ov.icons_gen,
+               tuple((a["key"], a["done"], a["progress"]) for a in shown))
+        if sig == self._sig:
+            return
+        self._sig = sig
+        had, self._has = self._has, bool(shown)
+        while (child := self.rows.get_first_child()) is not None:
+            self.rows.remove(child)
+        size = self.cfg["size"] * 1024
+        for a in shown:
+            mask = tracker.is_masked(a, reveal)
+            row = Gtk.Box(spacing=10, css_classes=["ld-tracked-row"] + (["done"] if a["done"] else []))
+            row.append(Gtk.Label(label="❔", valign=Gtk.Align.CENTER) if mask
+                       else ach_icon(self.ov, a, 26, locked=not a["done"]))
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+            title = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-list-title"])
+            title.set_markup(f'<span size="{size}">{GLib.markup_escape_text(tr("Hidden achievement") if mask else a["title"])}</span>')
+            text.append(title)
+            if a["done"]:
+                text.append(Gtk.Label(label=tr("Unlocked ✓"), xalign=0, css_classes=["ld-ach-desc"]))
+            elif a["target"] > 1:
+                prog = Gtk.Box(spacing=8, margin_top=3)
+                bar = Gtk.ProgressBar(fraction=a["progress"] / a["target"], hexpand=True, valign=Gtk.Align.CENTER)
+                bar.add_css_class("ld-bar")
+                prog.append(bar)
+                prog.append(Gtk.Label(label=f"{a['progress']}/{a['target']}", css_classes=["ld-ach-desc"]))
+                text.append(prog)
+            elif a["description"] and not mask:
+                desc = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-ach-desc"])
+                desc.set_markup(f'<span size="{round(size * 0.85)}">{GLib.markup_escape_text(a["description"])}</span>')
+                text.append(desc)
+            row.append(text)
+            self.rows.append(row)
+        self.on_mode()
+        if had != self._has:
+            self.ov.refresh()
+        self.queue_resize()
 
 
 class NotesCard(Card):
+    """Notes du jeu (les mêmes que la page Notes) : un onglet par note, « + » pour en ajouter."""
     KEY, TITLE = "notes", "Notes"
 
     def __init__(self, ov):
         self._dirty, self._save_id, self._loading = False, 0, False
+        self.nid, self._notes, self._tabs_sig = None, [], None
         super().__init__(ov)
+        self.tabs = Gtk.Box(css_classes=["linked", "ld-tabs"])
+        tabs_scroll = Gtk.ScrolledWindow(child=self.tabs, hexpand=True, vscrollbar_policy=Gtk.PolicyType.NEVER)
+        tabs_scroll.set_propagate_natural_height(True)
+        add = Gtk.Button(icon_name="list-add-symbolic", has_frame=False, tooltip_text=tr("New note"))
+        add.connect("clicked", self._on_add)
+        self.tabs_row = Gtk.Box(spacing=4, margin_bottom=6)
+        self.tabs_row.append(tabs_scroll)
+        self.tabs_row.append(add)
+        # Supprimer : pas de boîte de dialogue (popups) — 1er clic arme le bouton, 2e clic (≤ 4 s) supprime.
+        self.del_btn = Gtk.Button(icon_name="user-trash-symbolic", has_frame=False, tooltip_text=tr("Delete note"))
+        self.del_btn.connect("clicked", self._on_delete)
+        self._del_armed = 0
+        self.tabs_row.append(self.del_btn)
+        self.body.append(self.tabs_row)
         self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=10, right_margin=10,
                                  top_margin=8, bottom_margin=8, editable=False, cursor_visible=False)
         self.scroll = Gtk.ScrolledWindow(child=self.view, hexpand=True, vexpand=True,
@@ -613,20 +935,94 @@ class NotesCard(Card):
             self.md.set_font_size(self.cfg["size"])
 
     def load(self):
-        """(Re)lit la note en base — sauf modification locale pas encore enregistrée."""
+        """(Re)lit les notes en base — sauf modification locale pas encore enregistrée."""
         if self._dirty:
             return
-        text = get_note(self.ov.con, self.ov.gid)
+        self._notes = notes_of(self.ov.con, self.ov.gid)
+        if self.nid not in {n["id"] for n in self._notes}:
+            self.nid = self._notes[0]["id"] if self._notes else None
+        note = next((n for n in self._notes if n["id"] == self.nid), None)
+        text = note["body"] if note else ""
         b = self.view.get_buffer()
         if b.get_text(b.get_start_iter(), b.get_end_iter(), True) != text:
             self._loading = True
             b.set_text(text)
             self._loading = False
+        self._fill_tabs()
+
+    def _fill_tabs(self):
+        sig = (self.nid, tuple((n["id"], n["title"]) for n in self._notes))
+        if sig == self._tabs_sig:
+            return
+        self._tabs_sig = sig
+        while (child := self.tabs.get_first_child()) is not None:
+            self.tabs.remove(child)
+        first = None
+        for i, n in enumerate(self._notes or [{"id": None, "title": ""}]):
+            b = Gtk.ToggleButton(label=note_label(n, i), active=(n["id"] == self.nid))
+            if first is None:
+                first = b
+            else:
+                b.set_group(first)
+            b.connect("toggled", self._on_tab, n["id"])
+            self.tabs.append(b)
+        self._sync_tabs()
+
+    def _sync_tabs(self):
+        # fermé : la barre d'onglets n'apparaît que s'il y a plusieurs notes (pour savoir laquelle est lue)
+        self.tabs_row.set_visible(self.interactive or len(self._notes) > 1)
+        if hasattr(self, "del_btn"):
+            self.del_btn.set_visible(self.interactive and self.nid is not None)
+
+    def _disarm(self):
+        if self._del_armed:
+            GLib.source_remove(self._del_armed)
+        self._del_armed = 0
+        self.del_btn.set_child(None)
+        self.del_btn.set_icon_name("user-trash-symbolic")
+        self.del_btn.remove_css_class("destructive-action")
+        return False
+
+    def _on_delete(self, _b):
+        if self.nid is None:
+            return
+        if not self._del_armed:
+            self.del_btn.set_label(tr("Delete?"))
+            self.del_btn.add_css_class("destructive-action")
+            self._del_armed = GLib.timeout_add_seconds(4, lambda: (setattr(self, "_del_armed", 0), self._disarm())[-1])
+            return
+        self._disarm()
+        if self._save_id:                     # la note disparaît : rien à enregistrer
+            GLib.source_remove(self._save_id)
+            self._save_id = 0
+        self._dirty = False
+        idx = next((i for i, n in enumerate(self._notes) if n["id"] == self.nid), 0)
+        delete_note(self.ov.con, self.nid)
+        rest = notes_of(self.ov.con, self.ov.gid)
+        self.nid = rest[min(idx, len(rest) - 1)]["id"] if rest else None
+        self._tabs_sig = None
+        self.load()
+
+    def _on_tab(self, btn, nid):
+        if not btn.get_active() or nid == self.nid:
+            return
+        if self._del_armed:
+            self._disarm()
+        self.flush()
+        self.nid = nid
+        self.load()
+
+    def _on_add(self, _b):
+        self.flush()
+        self.nid = add_note(self.ov.con, self.ov.gid)
+        self.load()
+        self.view.grab_focus()
 
     def on_mode(self):
         self.view.set_editable(self.interactive)
         self.view.set_cursor_visible(self.interactive)
         self.md.set_interactive(self.interactive)
+        self._sync_tabs()
         if self.interactive:
             self.load()
             self.view.grab_focus()
@@ -642,16 +1038,543 @@ class NotesCard(Card):
         self._save_id = GLib.timeout_add(700, self.flush)
 
     def flush(self):
+        if self._save_id:
+            GLib.source_remove(self._save_id)
         self._save_id = 0
         if self._dirty:
             b = self.view.get_buffer()
             text = b.get_text(b.get_start_iter(), b.get_end_iter(), True)   # marqueurs compris
-            set_note(self.ov.con, self.ov.gid, text[:-1] if text.endswith("\n") else text)
+            created = self.nid is None
+            self.nid = save_note(self.ov.con, self.ov.gid, self.nid, text[:-1] if text.endswith("\n") else text)
             self._dirty = False
+            if created and self.nid is not None:
+                self._notes = notes_of(self.ov.con, self.ov.gid)
+                self._fill_tabs()
         return False
 
 
-CARDS = (ClockCard, AchievementsCard, NotesCard)
+class RewindCard(Card):
+    """Rewind : tampon de replay (les N dernières minutes, gpu-screen-recorder), enregistrement de X
+    minutes du tampon, captures d'écran (manuelles, et automatiques à chaque succès : image ou extrait),
+    galerie de la session et récap de la session précédente quand il est pertinent."""
+    KEY, TITLE = "rewind", "Rewind"
+    MSG_SEC = 5
+    RECAP_HINT_SEC = 15
+    THUMBS = 8
+    THUMB_W, THUMB_H = 112, 63            # miniatures 16:9 : 4 par ligne ≈ 470 px de large
+    PREVIEW_W, PREVIEW_H = 480, 270
+
+    def __init__(self, ov):
+        self.state, self.msg, self.msg_until = "off", None, 0.0
+        self.recap, self.recap_until = None, 0.0
+        self.session_caps = []
+        self._restart_id = 0
+        self.recorder = rewind.Recorder(lambda st, ok: GLib.idle_add(self._on_state, st))
+        super().__init__(ov)
+        self._build_body()
+        self.on_mode()
+
+    # -- réglages
+    def build_settings(self):
+        self._setting_row(tr("Replay buffer"), self._switch("replay", after=self.restart))
+        self._setting_row(tr("Buffer length (min)"), self._spin("buffer_min", 1, 30, after=self.restart_later))
+        self._setting_row(tr("Frame rate"), self._spin("fps", 15, 144, 5, after=self.restart_later))
+        self._setting_row(tr("Bitrate (kbit/s)"), self._spin("bitrate", 2000, 100000, 1000, after=self.restart_later))
+        self._pop_box.append(Gtk.Label(label=tr("Sound"), xalign=0))
+        self._chips("audio_src", [("game", tr("Game only")), ("desktop", tr("Whole desktop")), ("none", tr("None"))],
+                    after=self.restart)
+        self._pop_box.append(Gtk.Label(label=tr("Capture"), xalign=0))
+        self._chips("capture", [("monitor", tr("Game screen")), ("portal", tr("Ask (portal)"))], after=self.restart)
+        self._pop_box.append(Gtk.Label(label=tr("On each achievement"), xalign=0))
+        self._chips("on_achievement", [("none", tr("Nothing")), ("screenshot", tr("Screenshot")),
+                                       ("clip", tr("Video clip"))])
+        self._setting_row(tr("Clip length (s)"), self._spin("clip_sec", 5, 120, 5))
+        self._setting_row(tr("Recap of the previous session"), self._switch("recap"))
+        self._setting_row(tr("Recap after (hours away)"), self._spin("recap_hours", 0, 720))
+
+    def restart(self):
+        if self.ov.gid is not None:
+            self.start_recorder()
+
+    def restart_later(self):
+        """Valeur numérique : on attend la fin des clics avant de relancer l'enregistreur."""
+        if self._restart_id:
+            GLib.source_remove(self._restart_id)
+        self._restart_id = GLib.timeout_add(1500, lambda: (setattr(self, "_restart_id", 0), self.restart(), False)[-1])
+
+    # -- corps
+    def _build_body(self):
+        self.add_css_class("ld-rewind")
+        status = Gtk.Box(spacing=8)
+        self.dot = Gtk.Label(label="●", css_classes=["ld-rec", "off"])
+        self.status = Gtk.Label(xalign=0, hexpand=True, wrap=True, max_width_chars=40, css_classes=["ld-status"])
+        status.append(self.dot)
+        status.append(self.status)
+        self.body.append(status)
+        self.msg_label = Gtk.Label(xalign=0, wrap=True, max_width_chars=40, css_classes=["ld-alert"], visible=False)
+        self.body.append(self.msg_label)
+
+        self.actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
+        save_row = Gtk.Box(spacing=6)
+        self.save_btn = Gtk.Button(label=tr("Save the last"))
+        self.save_btn.connect("clicked", lambda _b: self.save_replay())
+        self.save_spin = Gtk.SpinButton.new_with_range(1, 30, 1)
+        self.save_spin.set_value(self.cfg["save_min"])
+        self.save_spin.connect("value-changed", self._on_save_min)
+        save_row.append(self.save_btn)
+        save_row.append(self.save_spin)
+        save_row.append(Gtk.Label(label=tr("min"), hexpand=True, xalign=0))
+        self.actions.append(save_row)
+        shot_row = Gtk.Box(spacing=6)
+        shot = Gtk.Button()
+        sb = Gtk.Box(spacing=6)
+        sb.append(Gtk.Image(icon_name="camera-photo-symbolic"))
+        sb.append(Gtk.Label(label=tr("Screenshot")))
+        shot.set_child(sb)
+        shot.connect("clicked", lambda _b: self.screenshot())
+        shot_row.append(shot)
+        shot_row.append(Gtk.Box(hexpand=True))
+        for icon, kind, tip in (("folder-pictures-symbolic", "pictures", tr("Open the screenshots folder")),
+                                ("folder-videos-symbolic", "videos", tr("Open the videos folder"))):
+            b = Gtk.Button(icon_name=icon, tooltip_text=tip)
+            b.connect("clicked", lambda _b, k=kind: self._open_folder(k))
+            shot_row.append(b)
+        self.actions.append(shot_row)
+        self.body.append(self.actions)
+
+        self.preview = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, css_classes=["ld-preview"],
+                                   visible=False, margin_top=8, can_shrink=True, halign=Gtk.Align.CENTER)
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_: self.preview.set_visible(False) or self.queue_resize())
+        self.preview.add_controller(click)
+        self.body.append(self.preview)
+
+        self.gallery_title = Gtk.Label(label=tr("This session").upper(), xalign=0, css_classes=["ld-section"])
+        self.gallery = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                                   min_children_per_line=4, column_spacing=6, row_spacing=6, homogeneous=True)
+        self.body.append(self.gallery_title)
+        self.body.append(self.gallery)
+
+        self.recap_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        head = Gtk.Box(spacing=6, margin_top=8)
+        head.append(Gtk.Label(label=tr("Last time").upper(), xalign=0, hexpand=True, css_classes=["ld-section"]))
+        hide = Gtk.Button(icon_name="window-close-symbolic", has_frame=False, tooltip_text=tr("Hide the recap"))
+        hide.connect("clicked", lambda _b: self._hide_recap())
+        head.append(hide)
+        self.recap_box.append(head)
+        self.recap_title = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-recap-title"])
+        # succès de la session, chacun avec la capture qui le montre (miniature), puis les autres captures
+        self.recap_unlocks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=4)
+        self.recap_others = Gtk.Label(label=tr("Other captures").upper(), xalign=0, css_classes=["ld-section"])
+        self.recap_gallery = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                                         min_children_per_line=4, column_spacing=6, row_spacing=6, homogeneous=True)
+        for w in (self.recap_title, self.recap_unlocks, self.recap_others, self.recap_gallery):
+            self.recap_box.append(w)
+        self.body.append(self.recap_box)
+        self._render_status()
+
+    def _sync_settings(self):
+        # réglages nombreux : dépliés, ils remplacent le contenu (sinon la carte dépasse l'écran)
+        super()._sync_settings()
+        self.body.set_visible(not self._pop_box.get_visible())
+
+    def _on_save_min(self, spin):
+        self.cfg["save_min"] = int(spin.get_value())
+        self.ov.save()
+
+    # -- états
+    def wants_display(self):
+        now = time.monotonic()
+        return (self.cfg["pinned"] or (self.msg is not None and now < self.msg_until)
+                or (self.recap is not None and now < self.recap_until))
+
+    def on_mode(self):
+        if not hasattr(self, "actions"):
+            return
+        i = self.interactive
+        self.actions.set_visible(i)
+        self.gallery_title.set_visible(i and bool(self.session_caps))
+        self.gallery.set_visible(i and bool(self.session_caps))
+        self.recap_box.set_visible(i and self.recap is not None)
+        if not i:
+            self.preview.set_visible(False)
+        self._render_status()
+        self.queue_resize()
+
+    def tick(self):
+        if not hasattr(self, "status"):
+            return
+        now = time.monotonic()
+        if self.msg is not None and now >= self.msg_until and not (self.recap and now < self.recap_until):
+            self.msg = None
+            self.ov.refresh()
+        self._render_status()
+
+    def flash(self, text, sec=None):
+        self.msg, self.msg_until = text, time.monotonic() + (sec or self.MSG_SEC)
+        self._render_status()
+        self.ov.refresh()
+
+    def _render_status(self):
+        r = self.recorder
+        if self.state == "recording" and r.running():
+            have = r.buffered()
+            text = (tr("Replay: last {min} min", min=self.cfg["buffer_min"]) if have >= r.buffer_sec
+                    else tr("Replay: {time} buffered", time=config.duration_text(have)))
+            src = self.cfg["audio_src"]
+            names = getattr(self, "audio_names", [])
+            text += " · " + (tr("sound: {apps}", apps=", ".join(names)) if src == "game" and names
+                             else tr("sound: game not found yet") if src == "game"
+                             else tr("sound: whole desktop") if src == "desktop" else tr("no sound"))
+            rec = True
+        elif self.state == "waiting":
+            text, rec = tr("Replay: waiting for the game window…"), False
+        elif self.state == "unsupported":
+            text, rec = tr("Replay unavailable on this display ({output}): gpu-screen-recorder cannot see it",
+                           output=self.output() or "?"), False
+        elif self.state == "missing":
+            text, rec = tr("Replay unavailable: install gpu-screen-recorder"), False
+        elif self.state == "error":
+            text, rec = tr("Replay stopped: {error}", error=r.error or "?"), False
+        else:
+            text, rec = tr("Replay off"), False
+        self.status.set_label(text)
+        self.dot.set_css_classes(["ld-rec"] + ([] if rec else ["off"]))
+        self.save_btn.set_sensitive(rec)
+        self.save_spin.set_sensitive(rec)
+        show_msg = self.msg is not None
+        self.msg_label.set_visible(show_msg)
+        if show_msg:
+            self.msg_label.set_label(self.msg)
+        # fermé : seulement le témoin (si « toujours visible ») et les messages
+        self.status.set_visible(self.interactive or self.cfg["pinned"])
+        self.dot.set_visible(self.interactive or self.cfg["pinned"])
+
+    def _on_state(self, state):
+        self.state = state
+        if state == "error":
+            self.flash(tr("Replay stopped: {error}", error=self.recorder.error or "?"), 8)
+        self._render_status()
+        return False
+
+    # -- enregistreur
+    def output(self):
+        """Sortie (connecteur) où s'affiche l'overlay — donc le jeu —, ou None si inconnue."""
+        mon = None
+        win = self.ov.win
+        if win is not None and win.get_surface() is not None:
+            mon = Gdk.Display.get_default().get_monitor_at_surface(win.get_surface())
+        mon = mon or getattr(self.ov, "_ls_monitor", None)
+        return mon.get_connector() if mon is not None else None
+
+    def target(self):
+        """(cible, gsr_ok) : l'écran du jeu tel que gpu-screen-recorder le connaît, ou le portail.
+        Sortie virtuelle (compositeur imbriqué comme CyberRealm : « HEADLESS-1 ») : gsr_ok False —
+        on ne retombe JAMAIS sur un autre écran, qui montrerait autre chose que le jeu."""
+        if self.cfg["capture"] == "portal" or self.in_cyberrealm():
+            return "portal", True
+        out = self.output()
+        known = rewind.gsr_monitors()
+        if out and out in known:
+            return out, True
+        if out is None and len(known) <= 1:
+            return "screen", True           # un seul écran : pas d'ambiguïté
+        return out, False
+
+    # -- CyberRealm : capture de la FENÊTRE du jeu par le portail du compositeur
+    def in_cyberrealm(self):
+        tr_ = self.ov.tracker
+        return tr_ is not None and tr_.kind == "cyberrealm"
+
+    def _game_window_choice(self):
+        """Désignation de la fenêtre du jeu pour le portail de CyberRealm (app_id, sinon titre)."""
+        w = self.ov.tracker.window if self.ov.tracker is not None else None
+        if w is None:
+            return None
+        return w.app_id or w.title or None
+
+    def _prepare_portal(self):
+        """CyberRealm : annonce au compositeur la fenêtre à donner au portail (pas de sélecteur).
+        Faux si la fenêtre du jeu n'est pas encore connue."""
+        if not self.in_cyberrealm():
+            return True
+        choice = self._game_window_choice()
+        return bool(choice) and rewind.cyberrealm_auto_choice(choice)
+
+    def start_recorder(self):
+        if not (self.cfg["enabled"] and self.cfg["replay"]):
+            self.recorder.stop()
+            self.state = "off"
+            self._render_status()
+            return
+        c = self.cfg
+        target, gsr_ok = self.target()
+        if not gsr_ok:
+            self.recorder.stop()
+            self.state = "unsupported"
+            self._render_status()
+            return
+        cyber = self.in_cyberrealm()
+        if cyber and not self._prepare_portal():
+            # fenêtre du jeu pas encore trouvée : on réessaie (jamais de capture d'une autre fenêtre)
+            self.recorder.stop()
+            self.state = "waiting"
+            self._render_status()
+            if not getattr(self, "_wait_id", 0):
+                def retry():
+                    self._wait_id = 0
+                    if self.ov.win is not None and not self.recorder.running():
+                        try:
+                            self.start_recorder()
+                        except Exception as e:     # jamais de boucle de réessai morte en silence
+                            print("overlay: rewind:", e, file=sys.stderr)
+                            self._wait_id = GLib.timeout_add_seconds(3, retry)
+                    return False
+                self._wait_id = GLib.timeout_add_seconds(3, retry)
+            return
+        audio, self.audio_names = None, []
+        if c["audio_src"] == "desktop":
+            audio = "default_output"
+        elif c["audio_src"] == "game":
+            # seulement les flux PipeWire des processus du jeu (pas Firefox, Discord…)
+            self.audio_names = rewind.find_game_audio(self.ov._game_pids())
+            audio = rewind.audio_source(self.audio_names) or None
+            if not self.audio_names:
+                self._watch_game_audio()
+        w = self.ov.tracker.window if cyber and self.ov.tracker is not None else None
+        self._rec_size = (w.width, w.height) if w is not None else None
+        self.recorder.start(target, c["buffer_min"] * 60, c["fps"], audio, c["bitrate"],
+                            portal_restore=not cyber)
+
+    RESIZE_SETTLE_SEC = 3
+
+    def on_game_window(self, win):
+        """CyberRealm : le flux du portail garde la taille de la fenêtre au démarrage. Un jeu qui
+        passe de sa petite fenêtre de lancement au plein écran serait filmé en réduit avec des bandes :
+        quand la taille change (puis reste stable RESIZE_SETTLE_SEC), l'enregistreur est relancé."""
+        if win is None or not self.in_cyberrealm() or not self.recorder.running():
+            return
+        size = (win.width, win.height)
+        if getattr(self, "_rec_size", None) in (None, size):
+            return
+        if getattr(self, "_resize_id", 0):
+            GLib.source_remove(self._resize_id)
+
+        def settle():
+            self._resize_id = 0
+            cur = self.ov.tracker.window if self.ov.tracker is not None else None
+            if cur is not None and (cur.width, cur.height) != self._rec_size and self.recorder.running():
+                self.start_recorder()
+            return False
+        self._resize_id = GLib.timeout_add_seconds(self.RESIZE_SETTLE_SEC, settle)
+
+    AUDIO_WAIT_SEC = 180
+
+    def _watch_game_audio(self):
+        """Le jeu n'a pas encore de flux audio (il en ouvre souvent un après quelques secondes) : on le
+        cherche toutes les 5 s, et l'enregistreur est relancé avec lui dès qu'il apparaît. Passé
+        AUDIO_WAIT_SEC, on n'interrompt plus le tampon (déjà rempli) : la vidéo reste sans son."""
+        if getattr(self, "_audio_watch", 0):
+            return
+        until = time.monotonic() + self.AUDIO_WAIT_SEC
+
+        def check():
+            if (self.ov.win is None or self.cfg["audio_src"] != "game" or not self.recorder.running()
+                    or time.monotonic() > until):
+                self._audio_watch = 0
+                return False
+            if rewind.find_game_audio(self.ov._game_pids()):
+                self._audio_watch = 0
+                self.start_recorder()
+                return False
+            return True
+        self._audio_watch = GLib.timeout_add_seconds(5, check)
+
+    def stop(self):
+        self.recorder.stop()
+
+    # -- captures
+    def _dest(self, kind, ext):
+        base = rewind.user_dir("pictures" if kind == "screenshot" else "videos")
+        return rewind.capture_file(base, self.ov.game_name, kind, time.time(), ext)
+
+    def save_replay(self, seconds=None, kind="replay", label=""):
+        if not self.recorder.running():
+            self.flash(tr("The replay buffer is not running"))
+            return
+        secs = seconds or self.cfg["save_min"] * 60
+        gid = self.ov.gid
+        if kind == "replay":
+            self.flash(tr("Saving the replay…"), 30)
+        self.recorder.save(secs, self._dest(kind, "mp4"),
+                           lambda p, e: GLib.idle_add(self._saved, gid, kind, label, p, e))
+
+    def screenshot(self, label="", auto=False):
+        """Capture d'écran. Manuelle : l'overlay s'efface le temps de la prise (image propre) ;
+        automatique (succès) : la notification fait partie de l'image, comme un trophée."""
+        gid = self.ov.gid
+        dest = self._dest("screenshot", "png")
+        target, gsr_ok = self.target()
+        cyber = self.in_cyberrealm()
+        if not gsr_ok and self.ov.covered:
+            # sortie virtuelle : elle montre la fenêtre au premier plan, qui n'est pas le jeu
+            self.flash(tr("The game is not in the foreground: no screenshot"))
+            return
+
+        def shoot():
+            if cyber and not self._prepare_portal():
+                self.ov.hide_for_capture(False)
+                self.flash(tr("Game window not found: no screenshot"))
+                return False
+            self.recorder.screenshot(target, dest,
+                                     lambda p, e: GLib.idle_add(self._saved, gid, "screenshot", label, p, e),
+                                     gsr_ok, portal_restore=not cyber)
+            return False
+        if auto or cyber:      # CyberRealm : c'est la fenêtre du jeu qui est copiée, sans l'overlay
+            shoot()
+            return
+            shoot()
+            return
+        if self.ov.interactive:
+            self.ov.set_interactive(False)
+        self.ov.hide_for_capture(True)
+        GLib.timeout_add(350, shoot)
+
+    def _saved(self, gid, kind, label, path, err):
+        if kind == "screenshot":
+            self.ov.hide_for_capture(False)
+        if path is None:
+            self.flash(tr("Capture failed: {error}", error=err or "?"), 8)
+            return False
+        cap = {"kind": kind, "path": str(path), "created": int(time.time()), "label": label}
+        try:
+            data.add_capture(self.ov.con, gid, kind, path, cap["created"], label)
+        except Exception as e:      # base verrouillée : le fichier est là quand même
+            print("overlay:", e)
+        if gid == self.ov.gid:
+            self.session_caps.append(cap)
+            self._fill(self.gallery, self.session_caps)
+        self.flash({"screenshot": tr("Screenshot saved"), "clip": tr("Clip saved: {label}", label=label),
+                    "replay": tr("Replay saved")}.get(kind, ""))
+        self.on_mode()
+        return False
+
+    def on_achievements(self, achs):
+        """Nouveaux succès : capture automatique selon le réglage (une seule pour un lot)."""
+        mode = self.cfg["on_achievement"]
+        if not achs or mode == "none" or not self.cfg["enabled"]:
+            return
+        label = ", ".join(a["title"] for a in achs)[:200]
+        if mode == "clip" and self.recorder.running():
+            # l'instant du succès est déjà quelques secondes en arrière : on garde un peu de suite
+            GLib.timeout_add(3000, lambda: self.save_replay(self.cfg["clip_sec"], "clip", label) and False)
+        else:
+            GLib.timeout_add(TOAST_ANIM_MS + 400, lambda: self.screenshot(label, auto=True) and False)
+
+    # -- galerie et récap
+    def _thumb(self, cap):
+        path = cap["path"]
+        tip = cap.get("label") or datetime.datetime.fromtimestamp(cap["created"]).strftime("%H:%M:%S")
+        btn = Gtk.Button(css_classes=["ld-thumb-btn"], tooltip_text=tip)
+        tex = scaled_texture(path, self.THUMB_W, self.THUMB_H) \
+            if cap["kind"] == "screenshot" and os.path.exists(path) else None
+        if tex is not None:
+            pic = Gtk.Picture(paintable=tex, content_fit=Gtk.ContentFit.COVER, can_shrink=True)
+            pic.set_size_request(self.THUMB_W, self.THUMB_H)
+            pic.add_css_class("ld-thumb")
+            btn.set_child(pic)
+            btn.connect("clicked", lambda _b: self._show_preview(path))
+        else:
+            lab = Gtk.Label(label="🎬" if cap["kind"] != "screenshot" else "🖼", css_classes=["ld-thumb"])
+            lab.set_size_request(self.THUMB_W, self.THUMB_H)
+            btn.set_child(lab)
+            btn.connect("clicked", lambda _b: self._open_file(path))
+        return btn
+
+    def _fill(self, flow, caps):
+        while (child := flow.get_first_child()) is not None:
+            flow.remove(child)
+        for cap in caps[-self.THUMBS:]:
+            flow.append(self._thumb(cap))
+
+    def _show_preview(self, path):
+        tex = scaled_texture(path, self.PREVIEW_W, self.PREVIEW_H)
+        if tex is None:
+            return
+        self.preview.set_paintable(tex)
+        self.preview.set_visible(True)
+        self.queue_resize()
+
+    def _open_file(self, path):
+        """Ouvre une vidéo dans le lecteur par défaut ; l'overlay se ferme pour la laisser voir."""
+        self.ov.set_interactive(False)
+        try:
+            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path, None), None)
+        except GLib.Error as e:
+            self.flash(str(e.message), 8)
+
+    def _open_folder(self, kind):
+        folder = rewind.user_dir(kind) / "Ludodex" / rewind.safe_name(self.ov.game_name)
+        folder.mkdir(parents=True, exist_ok=True)
+        self._open_file(str(folder))
+
+    def on_game(self):
+        """Nouveau jeu : galerie de la session en cours (overlay relancé), récap de la précédente."""
+        con, gid = self.ov.con, self.ov.gid
+        now = time.time()
+        try:
+            self.session_caps = data.captures_between(con, gid, int(self.ov.session_started), int(now) + 1)
+            self.recap = (data.recap(con, gid, self.ov.session_started, self.cfg["recap_hours"])
+                          if self.cfg["recap"] and self.cfg["enabled"] else None)
+        except Exception as e:
+            print("overlay:", e)
+            self.session_caps, self.recap = [], None
+        self._fill(self.gallery, self.session_caps)
+        self._show_recap()
+        self.on_mode()
+
+    def _unlock_row(self, u):
+        """Ligne du récap : miniature de la capture du succès (clic : aperçu / lecture), titre, heure."""
+        row = Gtk.Box(spacing=10)
+        cap = u.get("capture")
+        if cap is not None:
+            thumb = self._thumb(cap)
+        else:
+            thumb = Gtk.Label(label=data.TROPHY, css_classes=["ld-thumb"])
+            thumb.set_size_request(self.THUMB_W, self.THUMB_H)
+        thumb.set_valign(Gtk.Align.CENTER)
+        row.append(thumb)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        text.append(Gtk.Label(label=u["title"], xalign=0, wrap=True, max_width_chars=36, css_classes=["ld-list-title"]))
+        text.append(Gtk.Label(label=datetime.datetime.fromtimestamp(u["at"]).strftime("%H:%M"), xalign=0,
+                              css_classes=["ld-ach-desc"]))
+        row.append(text)
+        return row
+
+    def _show_recap(self):
+        if self.recap:
+            s = self.recap["session"]
+            when = datetime.datetime.fromtimestamp(s["started"]).strftime("%d/%m/%Y %H:%M")
+            mins = s["minutes"] or max(0, (s["ended"] - s["started"]) // 60)
+            self.recap_title.set_label(tr("{when} · {time} played", when=when, time=config.duration_text(mins * 60, False)))
+            linked, others = data.link_unlocks(self.recap["unlocks"], self.recap["captures"])
+            while (child := self.recap_unlocks.get_first_child()) is not None:
+                self.recap_unlocks.remove(child)
+            for u in linked:
+                self.recap_unlocks.append(self._unlock_row(u))
+            self.recap_unlocks.set_visible(bool(linked))
+            self._fill(self.recap_gallery, others)
+            self.recap_others.set_visible(bool(others) and bool(linked))
+            self.recap_gallery.set_visible(bool(others))
+            self.recap_until = time.monotonic() + self.RECAP_HINT_SEC
+            self.flash(tr("📼 Recap of your last session available — open the overlay"), self.RECAP_HINT_SEC)
+
+    def _hide_recap(self):
+        self.recap = None
+        self.on_mode()
+
+
+CARDS = (ClockCard, AchievementsCard, TrackedCard, NotesCard, RewindCard)
 
 
 # ------------------------------------------------------------------ application
@@ -664,6 +1587,9 @@ def parse_args(argv):
                    help="with --game: stay open without a running session (for testing)")
     p.add_argument("--toggle", action="store_true", help="open/close the running overlay")
     p.add_argument("--quit", action="store_true", help="stop the running overlay")
+    p.add_argument("--screenshot", action="store_true", help="Rewind: take a screenshot of the game")
+    p.add_argument("--save-replay", nargs="?", type=int, const=0, metavar="MIN",
+                   help="Rewind: save the last MIN minutes of the replay buffer (default: the widget's setting)")
     return p.parse_args(argv)
 
 
@@ -680,6 +1606,10 @@ class Overlay(Gtk.Application):
         self.root_pid, self.tracker, self._pids_at, self._pids = None, None, 0.0, set()
         self.cfg = config.load()
         self._save_id = 0
+        self.session_started, self.game_name = time.time(), ""
+        self._items, self._items_at = None, 0.0     # succès du jeu, relus au plus une fois par seconde
+        self.icons_gen = 0                          # augmente quand une icône vient d'arriver en cache
+        self._capture_hidden = False
 
     # -- ligne de commande (la 2e instance transmet ses arguments à la première)
     def do_command_line(self, cl):
@@ -696,6 +1626,10 @@ class Overlay(Gtk.Application):
             self.start_game(ns.game, ns.pid)
         if ns.toggle and self.win:
             self.set_interactive(not self.interactive)
+        if ns.screenshot and self.win:
+            self.rewind.screenshot()
+        if ns.save_replay is not None and self.win:
+            self.rewind.save_replay(ns.save_replay * 60 or None)
         if self.win is None:
             self.quit()   # ni jeu ni fenêtre : rien à faire (ex. --toggle sans overlay lancé)
         return 0
@@ -712,12 +1646,16 @@ class Overlay(Gtk.Application):
         self.session_id, self.session_started = None, time.time()
         self._wait_until = time.monotonic() + SESSION_WAIT_SEC
         self.known = data.unlocked(self.con, gid)   # base : on n'annonce que les NOUVEAUX succès
+        self._items = None
         if self.win is None:
             self._build_window()
             self.hold()
             GLib.timeout_add(1000, self._tick)
             GLib.timeout_add_seconds(POLL_SEC, self._poll)
-            self.shortcut = GlobalShortcut(lambda: self.set_interactive(not self.interactive))
+            self.shortcut = GlobalShortcut(
+                lambda: self.set_interactive(not self.interactive),
+                extra=[("rewind-screenshot", "SHIFT+F12", "Ludodex: screenshot", lambda: self.rewind.screenshot()),
+                       ("rewind-save", "SHIFT+F11", "Ludodex: save the replay", lambda: self.rewind.save_replay())])
             self.shortcut.start()
         if self.tracker is None:
             self.tracker = windows.GameWindow(self._game_pids, self.game_name, self._on_game_window,
@@ -725,20 +1663,30 @@ class Overlay(Gtk.Application):
             self.tracker.start(self)
         else:
             self.tracker.name, self.tracker.last = self.game_name, False    # autre jeu : on renotifie
+            self.tracker.window = None
             self.tracker._wid_floor, self.tracker._bound = None, None
         for c in self.cards:
             if isinstance(c, NotesCard):
                 c.flush()
                 c.load()
             elif isinstance(c, AchievementsCard):
-                c.list.reload()
+                c.list.force()
+            elif isinstance(c, TrackedCard):
+                c.force()
         self._poll()
+        self.rewind.on_game()
+        if not self.rewind.recorder.running():
+            # une fois la surface affichée : son écran (celui du jeu) est alors connu
+            GLib.timeout_add(1500, lambda: (self.win is not None and not self.rewind.recorder.running()
+                                            and self.rewind.start_recorder()) and False)
         self.refresh()
 
     def shutdown(self, *_):
         for c in getattr(self, "cards", []):
             if isinstance(c, NotesCard):
                 c.flush()
+            elif isinstance(c, RewindCard):
+                c.stop()
         self.save(now=True)
         if self.tracker:
             self.tracker.stop()
@@ -775,6 +1723,7 @@ class Overlay(Gtk.Application):
         self.canvas.on_drag_end = self.save
         win.set_child(self.canvas)
         self.cards = [cls(self) for cls in CARDS]
+        self.rewind = next(c for c in self.cards if isinstance(c, RewindCard))
         for c in self.cards:
             self.canvas.add(c)
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
@@ -829,6 +1778,8 @@ class Overlay(Gtk.Application):
         if self.minimized and self.interactive:
             self.set_interactive(False)      # jeu réduit : plus rien à piloter
         self._apply_presence()
+        if hasattr(self, "rewind"):
+            self.rewind.on_game_window(win)
 
     def _hidden(self):
         # Une couche de la fenêtre du jeu : cachée quand elle est réduite, ou recouverte par une autre
@@ -861,9 +1812,54 @@ class Overlay(Gtk.Application):
                 self.win.set_visible(True)
 
     def _apply_presence(self):
-        self.win.set_visible(not self._hidden())
+        self.win.set_visible(not self._hidden() and not self._capture_hidden)
         if not self._hidden():
             self._apply_input()
+
+    def hide_for_capture(self, on):
+        """Efface l'overlay le temps d'une capture d'écran manuelle (image sans widgets)."""
+        self._capture_hidden = on
+        if self.win is not None:
+            self._apply_presence()
+
+    # -- succès : liste partagée par les widgets, épinglage, icônes
+    def achievements(self):
+        now = time.monotonic()
+        if self._items is None or now - self._items_at > 1.0:
+            self._items, self._items_at = data.achievement_list(self.con, self.gid), now
+        return self._items
+
+    def tracked_keys(self):
+        return list(self.cfg["tracked"].get(str(self.gid), []))
+
+    def set_pinned(self, key, on):
+        keys = self.tracked_keys()
+        if on and key not in keys:
+            keys.append(key)
+        elif not on and key in keys:
+            keys.remove(key)
+        if keys:
+            self.cfg["tracked"][str(self.gid)] = keys
+        else:
+            self.cfg["tracked"].pop(str(self.gid), None)
+        self.save()
+        for c in self.cards:
+            if isinstance(c, TrackedCard):
+                c.force()
+            elif isinstance(c, AchievementsCard):
+                c.list.force()
+
+    def icons_ready(self):
+        """Une icône de succès vient d'être téléchargée : les widgets se redessinent."""
+        self.icons_gen += 1
+        for c in self.cards:
+            if isinstance(c, TrackedCard):
+                c.reload()
+            elif isinstance(c, AchievementsCard):
+                c._render()
+                if c.list_shown():
+                    c.list.reload()
+        return False
 
     # -- états
     def set_interactive(self, on):
@@ -888,6 +1884,8 @@ class Overlay(Gtk.Application):
 
     def refresh(self):
         """Visibilité de chaque carte selon l'état, et région de saisie de la surface."""
+        if not hasattr(self, "rewind"):      # cartes en construction : le premier refresh viendra après
+            return
         for c in self.cards:
             c.set_visible(c.cfg["enabled"] and (self.interactive or c.wants_display()))
         self.canvas.queue_allocate()
@@ -909,7 +1907,8 @@ class Overlay(Gtk.Application):
         if self.win is None:
             return False
         for c in self.cards:
-            if c.get_visible() or isinstance(c, AchievementsCard):
+            # horloge (rappels) et Rewind (messages) tournent même cachés : ils peuvent avoir à s'afficher
+            if c.get_visible() or isinstance(c, (AchievementsCard, ClockCard, RewindCard)):
                 c.tick()
         return True
 
@@ -933,10 +1932,17 @@ class Overlay(Gtk.Application):
             print("overlay:", e)
             return True
         ach = next(c for c in self.cards if isinstance(c, AchievementsCard))
+        fresh = data.new_unlocks(self.known, now)
+        if fresh:
+            self._items = None                  # la liste a changé : relue tout de suite
         if ach.get_visible() and ach.list_shown():
             ach.list.reload()
-        for a in data.new_unlocks(self.known, now):
+        for c in self.cards:
+            if isinstance(c, TrackedCard) and c.cfg["enabled"]:
+                c.reload()
+        for a in fresh:
             ach.push(a)
+        self.rewind.on_achievements(fresh)
         self.known = now
         return True
 

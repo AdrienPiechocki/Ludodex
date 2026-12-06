@@ -141,16 +141,65 @@ def set_setting(con, key, value):
     con.commit()
 
 
+# ---------- notes (plusieurs par jeu : table game_notes) ----------
+def notes_of(con, gid):
+    """Notes du jeu dans leur ordre : [{id, title, body, position}] ([] si aucune)."""
+    return [dict(r) for r in con.execute(
+        "SELECT id, title, body, position FROM game_notes WHERE game_id=? ORDER BY position, id", (gid,))]
+
+
+def note_label(note, index):
+    """Nom affiché d'une note : son titre, sinon « Note n » (index à partir de 0)."""
+    return (note.get("title") or "").strip() or tr("Note {n}", n=index + 1)
+
+
+def add_note(con, gid, title="", body=""):
+    """Ajoute une note en fin de liste ; rend son id."""
+    pos = con.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM game_notes WHERE game_id=?",
+                      (gid,)).fetchone()[0]
+    cur = con.execute("INSERT INTO game_notes (game_id, title, body, position, updated) VALUES (?,?,?,?,?)",
+                      (gid, title or "", body or "", pos, int(time.time())))
+    con.commit()
+    return cur.lastrowid
+
+
+def save_note(con, gid, nid, body):
+    """Enregistre le texte de la note `nid` ; `nid` None (note pas encore créée) : la crée si le
+    texte n'est pas vide. Rend l'id de la note (None si rien n'a été créé)."""
+    if nid is None:
+        return add_note(con, gid, body=body) if (body or "").strip() else None
+    con.execute("UPDATE game_notes SET body=?, updated=? WHERE id=?", (body or "", int(time.time()), nid))
+    con.commit()
+    return nid
+
+
+def rename_note(con, nid, title):
+    con.execute("UPDATE game_notes SET title=?, updated=? WHERE id=?", ((title or "").strip(), int(time.time()), nid))
+    con.commit()
+
+
+def delete_note(con, nid):
+    con.execute("DELETE FROM game_notes WHERE id=?", (nid,))
+    con.commit()
+
+
+def has_note(con, gid):
+    return con.execute("SELECT 1 FROM game_notes WHERE game_id=? AND TRIM(body) != '' LIMIT 1",
+                       (gid,)).fetchone() is not None
+
+
 def get_note(con, gid):
-    """Note libre attachée à un jeu ('' si aucune)."""
-    r = con.execute("SELECT notes FROM games WHERE id=?", (gid,)).fetchone()
-    return r["notes"] if r else ""
+    """Texte de toutes les notes du jeu ('' si aucune) ; plusieurs notes : séparées par leur titre."""
+    notes = notes_of(con, gid)
+    if len(notes) == 1:
+        return notes[0]["body"]
+    return "\n\n".join(f"## {note_label(n, i)}\n\n{n['body']}" for i, n in enumerate(notes))
 
 
 def set_note(con, gid, text):
-    """Enregistre la note d'un jeu (chaîne vide = note effacée)."""
-    con.execute("UPDATE games SET notes=? WHERE id=?", (text or "", gid))
-    con.commit()
+    """Remplace le texte de la PREMIÈRE note du jeu (créée au besoin ; chaîne vide = texte effacé)."""
+    notes = notes_of(con, gid)
+    save_note(con, gid, notes[0]["id"] if notes else None, text or "")
 
 
 def shows_not_installed(con):

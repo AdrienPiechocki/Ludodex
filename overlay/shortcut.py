@@ -17,8 +17,16 @@ SHORTCUT_ID = "toggle-overlay"
 
 
 class GlobalShortcut:
-    def __init__(self, on_activated, trigger="SHIFT+Tab", description="Toggle the Ludodex overlay"):
+    """`on_activated` : rappel du raccourci principal (ouvrir / fermer). `extra` : autres raccourcis,
+    [(id, déclencheur préféré, description, rappel)] — le compositeur peut les relier autrement."""
+
+    def __init__(self, on_activated, trigger="SHIFT+Tab", description="Toggle the Ludodex overlay", extra=()):
         self.on_activated, self.trigger, self.description = on_activated, trigger, description
+        self.handlers = {SHORTCUT_ID: on_activated}
+        self.shortcuts = [(SHORTCUT_ID, trigger, description)]
+        for sid, trig, desc, cb in extra:
+            self.handlers[sid] = cb
+            self.shortcuts.append((sid, trig, desc))
         self.bus = self.session = None
         self.ok = False
 
@@ -64,8 +72,8 @@ class GlobalShortcut:
         self.bus.signal_subscribe(BUS, IFACE, "Activated", PATH, None, Gio.DBusSignalFlags.NONE,
                                   self._on_activated)
         tok = "ld" + secrets.token_hex(4)
-        shortcuts = [(SHORTCUT_ID, {"description": GLib.Variant("s", self.description),
-                                    "preferred_trigger": GLib.Variant("s", self.trigger)})]
+        shortcuts = [(sid, {"description": GLib.Variant("s", desc), "preferred_trigger": GLib.Variant("s", trig)})
+                     for sid, trig, desc in self.shortcuts]
         self._request(f"{PATH}/request/{self._sender}/{tok}", lambda _r: setattr(self, "ok", True),
                       lambda: self.bus.call(
                           BUS, PATH, IFACE, "BindShortcuts",
@@ -75,5 +83,5 @@ class GlobalShortcut:
 
     def _on_activated(self, _c, _s, _p, _i, _n, params):
         session, shortcut_id, _ts, _opts = params.unpack()
-        if session == self.session and shortcut_id == SHORTCUT_ID:
-            self.on_activated()
+        if session == self.session and shortcut_id in self.handlers:
+            self.handlers[shortcut_id]()

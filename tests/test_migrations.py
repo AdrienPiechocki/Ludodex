@@ -77,3 +77,44 @@ def test_backups_pruned(tmp_path):
     for i in range(5):
         M._backup(con, p, i)
     assert len(list(tmp_path.glob("games.db.pre-v*"))) == 3
+
+
+def test_single_note_becomes_first_of_game_notes(tmp_path):
+    """m_14 : l'ancienne note unique (`games.notes`) devient la première note du jeu."""
+    p = tmp_path / "games.db"
+    con = _con(p)
+    for n, fn in M.MIGRATIONS:
+        if n > 13:
+            break
+        fn(con)
+    con.execute("PRAGMA user_version = 13")
+    con.execute("INSERT INTO games (source, ext_id, name, notes) VALUES ('custom', 'a', 'A', 'mes notes')")
+    con.execute("INSERT INTO games (source, ext_id, name, notes) VALUES ('custom', 'b', 'B', '  ')")
+    con.commit()
+    assert M.migrate(con, p) == [14, 15, 16, 17]
+    rows = con.execute("SELECT g.name, n.body, n.title FROM game_notes n JOIN games g ON g.id=n.game_id").fetchall()
+    assert [(r["name"], r["body"], r["title"]) for r in rows] == [("A", "mes notes", "")]
+    assert con.execute("SELECT COUNT(*) FROM games WHERE notes != ''").fetchone()[0] == 0   # colonne vidée (plus lue)
+    assert "captures" in {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def test_legacy_game_notes_table_is_kept_and_imported(tmp_path):
+    """Base portant la table `game_notes` de l'ancienne fonction (retirée) : renommée, notes reprises."""
+    p = tmp_path / "games.db"
+    con = _con(p)
+    for n, fn in M.MIGRATIONS:
+        if n > 13:
+            break
+        fn(con)
+    con.execute("PRAGMA user_version = 13")
+    con.execute("""CREATE TABLE game_notes (id INTEGER PRIMARY KEY, game_id INTEGER NOT NULL, steam_id TEXT NOT NULL
+        DEFAULT '', title TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '', modified INTEGER NOT NULL
+        DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, migrated INTEGER NOT NULL DEFAULT 0)""")
+    gid = con.execute("INSERT INTO games (source, ext_id, name, notes) VALUES ('custom', 's', 'S', 'unique')").lastrowid
+    con.executemany("INSERT INTO game_notes (game_id, title, content, deleted) VALUES (?,?,?,?)",
+                    [(gid, "Un", "texte 1", 0), (gid, "Effacée", "x", 1), (gid, "Deux", "texte 2", 0), (999, "orphelin", "y", 0)])
+    con.commit()
+    assert M.migrate(con, p) == [14, 15, 16, 17]
+    rows = con.execute("SELECT title, body, position FROM game_notes WHERE game_id=? ORDER BY position", (gid,)).fetchall()
+    assert [tuple(r) for r in rows] == [("Un", "texte 1", 0), ("Deux", "texte 2", 1), ("", "unique", 2)]
+    assert con.execute("SELECT COUNT(*) FROM game_notes_legacy").fetchone()[0] == 4    # ancienne table intacte

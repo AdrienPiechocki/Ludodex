@@ -30,6 +30,8 @@ def delete_game(con, gid):
     con.execute("DELETE FROM steam_achievements WHERE game_id=?", (gid,))
     con.execute("DELETE FROM gog_achievements WHERE game_id=?", (gid,))
     con.execute("DELETE FROM tracker_logs WHERE game_id=?", (gid,))
+    con.execute("DELETE FROM game_notes WHERE game_id=?", (gid,))
+    con.execute("DELETE FROM captures WHERE game_id=?", (gid,))   # les fichiers restent sur le disque
     con.execute("DELETE FROM games WHERE id=?", (gid,))
     con.commit()
     for name, folder in ((row["cover_path"], covers_dir()), (row["custom_cover"], custom_covers_dir())):

@@ -170,13 +170,28 @@ class SettingsMixin:
         # Overlay en jeu : le réglage maître (le détail se règle dans l'overlay lui-même, via ⚙)
         ov_group = Adw.PreferencesGroup(
             title=tr("Overlay"),
-            description=tr("Clock, achievement pop-ups and notes drawn over the game by a separate "
+            description=tr("Clock, achievement pop-ups, notes and Rewind drawn over the game by a separate "
                            "process — nothing is injected into the game. Open it with Shift+Tab, or "
                            "bind a key to «ludodex-overlay --toggle» (see the README)."))
         ov_row = Adw.SwitchRow(title=tr("Show the overlay when a game starts"),
                                active=P.overlay.enabled(self.con))
         ov_row.connect("notify::active", self._on_overlay_enabled)
         ov_group.add(ov_row)
+        # Widgets de l'overlay (overlay.json) : pris en compte au prochain lancement de l'overlay.
+        from overlay import config as ov_config
+        widgets = Adw.ExpanderRow(title=tr("Overlay widgets"),
+                                  subtitle=tr("Taken into account the next time the overlay starts"))
+        ov_cfg = ov_config.load()
+        for key, title, sub in (
+                ("clock", tr("Clock"), tr("Time, session, stopwatch, countdown, break reminders")),
+                ("achievements", tr("Achievements"), tr("Unlock pop-ups and the achievement list")),
+                ("tracked", tr("Tracked achievements"), tr("Pinned achievements and their progress")),
+                ("notes", tr("Notes"), tr("The game's notes, editable")),
+                ("rewind", tr("Rewind"), tr("Replay buffer, clips and screenshots (gpu-screen-recorder)"))):
+            row = Adw.SwitchRow(title=title, subtitle=sub, active=ov_cfg["widgets"][key]["enabled"])
+            row.connect("notify::active", self._on_overlay_widget, key)
+            widgets.add_row(row)
+        ov_group.add(widgets)
         page.add(ov_group)
         self._overlay_row = ov_row   # référence pour les tests
 
@@ -447,6 +462,12 @@ class SettingsMixin:
 
     def _on_overlay_enabled(self, row, _p):
         P.set_setting(self.con, "overlay_enabled", "1" if row.get_active() else "0")
+
+    def _on_overlay_widget(self, row, _p, key):
+        from overlay import config as ov_config
+        cfg = ov_config.load()
+        cfg["widgets"][key]["enabled"] = row.get_active()
+        ov_config.save(cfg)
 
     def _on_ach_show_hidden(self, chk):
         """Affiche/masque les succès secrets (verrouillés) partout dans l'app."""

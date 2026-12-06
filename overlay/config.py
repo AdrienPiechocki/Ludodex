@@ -7,9 +7,15 @@ import copy, json, os, pathlib, tempfile
 
 from core.platform import data_dir
 
-WIDGETS = ("clock", "achievements", "notes")
+WIDGETS = ("clock", "achievements", "tracked", "notes", "rewind")
 LIST_FILTERS = ("all", "unlocked", "locked")
+LIST_SORTS = ("origin", "recent", "progress", "points")
+LIST_SOURCES = ("all", "log", "ra", "steam", "gog")
 CLOCK_MODES = ("clock", "session", "stopwatch", "countdown")
+CAPTURE_ON_ACH = ("none", "screenshot", "clip")
+CAPTURE_SOURCES = ("monitor", "portal")
+AUDIO_SOURCES = ("game", "desktop", "none")   # son du jeu seul (PipeWire), tout le bureau, aucun
+LIMIT_REPEAT_SEC = 600   # limite de session dépassée : rappel toutes les 10 min
 
 DEFAULTS = {
     "monitor": "",        # nom de sortie (ex. « DP-1 ») ; vide = celle que choisit le compositeur
@@ -19,19 +25,37 @@ DEFAULTS = {
         # donc indépendante de la résolution et toujours à l'écran.
         "clock": {"enabled": True, "pinned": True, "x": 0.98, "y": 0.02, "opacity": 0.85,
                   "mode": "clock", "hour24": True, "seconds": False, "countdown_min": 30,
-                  "size": 28},
+                  "size": 28,
+                  # rappel de pause toutes les N min de session, limite de session (0 = aucune)
+                  "reminder": False, "reminder_min": 60, "limit_min": 0},
         "achievements": {"enabled": True, "pinned": True, "x": 0.5, "y": 0.04, "opacity": 0.95,
                          "duration": 6,
                          # sous-menu « liste des succès » (overlay ouvert) : déplié ?, taille, filtre
-                         "list_open": False, "width": 420, "height": 420, "size": 13, "filter": "all"},
+                         "list_open": False, "width": 420, "height": 420, "size": 13, "filter": "all",
+                         "sort": "origin", "source": "all",
+                         "sound": False,    # son à chaque succès
+                         "icons": True},    # vraies icônes (Steam, RetroAchievements, GOG), en cache local
+        # succès suivis : ceux épinglés (📌) dans la liste ; aucun → les plus avancés si « auto »
+        "tracked": {"enabled": True, "pinned": True, "x": 0.02, "y": 0.3, "opacity": 0.9,
+                    "auto": True, "count": 3, "width": 300, "size": 13},
         "notes": {"enabled": True, "pinned": False, "x": 0.98, "y": 0.5, "opacity": 0.92,
                   "width": 380, "height": 320, "size": 13},
+        # Rewind : tampon de replay (gpu-screen-recorder), captures, récap de la session précédente
+        "rewind": {"enabled": True, "pinned": False, "x": 0.02, "y": 0.98, "opacity": 0.92,
+                   "replay": True, "buffer_min": 5, "save_min": 2, "fps": 60, "audio_src": "game",
+                   "bitrate": 10000, "capture": "monitor",
+                   "on_achievement": "screenshot", "clip_sec": 30,
+                   "recap": True, "recap_hours": 8},
     },
+    "tracked": {},        # {id du jeu (texte): [clés « source:id » des succès épinglés]}
 }
 
 LIMITS = {"opacity": (0.2, 1.0), "x": (0.0, 1.0), "y": (0.0, 1.0), "dim": (0.0, 0.8),
           "countdown_min": (1, 600), "size": (8, 120), "duration": (2, 30),
-          "width": (200, 1200), "height": (120, 1000)}
+          "width": (200, 1200), "height": (120, 1000),
+          "reminder_min": (5, 600), "limit_min": (0, 1440), "count": (1, 10),
+          "buffer_min": (1, 30), "save_min": (1, 30), "fps": (15, 144), "bitrate": (2000, 100000),
+          "clip_sec": (5, 120), "recap_hours": (0, 720)}
 
 
 def config_path():
@@ -51,7 +75,9 @@ def _clean(key, value, default):
     if isinstance(default, str):
         if not isinstance(value, str):
             return default
-        allowed = {"mode": CLOCK_MODES, "filter": LIST_FILTERS}.get(key)
+        allowed = {"mode": CLOCK_MODES, "filter": LIST_FILTERS, "sort": LIST_SORTS, "source": LIST_SOURCES,
+                   "on_achievement": CAPTURE_ON_ACH, "capture": CAPTURE_SOURCES,
+                   "audio_src": AUDIO_SOURCES}.get(key)
         return value if allowed is None or value in allowed else default
     return default
 
@@ -67,6 +93,9 @@ def normalize(raw):
         w = given.get(name) if isinstance(given.get(name), dict) else {}
         for k, d in defaults.items():
             out["widgets"][name][k] = _clean(k, w.get(k), d)
+    tracked = raw.get("tracked") if isinstance(raw.get("tracked"), dict) else {}
+    out["tracked"] = {str(g): [k for k in keys if isinstance(k, str)][:50]
+                      for g, keys in tracked.items() if isinstance(keys, list) and keys}
     return out
 
 
@@ -110,6 +139,19 @@ def duration_text(sec, seconds=True):
     if not seconds:
         return f"{h}:{m:02d}"
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+
+def due_alert(elapsed, every_min=0, limit_min=0):
+    """Dernière échéance d'horloge atteinte après `elapsed` secondes de session :
+    ("limit", k) au-delà de la limite (k augmente toutes les LIMIT_REPEAT_SEC), sinon
+    ("break", n) au n-ième rappel de pause, sinon None. 0 = rappel / limite désactivés.
+    L'appelant annonce une alerte quand la clé change."""
+    elapsed = max(0, elapsed)
+    if limit_min and elapsed >= limit_min * 60:
+        return ("limit", int((elapsed - limit_min * 60) // LIMIT_REPEAT_SEC))
+    if every_min and elapsed >= every_min * 60:
+        return ("break", int(elapsed // (every_min * 60)))
+    return None
 
 
 def place(frac_x, frac_y, area_w, area_h, w, h):

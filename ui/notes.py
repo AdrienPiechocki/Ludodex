@@ -1,4 +1,4 @@
-"""notes.py — page « Notes » : une note Markdown par jeu, avec aperçu en direct.
+"""notes.py — page « Notes » : des notes Markdown par jeu (onglets), avec aperçu en direct.
 
 Comme dans Obsidian, la syntaxe reste cachée : un marqueur (`#`, `**`, `>`…) ne
 réapparaît que le moment où le curseur est posé exactement dessus, le reste de
@@ -47,6 +47,8 @@ class NotesMixin:
     # ---------- page « Notes » : liste des jeux + éditeur ----------
     def _build_notes_page(self):
         self.notes_game_id = None
+        self.note_id = None          # note affichée (None : le jeu n'en a pas encore — créée à la frappe)
+        self._notes = []             # notes du jeu affiché : [{id, title, body, position}]
         self._note_loading = False   # on charge une note : le « changed » ne doit pas enregistrer
         self._note_dirty = False
         self._note_timeout = None
@@ -142,9 +144,26 @@ class NotesMixin:
         self.note_overlay = Gtk.Overlay()
         self.note_overlay.set_child(editor_scroll)
         self.note_overlay.add_overlay(self.note_check_area)
+        # Onglets des notes du jeu : un bouton par note, « + » pour en ajouter ; renommer et
+        # supprimer agissent sur la note affichée.
+        self.note_tabs = Gtk.Box(css_classes=["linked"])
+        tabs_scroll = Gtk.ScrolledWindow(child=self.note_tabs, hexpand=True,
+                                         vscrollbar_policy=Gtk.PolicyType.NEVER)
+        tabs_scroll.set_propagate_natural_height(True)
+        add = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"], tooltip_text=tr("New note"))
+        add.connect("clicked", self._on_note_add)
+        self.note_rename_btn = Gtk.Button(icon_name="document-edit-symbolic", css_classes=["flat"],
+                                          tooltip_text=tr("Rename note"))
+        self.note_rename_btn.connect("clicked", self._on_note_rename)
+        self.note_delete_btn = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"],
+                                          tooltip_text=tr("Delete note"))
+        self.note_delete_btn.connect("clicked", self._on_note_delete)
+        tabs_row = Gtk.Box(spacing=6)
+        for w in (tabs_scroll, add, self.note_rename_btn, self.note_delete_btn):
+            tabs_row.append(w)
         editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                          margin_top=12, margin_bottom=12, margin_start=12, margin_end=12)
-        for w in (title_row, self.note_subtitle, self.note_overlay):
+        for w in (title_row, self.note_subtitle, tabs_row, self.note_overlay):
             editor.append(w)
         notes_paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         notes_paned.set_start_child(editor)
@@ -179,7 +198,6 @@ class NotesMixin:
         self._fill_notes_list()
         return paned
 
-    # ---------- aperçu en direct ----------
     def _note_bg_color(self):
         """Couleur de fond réelle de l'éditeur, pour peindre les marqueurs dedans.
 
@@ -779,20 +797,23 @@ class NotesMixin:
 
     def _has_notes(self):
         """Un jeu noté est-il visible dans la liste (masqués filtrés, non-installés gardés) ?"""
-        rows = self.con.execute(
-            f"SELECT notes FROM games {self._lib_where(trailing=True, sans_installe=True)}").fetchall()
-        return any((r["notes"] or "").strip() for r in rows)
+        where = self._lib_where(trailing=True, sans_installe=True)
+        cond = "id IN (SELECT game_id FROM game_notes WHERE TRIM(body) != '')"
+        where = f"{where}AND {cond}" if where else f"WHERE {cond}"
+        return self.con.execute(f"SELECT 1 FROM games {where} LIMIT 1").fetchone() is not None
 
     def _note_games(self):
         """Jeux proposés : filtres bibliothèque SAUF non-installés (gardés), triés par nom."""
         rows = self.con.execute(
-            f"SELECT id, name, notes FROM games {self._lib_where(trailing=True, sans_installe=True)}"
+            "SELECT id, name, EXISTS (SELECT 1 FROM game_notes n WHERE n.game_id=games.id "
+            "AND TRIM(n.body) != '') AS has_note "
+            f"FROM games {self._lib_where(trailing=True, sans_installe=True)}"
             "ORDER BY name COLLATE NOCASE").fetchall()
         needle = self.notes_search.get_text().strip().casefold()
         if needle:
             rows = [r for r in rows if needle in r["name"].casefold()]
         if self.notes_only.get_active():
-            rows = [r for r in rows if r["notes"].strip()]
+            rows = [r for r in rows if r["has_note"]]
         return rows
 
     def _fill_notes_list(self):
@@ -815,7 +836,7 @@ class NotesMixin:
         row._gid = g["id"]
         icon = Gtk.Image(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
                          css_classes=["accent"], tooltip_text=tr("Has a note"),
-                         visible=bool(g["notes"].strip()))
+                         visible=bool(g["has_note"]))
         row._note_icon = icon
         row.add_suffix(icon)
         return row
@@ -835,19 +856,104 @@ class NotesMixin:
 
     def _show_note(self, gid):
         self.notes_game_id = gid
-        g = self.con.execute("SELECT name, notes FROM games WHERE id=?", (gid,)).fetchone()
+        g = self.con.execute("SELECT name FROM games WHERE id=?", (gid,)).fetchone()
         if not g:
             self._clear_note_editor()
             return
         self.note_title.set_text(g["name"])
         self.note_subtitle.set_text(self._note_subtitle(gid))
+        self._notes = P.notes_of(self.con, gid)
+        self._open_note(self._notes[0]["id"] if self._notes else None)
+        self.notes_right.set_visible_child_name("editor")
+
+    def _open_note(self, nid):
+        """Affiche la note `nid` du jeu courant (None : note vierge, créée à la première frappe)."""
+        self.note_id = nid
+        note = next((n for n in self._notes if n["id"] == nid), None)
         self._note_loading = True
-        self.note_buffer.set_text(g["notes"] or "")
+        self.note_buffer.set_text(note["body"] if note else "")
         self._note_loading = False
         self._note_dirty = False
         self.note_buffer.place_cursor(self.note_buffer.get_start_iter())
         self._apply_md()
-        self.notes_right.set_visible_child_name("editor")
+        self._fill_note_tabs()
+
+    def _fill_note_tabs(self):
+        while (child := self.note_tabs.get_first_child()) is not None:
+            self.note_tabs.remove(child)
+        first = None
+        for i, n in enumerate(self._notes or [{"id": None, "title": ""}]):
+            b = Gtk.ToggleButton(label=P.note_label(n, i), active=(n["id"] == self.note_id))
+            if first is None:
+                first = b
+            else:
+                b.set_group(first)
+            b.connect("toggled", self._on_note_tab, n["id"])
+            self.note_tabs.append(b)
+        self.note_rename_btn.set_sensitive(self.note_id is not None)
+        self.note_delete_btn.set_sensitive(self.note_id is not None)
+
+    def _on_note_tab(self, btn, nid):
+        if not btn.get_active() or nid == self.note_id:
+            return
+        self._flush_note()
+        self._notes = P.notes_of(self.con, self.notes_game_id)
+        self._open_note(nid)
+
+    def _on_note_add(self, *_):
+        if self.notes_game_id is None:
+            return
+        self._flush_note()
+        nid = P.add_note(self.con, self.notes_game_id)
+        self._notes = P.notes_of(self.con, self.notes_game_id)
+        self._open_note(nid)
+        self.note_view.grab_focus()
+
+    def _on_note_rename(self, *_):
+        note = next((n for n in self._notes if n["id"] == self.note_id), None)
+        if note is None:
+            return
+        gid = self.notes_game_id
+
+        def done(name):
+            P.rename_note(self.con, note["id"], name)
+            if self.notes_game_id == gid:
+                self._notes = P.notes_of(self.con, gid)
+                self._fill_note_tabs()
+        self._prompt_collection(tr("Rename note"), note["title"], done)
+
+    def _on_note_delete(self, *_):
+        idx = next((i for i, n in enumerate(self._notes) if n["id"] == self.note_id), None)
+        if idx is None:
+            return
+        note, gid = self._notes[idx], self.notes_game_id
+        dlg = Adw.AlertDialog(heading=tr("Delete “{name}”?", name=P.note_label(note, idx)),
+                              body=tr("The note's text is lost."))
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("delete", tr("Delete"))
+        dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_default_response("cancel")
+        dlg.set_close_response("cancel")
+
+        def on_resp(_d, resp):
+            if resp != "delete" or self.notes_game_id != gid:
+                return
+            if self._note_timeout is not None:     # rien à enregistrer : la note disparaît
+                GLib.source_remove(self._note_timeout)
+                self._note_timeout = None
+            self._note_dirty = False
+            P.delete_note(self.con, note["id"])
+            self._notes = P.notes_of(self.con, gid)
+            nxt = self._notes[min(idx, len(self._notes) - 1)]["id"] if self._notes else None
+            self._open_note(nxt)
+            self._update_note_row(gid)
+        dlg.connect("response", on_resp)
+        dlg.present(self)
+
+    def _update_note_row(self, gid):
+        row = self._note_rows.get(gid)  # la pastille de la liste suit l'état des notes
+        if row is not None:
+            row._note_icon.set_visible(P.has_note(self.con, gid))
 
     def _note_subtitle(self, gid):
         inst, hid, status = self.con.execute(
@@ -859,6 +965,7 @@ class NotesMixin:
 
     def _clear_note_editor(self):
         self.notes_game_id = None
+        self.note_id, self._notes = None, []
         self._note_dirty = False
         self._set_toc([])
         self.notes_right.set_visible_child_name("empty")
@@ -883,11 +990,13 @@ class NotesMixin:
         if not self._note_dirty or self.notes_game_id is None:
             return False
         gid, text = self.notes_game_id, self._note_text()
-        P.set_note(self.con, gid, text)
+        created = self.note_id is None
+        self.note_id = P.save_note(self.con, gid, self.note_id, text)
         self._note_dirty = False
-        row = self._note_rows.get(gid)  # la pastille de la liste suit l'état de la note
-        if row is not None:
-            row._note_icon.set_visible(bool(text.strip()))
+        if created and self.note_id is not None:   # première frappe : la note vierge existe désormais
+            self._notes = P.notes_of(self.con, gid)
+            self._fill_note_tabs()
+        self._update_note_row(gid)
         return False
 
     def _flush_note(self):

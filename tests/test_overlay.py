@@ -318,3 +318,150 @@ def test_list_filter_config_is_validated():
     cfg = config.normalize({"widgets": {"achievements": {"filter": "locked", "list_open": True}}})
     assert cfg["widgets"]["achievements"]["filter"] == "locked"
     assert cfg["widgets"]["achievements"]["list_open"] is True
+
+
+# ---------- rappels, succès suivis, tri / filtre, récap, Rewind ----------
+from overlay import rewind
+
+
+def test_due_alert_break_and_limit():
+    assert config.due_alert(59 * 60, every_min=60) is None
+    assert config.due_alert(60 * 60, every_min=60) == ("break", 1)
+    assert config.due_alert(125 * 60, every_min=60) == ("break", 2)
+    assert config.due_alert(10_000, every_min=0, limit_min=0) is None
+    assert config.due_alert(90 * 60, every_min=60, limit_min=90) == ("limit", 0)
+    assert config.due_alert(90 * 60 + config.LIMIT_REPEAT_SEC, 60, 90) == ("limit", 1)
+
+
+def test_normalize_new_fields_and_tracked():
+    cfg = config.normalize({"widgets": {"achievements": {"sort": "bogus", "source": "steam"},
+                                        "rewind": {"buffer_min": 999, "on_achievement": "clip"}},
+                            "tracked": {"3": ["steam:A", 4, "log:b"], "4": "nope", "5": []}})
+    assert cfg["widgets"]["achievements"]["sort"] == "origin"
+    assert cfg["widgets"]["achievements"]["source"] == "steam"
+    assert cfg["widgets"]["rewind"]["buffer_min"] == 30
+    assert cfg["widgets"]["rewind"]["on_achievement"] == "clip"
+    assert cfg["tracked"] == {"3": ["steam:A", "log:b"]}
+    assert set(config.WIDGETS) == set(config.DEFAULTS["widgets"])
+
+
+def _item(key, done=False, at=0, progress=0, target=1, points=None, hidden=False, title=None, source="log"):
+    return {"key": key, "title": title or key, "description": "", "icon": "🏆", "icon_url": "",
+            "done": done, "unlocked_at": at, "progress": progress, "target": target,
+            "hidden": hidden, "points": points, "source": source}
+
+
+def test_sort_filter_and_tracked_items():
+    items = [_item("a", progress=1, target=4), _item("b", done=True, at=10), _item("c", done=True, at=20),
+             _item("d", progress=3, target=4, points=5, source="ra"), _item("s", hidden=True, title="Secret")]
+    assert [a["key"] for a in data.sort_items(items, "recent")] == ["c", "b", "a", "d", "s"]
+    assert [a["key"] for a in data.sort_items(items, "progress")][:2] == ["d", "a"]
+    assert data.sort_items(items, "points")[0]["key"] == "d"
+    assert data.sources_of(items) == ["log", "ra"]
+    assert [a["key"] for a in data.visible_items(items, source="ra")] == ["d"]
+    # un secret ne se trouve pas par son vrai nom… sauf une fois révélé individuellement
+    assert data.visible_items(items, query="secret") == []
+    assert [a["key"] for a in data.visible_items(items, query="secret", revealed={"s"})] == ["s"]
+    pinned, auto = data.tracked_items(items, ["c", "zz", "a"])
+    assert [a["key"] for a in pinned] == ["c", "a"] and not auto
+    near, auto = data.tracked_items(items, [], auto=True, count=1)
+    assert [a["key"] for a in near] == ["d"] and auto
+    assert data.tracked_items(items, [], auto=False) == ([], False)
+
+
+def test_icon_url():
+    assert data.icon_url("https://x/y.jpg") == "https://x/y.jpg"
+    assert data.icon_url("12345") == data.RA_BADGE.format("12345")
+    assert data.icon_url("🗡") == data.icon_url("") == ""
+
+
+def test_recap_needs_gap_and_existing_captures():
+    con = P.db()
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'rc', 'Recap')").lastrowid
+    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 4600, 60)", (gid,))
+    con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?, 'X', 'Boss', 2000)",
+                (gid,))
+    con.commit()
+    later = 4600 + 9 * 3600
+    assert data.recap(con, gid, later, 8, exists=lambda p: True) is None        # pas de capture
+    data.add_capture(con, gid, "screenshot", "/nope/a.png", 2001, "Boss")
+    r = data.recap(con, gid, later, 8, exists=lambda p: True)
+    assert r["session"]["minutes"] == 60 and r["unlocks"] == [{"at": 2000, "title": "Boss"}] and len(r["captures"]) == 1
+    assert data.recap(con, gid, 4600 + 3600, 8, exists=lambda p: True) is None  # trop tôt
+    assert data.recap(con, gid, later, 8, exists=lambda p: False) is None       # fichiers effacés
+
+
+def test_rewind_names_and_commands(tmp_path):
+    assert rewind.safe_name('a/b:c*?"') == "a b c"
+    assert rewind.safe_name("") == "Game"
+    when = datetime.datetime(2026, 3, 4, 5, 6, 7).timestamp()
+    f = rewind.capture_file(tmp_path, "Hollow/Knight", "clip", when, "mp4")
+    assert f == tmp_path / "Ludodex" / "Hollow Knight" / "Hollow Knight 2026-03-04 05-06-07 clip.mp4"
+    f.parent.mkdir(parents=True)
+    f.write_text("x")
+    assert rewind.unique(f).name == "Hollow Knight 2026-03-04 05-06-07 clip (2).mp4"
+    argv = rewind.replay_argv("DP-1", 300, 60, "default_output", 10000, "/out", "/s.sock")
+    assert argv[:3] == ["gpu-screen-recorder", "-w", "DP-1"] and "-ipc" in argv and "default_output" in argv
+    assert "-restore-portal-session" in rewind.replay_argv("portal", 60, 30, False, 5000, "/o", "/s")
+    cmds = rewind.screenshot_argvs("DP-1", "/x.png", {"grim", "spectacle"})
+    assert cmds[0] == ["grim", "-o", "DP-1", "/x.png"] and cmds[1][0] == "spectacle"
+    assert rewind.screenshot_argvs("screen", "/x.png", set()) == []
+    assert json.loads(rewind.ipc_request("save-replay", {"seconds": 5}, 3)) == {
+        "id": 3, "name": "save-replay", "data": {"seconds": 5}}
+    assert rewind.socket_path({"XDG_RUNTIME_DIR": "/run/u", "FLATPAK_ID": "x.y"}) == "/run/u/app/x.y/ludodex-gsr.sock"
+
+
+def test_game_audio_only_and_virtual_output():
+    dump = json.dumps([
+        {"info": {"props": {"media.class": "Stream/Output/Audio", "application.process.id": 42,
+                            "application.name": "Hollow Knight"}}},
+        {"info": {"props": {"media.class": "Stream/Output/Audio", "application.process.id": 7,
+                            "application.name": "Firefox"}}},
+        {"info": {"props": {"media.class": "Stream/Output/Audio", "application.process.id": "43",
+                            "application.process.binary": "wine64-preloader"}}},
+        {"info": {"props": {"media.class": "Audio/Sink", "application.process.id": 42}}},
+        {"info": None}])
+    assert rewind.game_audio_names({42, 43}, dump) == ["Hollow Knight", "wine64-preloader"]
+    assert rewind.game_audio_names({1}, dump) == [] and rewind.game_audio_names({42}, "garbage") == []
+    assert rewind.audio_source(["A", "B"]) == "app:A|app:B" and rewind.audio_source([]) == ""
+    assert rewind.replay_argv("DP-1", 60, 30, None, 5000, "/o", "/s").count("-a") == 0
+    assert "app:A" in rewind.replay_argv("DP-1", 60, 30, "app:A", 5000, "/o", "/s")
+    # sortie virtuelle (CyberRealm) : grim sur CETTE sortie seulement, jamais gpu-screen-recorder « screen »
+    tools = {"gpu-screen-recorder", "grim", "spectacle"}
+    assert rewind.screenshot_argvs("HEADLESS-1", "/x.png", tools, gsr_ok=False) == [["grim", "-o", "HEADLESS-1", "/x.png"]]
+    assert rewind.screenshot_argvs("HEADLESS-1", "/x.png", {"gpu-screen-recorder"}, gsr_ok=False) == []
+    cfg = config.normalize({"widgets": {"rewind": {"audio_src": "bogus"}}})
+    assert cfg["widgets"]["rewind"]["audio_src"] == "game"
+
+
+def test_portal_capture_never_falls_back_to_a_screen():
+    tools = {"gpu-screen-recorder", "grim", "spectacle"}
+    cmds = rewind.screenshot_argvs("portal", "/x.png", tools, portal_restore=False)
+    assert cmds == [["gpu-screen-recorder", "-w", "portal", "-restore-portal-session", "no", "-o", "/x.png"]]
+    assert rewind.screenshot_argvs("portal", "/x.png", {"grim"}) == []
+    argv = rewind.replay_argv("portal", 60, 30, None, 5000, "/o", "/s", portal_restore=False)
+    assert argv[argv.index("-restore-portal-session") + 1] == "no"
+
+
+def test_tracker_keeps_the_picked_window():
+    """Le Rewind lit `tracker.window` (la fenêtre), pas `tracker.last` (clé de changement)."""
+    seen = []
+    t = W.GameWindow(lambda: {42}, "Game", seen.append)
+    t.kind = None
+    game = W.Win(42, "Game", "steam_app_1", 1280, 720, False, False)
+    t.feed([game])
+    assert t.window == game and seen == [game] and t.window.app_id == "steam_app_1"
+    t.feed([])
+    assert t.window is None
+
+
+def test_link_unlocks_to_their_capture():
+    unlocks = [{"at": 1000, "title": "Boss"}, {"at": 1000, "title": "Sans faute"},
+               {"at": 2000, "title": "Collector"}, {"at": 5000, "title": "Boss"}]
+    caps = [{"created": 1006, "label": "Boss, Sans faute", "kind": "screenshot", "path": "a"},
+            {"created": 1500, "label": "", "kind": "screenshot", "path": "manual"},
+            {"created": 2004, "label": "Collector", "kind": "clip", "path": "c"}]
+    linked, others = data.link_unlocks(unlocks, caps)
+    assert [(u["title"], u["capture"] and u["capture"]["path"]) for u in linked] == [
+        ("Boss", "a"), ("Sans faute", "a"), ("Collector", "c"), ("Boss", None)]   # 2e « Boss » : trop tard
+    assert [c["path"] for c in others] == ["manual"]

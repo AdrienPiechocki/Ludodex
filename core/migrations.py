@@ -43,6 +43,10 @@ def columns(con, table):
     return {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
 
 
+def tables(con):
+    return {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
 def add_column(con, table, col, ddl):
     """Ajoute une colonne si elle manque (idempotent : les bases anciennes l'ont parfois déjà)."""
     if col not in columns(con, table):
@@ -165,8 +169,106 @@ def m_13_wishlist_listed(con):
     add_column(con, "wishlist", "listed", "INTEGER NOT NULL DEFAULT 1")
 
 
+def m_14_game_notes(con):
+    """Plusieurs notes par jeu : table `game_notes` (titre, texte, ordre). L'ancienne note unique
+    (`games.notes`) devient la première note du jeu, puis la colonne est vidée (plus lue).
+
+    Une base peut déjà avoir une table `game_notes` d'un ANCIEN schéma (fonction « notes multiples /
+    notes Steam » retirée depuis : colonnes `content`, `steam_id`, `deleted`…). Elle est renommée
+    `game_notes_legacy` (rien n'est supprimé) et ses notes non supprimées sont reprises."""
+    legacy = None
+    if "game_notes" in tables(con) and "position" not in columns(con, "game_notes"):
+        legacy = "game_notes_legacy"
+        if legacy in tables(con):
+            legacy = f"game_notes_legacy_{int(datetime.datetime.now().timestamp())}"
+        con.execute(f"ALTER TABLE game_notes RENAME TO {legacy}")
+    con.execute("""CREATE TABLE IF NOT EXISTS game_notes (
+        id INTEGER PRIMARY KEY,
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        updated INTEGER NOT NULL DEFAULT 0)""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_game_notes_game ON game_notes(game_id, position)")
+    if legacy is not None:
+        old = columns(con, legacy)
+        body = "content" if "content" in old else ("body" if "body" in old else None)
+        if body and "game_id" in old:
+            title = "title" if "title" in old else "''"
+            alive = "WHERE deleted=0" if "deleted" in old else ""
+            stamp = "modified" if "modified" in old else "0"
+            rows = con.execute(f"SELECT game_id, {title} AS title, {body} AS body, {stamp} AS stamp FROM {legacy} "
+                               f"{alive} ORDER BY game_id, id").fetchall()
+            pos = {}
+            for r in rows:
+                if not (r[1] or "").strip() and not (r[2] or "").strip():
+                    continue
+                if con.execute("SELECT 1 FROM games WHERE id=?", (r[0],)).fetchone() is None:
+                    continue                      # jeu supprimé depuis
+                n = pos[r[0]] = pos.get(r[0], -1) + 1
+                con.execute("INSERT INTO game_notes (game_id, title, body, position, updated) VALUES (?,?,?,?,?)",
+                            (r[0], r[1] or "", r[2] or "", n, int(r[3] or 0)))
+    if "notes" in columns(con, "games"):
+        # à la suite des notes éventuellement reprises de l'ancienne table : rien ne se perd
+        con.execute("INSERT INTO game_notes (game_id, title, body, position, updated) "
+                    "SELECT id, '', notes, COALESCE((SELECT MAX(position) + 1 FROM game_notes n "
+                    "WHERE n.game_id=games.id), 0), CAST(strftime('%s','now') AS INTEGER) FROM games "
+                    "WHERE TRIM(notes) != ''")
+        con.execute("UPDATE games SET notes='' WHERE notes != ''")
+
+
+def m_15_captures(con):
+    """Captures de l'overlay (widget Rewind) : captures d'écran, extraits, replays, par jeu."""
+    con.execute("""CREATE TABLE IF NOT EXISTS captures (
+        id INTEGER PRIMARY KEY,
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,                   -- screenshot | clip | replay
+        path TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        label TEXT NOT NULL DEFAULT '')       -- titre du succès pour une capture automatique""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_captures_game ON captures(game_id, created)")
+
+
+def m_16_steam_notes(con):
+    """(Fonction retirée — colonne et table gardées, inutilisées, pour les bases déjà migrées.)
+    Synchro avec le carnet de l'overlay Steam : chaque note retient l'id de sa jumelle Steam, et une
+    note liée supprimée dans Ludodex laisse une trace jusqu'à son retrait du carnet. Les liens de
+    l'ancienne synchro (table game_notes_legacy) sont repris pour les notes importées à l'identique."""
+    cols = {r[1] for r in con.execute("PRAGMA table_info(game_notes)")}
+    if "steam_id" not in cols:
+        con.execute("ALTER TABLE game_notes ADD COLUMN steam_id TEXT NOT NULL DEFAULT ''")
+    con.execute("""CREATE TABLE IF NOT EXISTS steam_note_tombstones (
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        steam_id TEXT NOT NULL,
+        PRIMARY KEY (game_id, steam_id))""")
+    if "game_notes_legacy" in tables(con):
+        legacy_cols = {r[1] for r in con.execute("PRAGMA table_info(game_notes_legacy)")}
+        if {"steam_id", "content", "title", "deleted"} <= legacy_cols:
+            con.execute("""UPDATE game_notes SET steam_id = (
+                SELECT l.steam_id FROM game_notes_legacy l
+                WHERE l.game_id = game_notes.game_id AND l.deleted = 0 AND l.steam_id != ''
+                  AND l.title = game_notes.title AND l.content = game_notes.body
+                  AND l.steam_id NOT IN (SELECT steam_id FROM game_notes g2 WHERE g2.game_id = game_notes.game_id)
+                LIMIT 1)
+                WHERE steam_id = '' AND EXISTS (
+                SELECT 1 FROM game_notes_legacy l WHERE l.game_id = game_notes.game_id AND l.deleted = 0
+                  AND l.steam_id != '' AND l.title = game_notes.title AND l.content = game_notes.body)""")
+
+
+def m_17_steam_notes_seen(con):
+    """(Fonction retirée — colonne gardée, inutilisée.) Une note n'est supprimée dans Ludodex que si Steam LUI-MÊME l'avait écrite dans son carnet
+    puis l'a retirée : Steam réécrit son fichier depuis sa mémoire et écrase ce qu'on y a ajouté
+    pendant qu'il tourne — une absence n'est pas une suppression. Liens existants : venus de Steam."""
+    cols = {r[1] for r in con.execute("PRAGMA table_info(game_notes)")}
+    if "steam_seen" not in cols:
+        con.execute("ALTER TABLE game_notes ADD COLUMN steam_seen INTEGER NOT NULL DEFAULT 0")
+    con.execute("UPDATE game_notes SET steam_seen=1 WHERE steam_id != ''")
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
-              (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed)]
+              (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed),
+              (14, m_14_game_notes), (15, m_15_captures), (16, m_16_steam_notes),
+              (17, m_17_steam_notes_seen)]
 LATEST = MIGRATIONS[-1][0]
 
 
