@@ -491,8 +491,7 @@ def install_command(g):
 
     LE point de décision : l'interface n'affiche « Installer » que si cette fonction
     renvoie un argv, donc jamais de bouton muet. Steam passe par son appid (`steam_appid_of`,
-    seule source de la règle « c'est un appid »), Flatpak par une vraie commande —
-    d'où un argv rendu plutôt qu'une URI — et Lutris par le slug relu plus haut.
+    seule source de la règle « c'est un appid »), Flatpak par sa page Flathub (navigateur) et Lutris par le slug relu plus haut.
     Une ROM ne se « télécharge » pas."""
     try:
         src, ext = g["source"], g["ext_id"]
@@ -502,7 +501,7 @@ def install_command(g):
         appid = steam_appid_of(g)
         return uri_command(f"steam://install/{appid}") if appid else None
     if src == "flatpak":
-        return ["flatpak", "install", "-y", str(ext)]
+        return platform.open_url_command(f"https://flathub.org/apps/{ext}/install")
     if src == "heroic":
         return uri_command(heroic_uri(ext))
     if src == "lutris":
