@@ -358,28 +358,30 @@ def sync_gog_game(con, gid, fetch=None):
 
 
 def sync_gog_games(con, fetch=None, progress=None):
-    """Télécharge les succès des jeux GOG de la bibliothèque non encore en cache.
+    """Télécharge les succès de tous les jeux GOG de la bibliothèque non encore en cache.
 
-    Contrairement à Steam, on interroge TOUTE la bibliothèque GOG : les parties
-    jouées hors de Heroic (Galaxy, autre machine) ne laissent aucune trace locale.
-    Pour ne pas remplir la page Succès de jeux jamais touchés, un jeu ni installé,
-    ni joué, ni entamé (aucun succès débloqué) n'est pas gardé. Renvoie le nombre
-    de jeux enregistrés."""
+    Installés ou non, joués ou non : la page Succès d'un jeu doit exister avant
+    qu'on y joue (et les parties jouées hors de Heroic ne laissent aucune trace
+    locale). Un jeu sans succès est marqué (`gog_noach_<id>`) pour ne pas être
+    réinterrogé à chaque synchro ; sa 🔄 le réinterroge. Renvoie le nombre de
+    jeux enregistrés."""
     gog_access_token(con, fetch=fetch)   # session vérifiée une fois, avant la boucle
     rows = con.execute("SELECT id, source, ext_id, installed, playtime_min FROM games "
-                       "WHERE source='heroic'").fetchall()
-    rows = [r for r in rows if gog_product_id(r)]
+                       "WHERE source='heroic' AND removed=0").fetchall()
+    rows = [r for r in rows if gog_product_id(r)
+            and get_setting(con, f"gog_noach_{r['id']}") != "1"]
     n = 0
     for i, r in enumerate(rows, 1):
         gid = r["id"]
         try:
             if not has_gog(con, gid):
                 achs = fetch_gog_achievements(con, gog_product_id(r), fetch=fetch)
-                garde = r["installed"] or r["playtime_min"] or any(a["earned_at"] for a in achs)
-                if achs and garde:
+                if achs:
                     achs.sort(key=lambda a: (a["earned_at"] == 0, a["title"].lower()))
                     save_gog_achievements(con, gid, achs)
                     n += 1
+                else:
+                    set_setting(con, f"gog_noach_{gid}", "1")
         except GogAuthError:
             raise                      # session perdue : inutile d'insister jeu par jeu
         except (GogError, OSError):

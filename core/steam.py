@@ -565,30 +565,32 @@ def sync_steam_game(con, gid, fetch=None):
 
 
 def sync_steam_games(con, fetch=None, progress=None):
-    """Télécharge les succès des jeux Steam installés ou joués non encore en cache.
+    """Télécharge les succès de tous les jeux Steam de la bibliothèque non encore en cache.
 
-    Seuls les jeux installés ou déjà joués sont interrogés : inutile de
-    dépenser deux appels par jeu de bibliothèque jamais lancé. Déjà en cache →
-    rappelé seulement par la 🔄 du jeu, comme pour RetroAchievements. Les
+    Installés ou non, joués ou non : la page Succès d'un jeu doit exister avant
+    qu'on y joue. Un jeu sans succès Steam est marqué (`steam_noach_<id>`) pour
+    ne pas coûter deux appels à chaque synchro ; sa 🔄 le réinterroge. Déjà en
+    cache → rappelé seulement par la 🔄 du jeu, comme pour RetroAchievements. Les
     identifiants sont vérifiés AVANT la boucle : un compte mal renseigné doit
     le dire une fois, pas une fois par jeu. `progress(i, total)` est appelé
-    après chaque jeu : le compte réel compte ~120 jeux et ~2 appels chacun,
-    soit une bonne minute d'attente qui ne doit pas se deviner. Renvoie le
-    nombre de jeux enregistrés."""
+    après chaque jeu. Renvoie le nombre de jeux enregistrés."""
     if not steam_api_key(con):
         raise SteamAuthError(tr("Steam: API key required"))
     if not steam_id64(con):
         raise SteamAuthError(tr("Steam: Steam ID required"))
-    rows = con.execute("SELECT id FROM games WHERE source='steam' "
-                       "AND (installed=1 OR playtime_min>0)").fetchall()
+    rows = [r for r in con.execute("SELECT id FROM games WHERE source='steam' AND removed=0")
+            if get_setting(con, f"steam_noach_{r['id']}") != "1"]
     n = 0
     for i, r in enumerate(rows, 1):
         gid = r["id"]
         try:
             deja = con.execute("SELECT 1 FROM steam_achievements WHERE game_id=?",
                                (gid,)).fetchone()
-            if not deja and sync_steam_game(con, gid, fetch=fetch):
-                n += 1
+            if not deja:
+                if sync_steam_game(con, gid, fetch=fetch):
+                    n += 1
+                else:
+                    set_setting(con, f"steam_noach_{gid}", "1")
         except (SteamError, OSError):
             pass                     # un jeu en échec ne bloque pas les suivants
         if progress:

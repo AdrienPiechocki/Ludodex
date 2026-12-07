@@ -94,13 +94,23 @@ def test_epic_games_are_not_gog(con):
         gog.sync_gog_game(con, gid, fetch=FakeGog())
 
 
-def test_sync_all_keeps_only_touched_games(con):
+def test_sync_all_keeps_games_never_installed(con):
     f = FakeGog(items=[dict(ITEMS[1])])          # rien de débloqué
     gog.gog_login(con, "ABC", fetch=f)
     joue = _game(con, "1", "Installé", installed=1)
     jamais = _game(con, "2", "Jamais lancé", installed=0)
-    assert gog.sync_gog_games(con, fetch=f) == 1
-    assert gog.has_gog(con, joue) and not gog.has_gog(con, jamais)
+    assert gog.sync_gog_games(con, fetch=f) == 2
+    assert gog.has_gog(con, joue) and gog.has_gog(con, jamais)
+
+
+def test_sync_all_remembers_games_without_achievements(con):
+    f = FakeGog(items=[])
+    gog.gog_login(con, "ABC", fetch=f)
+    _game(con, "5", "Sans succès", installed=0)
+    assert gog.sync_gog_games(con, fetch=f) == 0
+    avant = len(f.calls)
+    assert gog.sync_gog_games(con, fetch=f) == 0
+    assert len(f.calls) - avant <= 2               # session seulement, plus le jeu
 
 
 def test_game_without_build_has_no_achievements(con):
