@@ -287,7 +287,7 @@
     "Tacklebox"
    ],
    "author": "",
-   "count": 56,
+   "count": 55,
    "description": "Needs the LudodexLogger-TBCT BepInEx 5 mod. Fish and places are named after the game's internal sub-zones (the game gives fish no names).",
    "extras": [
     {
@@ -301,7 +301,7 @@
    "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "ce946915721770bbf7ba33366c537be40ca670145fb66b5d9752daf4d1c7a225",
+   "sha256": "bb794e63f9ef357c9fff3c16f2f7d5cfcf0fe24a3f8751ad2d8ef3375ed3e987",
    "steam_appid": 2985610,
    "url": "",
    "version": "",

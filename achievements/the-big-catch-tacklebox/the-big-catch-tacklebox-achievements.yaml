@@ -85,11 +85,6 @@ achievements:
     icon: "🧺"
     match: '^FISH CASHED IN: '
 
-  - name: "Frequent Flyer"
-    description: "Buy the fast travel item."
-    icon: "🗺️"
-    any: ['VAR: FastTravelItemIsOwned = True', 'SHOP ITEM OWNED: .*\| id=FastTrave']
-
   - name: "Dressed for the Occasion"
     description: "Wear the traditional outfit earned at the end of the game."
     icon: "🎎"
