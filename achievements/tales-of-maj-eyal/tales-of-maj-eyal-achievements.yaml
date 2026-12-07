@@ -8,6 +8,9 @@ game:
   log_paths:
     - "~/.t-engine/4.0/profiles/*/modules/tome/achievements.profile"
     - "{prefix}/drive_c/users/*/**/T-Engine/4.0/profiles/*/modules/tome/achievements.profile"
+    # not written until the first achievement: exact path of the default profile, so the
+    # log can be attached before that
+    - "~/.t-engine/4.0/profiles/online/modules/tome/achievements.profile"
 
 # Tales of Maj'Eyal achievements for Ludodex — no mod required.
 #
