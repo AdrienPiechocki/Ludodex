@@ -111,6 +111,29 @@
   {
    "aliases": [],
    "author": "",
+   "count": 81,
+   "description": "Needs the LudodexLogger-LC BepInEx 5 mod. Client-side: in multiplayer it records what happens to your crew from your point of view.",
+   "extras": [
+    {
+     "path": "lethal-company/LudodexLogger-LC.zip",
+     "sha256": "e61fd2dacf372379e87139dac37628e3d74017baadcb52636198b63e493d632a"
+    }
+   ],
+   "hidden": 9,
+   "id": "lethal-company",
+   "language": "",
+   "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)",
+   "mod": "LudodexLogger-LC.zip",
+   "name": "Lethal Company",
+   "sha256": "9fd79c52bcdc3ba12a513c1f3dfd1df8d45b2d90bec262f33a939c741257fc73",
+   "steam_appid": 1966720,
+   "url": "",
+   "version": "",
+   "yaml": "lethal-company/lethal-company-achievements.yaml"
+  },
+  {
+   "aliases": [],
+   "author": "",
    "count": 283,
    "description": "",
    "extras": [
@@ -171,6 +194,31 @@
    "url": "",
    "version": "",
    "yaml": "openmw/openmw-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "Zomboid",
+    "PZ"
+   ],
+   "author": "",
+   "count": 57,
+   "description": "Needs the Ludodex Logger mod (Lua, build 42), enabled in the save's mod list.",
+   "extras": [
+    {
+     "path": "project-zomboid/LudodexLogger-PZ.zip",
+     "sha256": "cfce6c98b07f279bf814f4ef2eaa3f1a8967ed1c0a71b31ec06ce1318a7117bb"
+    }
+   ],
+   "hidden": 7,
+   "id": "project-zomboid",
+   "language": "",
+   "log": "~/Zomboid/Lua/ludodex.log (written by the Ludodex Logger mod)",
+   "mod": "LudodexLogger-PZ.zip",
+   "name": "Project Zomboid",
+   "sha256": "5f2b64a9e8a3174474b89ba202cdf84c1c8383bd14a48144faaff0dc4ad4c32f",
+   "url": "",
+   "version": "",
+   "yaml": "project-zomboid/project-zomboid-achievements.yaml"
   },
   {
    "aliases": [],

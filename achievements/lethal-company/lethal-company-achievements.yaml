@@ -1,0 +1,510 @@
+game:
+  name: "Lethal Company"
+  steam_appid: 1966720
+  description: "Needs the LudodexLogger-LC BepInEx 5 mod. Client-side: in multiplayer it records what happens to your crew from your point of view."
+  mod: "LudodexLogger-LC.zip"
+  log: "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)"
+  log_paths:
+    - "{game}/BepInEx/ludodex.log"
+
+# Lethal Company achievements for Ludodex ("Achievements" module).
+#
+# The game has no Steam achievements. Requires LudodexLogger-LC (BepInEx 5, Mono). When a
+# lobby is loaded, its saved state (quotas met, bestiary, logs, ship unlockables) is replayed.
+# Moon, creature, scrap and unlockable names come from the game (v73-era content).
+#
+# Log vocabulary:
+#   LUDODEX LOGGER READY: version=<v> hooked=<n> missing=<n>
+#   LOBBY LOADED: host=yes|no
+#   MOON LANDED: <moon> | weather=<w> | day=<n> | quotas=<n> | players=<n>
+#   DAY ENDED: <moon> | weather=<w> | me=alive|dead | dead=<n>/<crew> | scrap=<value> | level_scrap=<value> | quotas=<n>
+#   CREW SURVIVED: <moon> | weather=<w> | players=<n>
+#   CREW WIPED: <moon> | players=<n>
+#   COMPANY LEFT: 71 Gordion | me=alive|dead
+#   QUOTA MET: n=<times> | next=<quota>        QUOTAS MET: n=<times> | quota=<quota>
+#   FIRED: quotas=<n> | days=<n>
+#   DAYS SPENT: n=<n>
+#   CREDITS: n=<n>
+#   SCRAP COLLECTED: <item> | value=<v> | moon=<moon>   (new scrap brought into the ship)
+#   SCRAP SOLD: value=<v> | credits=<n> | quota=<fulfilled>/<quota>
+#   APPARATUS PULLED: moon=<moon>
+#   CREATURE SCANNED: <bestiary entry> | id=<n> | n=<count>/<total>
+#   LOG FOUND: <log> | id=<n> | n=<count>/<total>
+#   SHIP UNLOCKED: <unlockable> | type=suit|furniture | n=<count>
+#   PLAYER DIED: cause=<CauseOfDeath> | moon=<moon> | inside=yes|no
+#   ENEMY KILLED: <internal enemy name> | moon=<moon>       (any crew member's kill)
+# Weathers: None DustClouds Rainy Stormy Foggy Flooded Eclipsed
+
+achievements:
+
+# ==========================================================
+# THE COMPANY
+# ==========================================================
+
+  - name: "First Day on the Job"
+    description: "Make it back to the ship alive at the end of a day."
+    icon: "🦺"
+    match: '^DAY ENDED: .*\| me=alive '
+
+  - name: "Paycheck"
+    description: "Sell scrap to the Company."
+    icon: "💵"
+    match: '^SCRAP SOLD: '
+
+  - name: "Quota Met"
+    description: "Meet a profit quota."
+    icon: "📈"
+    max: '^QUOTAS? MET: n=(\d+)'
+    count: 1
+
+  - name: "Valued Employee"
+    description: "Meet 3 profit quotas in a row."
+    icon: "📊"
+    max: '^QUOTAS? MET: n=(\d+)'
+    count: 3
+
+  - name: "Senior Asset"
+    description: "Meet 5 profit quotas in a row."
+    icon: "🏢"
+    max: '^QUOTAS? MET: n=(\d+)'
+    count: 5
+
+  - name: "Employee of the Month"
+    description: "Meet 10 profit quotas in a row."
+    icon: "🥇"
+    max: '^QUOTAS? MET: n=(\d+)'
+    count: 10
+
+  - name: "Company Legend"
+    description: "Meet 20 profit quotas in a row."
+    icon: "👔"
+    hidden: true
+    max: '^QUOTAS? MET: n=(\d+)'
+    count: 20
+
+  - name: "You're Fired"
+    description: "Get ejected for missing the quota."
+    icon: "🚀"
+    match: '^FIRED: '
+
+  - name: "Probation Failed"
+    description: "Get fired before meeting a single quota."
+    icon: "📉"
+    hidden: true
+    match: '^FIRED: quotas=0 '
+
+  - name: "Savings Account"
+    description: "Have 1,000 credits."
+    icon: "🏦"
+    max: '^CREDITS: n=(\d+)'
+    count: 1000
+
+  - name: "Shareholder"
+    description: "Have 5,000 credits."
+    icon: "💎"
+    max: '^CREDITS: n=(\d+)'
+    count: 5000
+
+  - name: "The Company Thanks You"
+    description: "Sell 10,000 worth of scrap in total."
+    icon: "🏭"
+    sum: '^SCRAP SOLD: value=(\d+)'
+    count: 10000
+
+  - name: "Big Sale"
+    description: "Sell 2,000 worth of scrap at once."
+    icon: "🛒"
+    max: '^SCRAP SOLD: value=(\d+)'
+    count: 2000
+
+# ==========================================================
+# MOONS
+# ==========================================================
+
+  - name: "Experiment Begins"
+    description: "Land on 41 Experimentation."
+    icon: "🧪"
+    match: '^MOON LANDED: 41 Experimentation '
+
+  - name: "Assured"
+    description: "Land on 220 Assurance."
+    icon: "🏜️"
+    match: '^MOON LANDED: 220 Assurance '
+
+  - name: "Vow of Silence"
+    description: "Land on 56 Vow."
+    icon: "🌲"
+    match: '^MOON LANDED: 56 Vow '
+
+  - name: "On the Offense"
+    description: "Land on 21 Offense."
+    icon: "🏗️"
+    match: '^MOON LANDED: 21 Offense '
+
+  - name: "March Onward"
+    description: "Land on 61 March."
+    icon: "🌧️"
+    match: '^MOON LANDED: 61 March '
+
+  - name: "Adamant"
+    description: "Land on 20 Adamance."
+    icon: "⛰️"
+    match: '^MOON LANDED: 20 Adamance '
+
+  - name: "Torn Apart"
+    description: "Land on 85 Rend."
+    icon: "❄️"
+    match: '^MOON LANDED: 85 Rend '
+
+  - name: "Dinner Is Served"
+    description: "Land on 7 Dine."
+    icon: "🍽️"
+    match: '^MOON LANDED: 7 Dine '
+
+  - name: "Titan Climber"
+    description: "Land on 8 Titan."
+    icon: "🗼"
+    match: '^MOON LANDED: 8 Titan '
+
+  - name: "Artificial Intelligence"
+    description: "Land on 68 Artifice."
+    icon: "🏛️"
+    match: '^MOON LANDED: 68 Artifice '
+
+  - name: "Embryonic"
+    description: "Land on 5 Embrion."
+    icon: "🦴"
+    match: '^MOON LANDED: 5 Embrion '
+
+  - name: "Company Visit"
+    description: "Visit the Company building on 71 Gordion."
+    icon: "🏢"
+    any: ['^COMPANY LEFT: 71 Gordion', '^SCRAP SOLD: ']
+
+  - name: "Moon Tourist"
+    description: "Land on all 11 moons."
+    icon: "🪐"
+    distinct: '^MOON LANDED: (.+?) \|'
+    count: 11
+
+# ==========================================================
+# WEATHER
+# ==========================================================
+
+  - name: "Singing in the Rain"
+    description: "Make it back alive from a rainy moon."
+    icon: "☔"
+    match: '^DAY ENDED: .*weather=Rainy \| me=alive '
+
+  - name: "Lightning Rod"
+    description: "Make it back alive from a stormy moon."
+    icon: "⛈️"
+    match: '^DAY ENDED: .*weather=Stormy \| me=alive '
+
+  - name: "Lost in the Fog"
+    description: "Make it back alive from a foggy moon."
+    icon: "🌫️"
+    match: '^DAY ENDED: .*weather=Foggy \| me=alive '
+
+  - name: "Rising Tide"
+    description: "Make it back alive from a flooded moon."
+    icon: "🌊"
+    match: '^DAY ENDED: .*weather=Flooded \| me=alive '
+
+  - name: "Eclipse Survivor"
+    description: "Make it back alive from an eclipsed moon."
+    icon: "🌑"
+    match: '^DAY ENDED: .*weather=Eclipsed \| me=alive '
+
+  - name: "Nobody Left Behind... in the Dark"
+    description: "Bring the whole crew back alive from an eclipsed moon."
+    icon: "🌘"
+    hidden: true
+    match: '^CREW SURVIVED: .*weather=Eclipsed '
+
+# ==========================================================
+# SCRAP
+# ==========================================================
+
+  - name: "Dumpster Diver"
+    description: "Bring 10 different kinds of scrap back to the ship."
+    icon: "🗑️"
+    distinct: '^SCRAP COLLECTED: (.+?) \|'
+    count: 10
+
+  - name: "Hoarder"
+    description: "Bring 25 different kinds of scrap back to the ship."
+    icon: "📦"
+    distinct: '^SCRAP COLLECTED: (.+?) \|'
+    count: 25
+
+  - name: "Collector's Edition"
+    description: "Bring 50 different kinds of scrap back to the ship."
+    icon: "🏺"
+    distinct: '^SCRAP COLLECTED: (.+?) \|'
+    count: 50
+
+  - name: "Good Haul"
+    description: "Bring back 1,000 worth of scrap in a single day."
+    icon: "💰"
+    max: '^DAY ENDED: .*\| scrap=(\d+)'
+    count: 1000
+
+  - name: "Record Haul"
+    description: "Bring back 2,000 worth of scrap in a single day."
+    icon: "🤑"
+    max: '^DAY ENDED: .*\| scrap=(\d+)'
+    count: 2000
+
+  - name: "Jackpot"
+    description: "Bring back a single piece of scrap worth 300 or more."
+    icon: "🎰"
+    max: '^SCRAP COLLECTED: .*\| value=(\d+)'
+    count: 300
+
+  - name: "Pulling the Plug"
+    description: "Pull the apparatus out of its socket."
+    icon: "🔌"
+    any: ['^APPARATUS PULLED', '^SCRAP COLLECTED: Apparatus ']
+
+  - name: "Honey, I'm Home"
+    description: "Bring a bee hive back to the ship."
+    icon: "🐝"
+    match: '^SCRAP COLLECTED: Hive '
+
+  - name: "Comedy and Tragedy"
+    description: "Bring back both theater masks."
+    icon: "🎭"
+    all: ['^SCRAP COLLECTED: Comedy ', '^SCRAP COLLECTED: Tragedy ']
+
+  - name: "Gold Rush"
+    description: "Bring back a gold bar."
+    icon: "🪙"
+    match: '^SCRAP COLLECTED: Gold bar '
+
+  - name: "Second Amendment"
+    description: "Bring a Nutcracker's shotgun back to the ship."
+    icon: "🔫"
+    match: '^SCRAP COLLECTED: Shotgun '
+
+  - name: "Egg Thief"
+    description: "Bring back a Giant Sapsucker egg."
+    icon: "🥚"
+    hidden: true
+    match: '^SCRAP COLLECTED: Egg '
+
+  - name: "Good Boy"
+    description: "Bring back Zed Dog."
+    icon: "🐕"
+    hidden: true
+    match: '^SCRAP COLLECTED: Zed Dog '
+
+  - name: "Rubber Duck Debugging"
+    description: "Bring back a rubber ducky."
+    icon: "🦆"
+    match: '^SCRAP COLLECTED: Rubber Ducky '
+
+# ==========================================================
+# BESTIARY & LOGS
+# ==========================================================
+
+  - name: "Field Researcher"
+    description: "Scan 5 creatures into the bestiary."
+    icon: "🔬"
+    max: '^CREATURE SCANNED: .*\| n=(\d+)/'
+    count: 5
+
+  - name: "Xenobiologist"
+    description: "Scan 15 creatures into the bestiary."
+    icon: "🧬"
+    max: '^CREATURE SCANNED: .*\| n=(\d+)/'
+    count: 15
+
+  - name: "Complete Bestiary"
+    description: "Scan every creature into the bestiary."
+    icon: "📖"
+    hidden: true
+    match: '^CREATURE SCANNED: .*\| n=(\d+)/\1$'
+
+  - name: "Dear Diary"
+    description: "Find a data log."
+    icon: "📝"
+    match: '^LOG FOUND: '
+
+  - name: "The Whole Story"
+    description: "Find all 16 data logs."
+    icon: "📚"
+    max: '^LOG FOUND: .*\| n=(\d+)/'
+    count: 16
+
+# ==========================================================
+# SHIP
+# ==========================================================
+
+  - name: "Home Improvement"
+    description: "Buy something for the ship."
+    icon: "🛋️"
+    match: '^SHIP UNLOCKED: '
+
+  - name: "Interior Decorator"
+    description: "Own 10 ship unlockables."
+    icon: "🖼️"
+    distinct: '^SHIP UNLOCKED: (.+?) \|'
+    count: 10
+
+  - name: "Beam Me Up"
+    description: "Buy the teleporter."
+    icon: "📡"
+    match: '^SHIP UNLOCKED: Teleporter '
+
+  - name: "One-Way Ticket"
+    description: "Buy the inverse teleporter."
+    icon: "🌀"
+    match: '^SHIP UNLOCKED: Inverse Teleporter '
+
+  - name: "Fashion Week"
+    description: "Own 4 new suits."
+    icon: "👗"
+    distinct: '^SHIP UNLOCKED: (.+?) \| type=suit'
+    count: 4
+
+# ==========================================================
+# MONSTERS
+# ==========================================================
+
+  - name: "Pest Control"
+    description: "Kill a hoarding bug. (any crew member)"
+    icon: "🪲"
+    match: '^ENEMY KILLED: Hoarding bug '
+
+  - name: "Flea Market"
+    description: "Kill a snare flea. (any crew member)"
+    icon: "🐛"
+    match: '^ENEMY KILLED: Centipede '
+
+  - name: "Thumper Thumped"
+    description: "Kill a thumper. (any crew member)"
+    icon: "🦎"
+    match: '^ENEMY KILLED: Crawler '
+
+  - name: "Bracken Breaker"
+    description: "Kill a Bracken. (any crew member)"
+    icon: "🌿"
+    match: '^ENEMY KILLED: Flowerman '
+
+  - name: "Arachnophobia"
+    description: "Kill a bunker spider. (any crew member)"
+    icon: "🕷️"
+    match: '^ENEMY KILLED: Bunker Spider '
+
+  - name: "Nut Cracked"
+    description: "Kill a Nutcracker. (any crew member)"
+    icon: "🪖"
+    match: '^ENEMY KILLED: Nutcracker '
+
+  - name: "Bad Dog"
+    description: "Kill an eyeless dog. (any crew member)"
+    icon: "🐺"
+    match: '^ENEMY KILLED: MouthDog '
+
+  - name: "Giant Slayer"
+    description: "Kill a forest keeper. (any crew member)"
+    icon: "🌳"
+    match: '^ENEMY KILLED: ForestGiant '
+
+  - name: "Hawk Down"
+    description: "Kill a baboon hawk. (any crew member)"
+    icon: "🦅"
+    match: '^ENEMY KILLED: Baboon hawk '
+
+  - name: "The Butler Did It"
+    description: "Kill a butler. (any crew member)"
+    icon: "🤵"
+    match: '^ENEMY KILLED: Butler '
+
+  - name: "Unmasked"
+    description: "Kill a masked one. (any crew member)"
+    icon: "🎭"
+    match: '^ENEMY KILLED: Masked '
+
+  - name: "Maneater Eaten"
+    description: "Kill a Maneater. (any crew member)"
+    icon: "👶"
+    match: '^ENEMY KILLED: Maneater '
+
+  - name: "Exterminator"
+    description: "Kill 6 different kinds of creatures."
+    icon: "☠️"
+    distinct: '^ENEMY KILLED: (.+?) \|'
+    count: 6
+
+# ==========================================================
+# DEATH & CREW
+# ==========================================================
+
+  - name: "Expendable"
+    description: "Die on the job."
+    icon: "💀"
+    match: '^PLAYER DIED: '
+
+  - name: "Left Behind"
+    description: "Be left behind when the ship takes off."
+    icon: "🚀"
+    match: '^PLAYER DIED: cause=Abandoned '
+
+  - name: "Watch Your Step"
+    description: "Fall to your death."
+    icon: "🕳️"
+    match: '^PLAYER DIED: cause=Gravity '
+
+  - name: "Mine Sweeper"
+    description: "Get blown up."
+    icon: "💥"
+    match: '^PLAYER DIED: cause=Blast '
+
+  - name: "Shocking"
+    description: "Die by electrocution."
+    icon: "⚡"
+    match: '^PLAYER DIED: cause=Electrocution '
+
+  - name: "Sleeps with the Fishes"
+    description: "Drown."
+    icon: "🫧"
+    match: '^PLAYER DIED: cause=Drowning '
+
+  - name: "Neck and Neck"
+    description: "Get strangled."
+    icon: "🫥"
+    hidden: true
+    match: '^PLAYER DIED: cause=Strangulation '
+
+  - name: "Many Ways to Die"
+    description: "Die from 6 different causes."
+    icon: "⚰️"
+    hidden: true
+    distinct: '^PLAYER DIED: cause=(\w+) '
+    count: 6
+
+  - name: "Everybody Home"
+    description: "Bring the whole crew of 4 or more back alive."
+    icon: "👨‍👩‍👧‍👦"
+    match: '^CREW SURVIVED: .*\| players=(?:[4-9]|\d{2,})$'
+
+  - name: "Lone Wolf"
+    description: "Come back alive from 10 days alone."
+    icon: "🐺"
+    match: '^CREW SURVIVED: .*\| players=1$'
+    count: 10
+
+  - name: "Total Loss"
+    description: "Lose the whole crew in a single day."
+    icon: "🪦"
+    hidden: true
+    match: '^CREW WIPED: '
+
+  - name: "Veteran"
+    description: "Work 30 days in a single run."
+    icon: "🎖️"
+    max: '^DAYS SPENT: n=(\d+)'
+    count: 30
+

@@ -1,0 +1,378 @@
+game:
+  name: "Project Zomboid"
+  aliases: ["Zomboid", "PZ"]
+  description: "Needs the Ludodex Logger mod (Lua, build 42), enabled in the save's mod list."
+  mod: "LudodexLogger-PZ.zip"
+  log: "~/Zomboid/Lua/ludodex.log (written by the Ludodex Logger mod)"
+  log_paths:
+    - "~/Zomboid/Lua/ludodex.log"
+    - "~/.var/app/*/data/Zomboid/Lua/ludodex.log"
+    - "{prefix}/drive_c/users/*/Zomboid/Lua/ludodex.log"
+
+# Project Zomboid achievements for Ludodex ("Achievements" module).
+#
+# The GOG and Steam versions have no achievements. Requires the Ludodex Logger mod
+# (LudodexLogger-PZ.zip → ~/Zomboid/mods/LudodexLogger), enabled for the save.
+# It appends to ~/Zomboid/Lua/ludodex.log; when a game is loaded, the character's
+# current state (days, kills, skills) is replayed once.
+# Counters are per character: "survive 30 days" means one character lasting 30 days.
+#
+# Log vocabulary:
+#   LUDODEX LOGGER READY: version=<v>
+#   NEW CHARACTER: profession=<id>
+#   GAME STARTED: profession=<id> | days=<n> | kills=<n> | world=<save> | version=<v>
+#   DAYS SURVIVED: n=<days> | kills=<n> | profession=<id>
+#   ZOMBIE KILLS: n=<n>
+#   PERK LEVEL: <perk> = <level>
+#   INFECTED
+#   VEHICLE ENTERED: Base.<script> | driver=yes|no
+#   POWER OFF: days=<n>
+#   PLAYER DIED: days=<n> | kills=<n> | profession=<id> | infected=yes|no
+#
+# Perk ids: Woodwork (Carpentry), MetalWelding (Metalworking), Doctor (First Aid),
+# Electricity, PlantScavenging (Foraging), Lightfoot, Blunt (Long Blunt), Husbandry
+# (Animal Care), FlintKnapping, Carving, Masonry, Pottery, Glassmaking, Blacksmith,
+# Butchering, Tracking...
+# Professions (build 42): burgerflipper burglar carpenter chef constructionworker doctor
+# electrician engineer farmer fireofficer fisherman fitnessinstructor lumberjack mechanics
+# metalworker nurse parkranger policeofficer rancher repairman securityguard smither
+# tailor unemployed veteran
+
+achievements:
+
+# ==========================================================
+# SURVIVAL
+# ==========================================================
+
+  - name: "First Night"
+    description: "Survive your first day."
+    icon: "🌙"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 1
+
+  - name: "Still Breathing"
+    description: "Survive 3 days."
+    icon: "🫁"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 3
+
+  - name: "One Week Later"
+    description: "Survive 7 days."
+    icon: "📅"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 7
+
+  - name: "Fortnight of the Dead"
+    description: "Survive 14 days."
+    icon: "🗓️"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 14
+
+  - name: "A Month in Knox County"
+    description: "Survive 30 days."
+    icon: "🏚️"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 30
+
+  - name: "Two Months Gone"
+    description: "Survive 60 days."
+    icon: "🌾"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 60
+
+  - name: "Centurion"
+    description: "Survive 100 days."
+    icon: "💯"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 100
+
+  - name: "Half a Year"
+    description: "Survive 182 days."
+    icon: "🍂"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 182
+
+  - name: "One Year Later"
+    description: "Survive a whole year."
+    icon: "🎆"
+    max: '^DAYS SURVIVED: n=(\d+)'
+    count: 365
+
+  - name: "Lights Out"
+    description: "Live to see the power grid shut down."
+    icon: "💡"
+    match: '^POWER OFF'
+
+  - name: "Pacifist"
+    description: "Survive 7 days without killing a single zombie."
+    icon: "🕊️"
+    hidden: true
+    match: '^DAYS SURVIVED: n=(?:[7-9]|\d{2,}) \| kills=0 '
+
+# ==========================================================
+# PROFESSIONS
+# ==========================================================
+
+  - name: "Nobody Special"
+    description: "Survive 30 days as an unemployed survivor."
+    icon: "🧢"
+    match: '^DAYS SURVIVED: n=(?:[4-9]\d|3[0-9]|\d{3,}) \|.*profession=unemployed$'
+
+  - name: "Would You Like Fries With That?"
+    description: "Survive 30 days as a burger flipper."
+    icon: "🍔"
+    match: '^DAYS SURVIVED: n=(?:[4-9]\d|3[0-9]|\d{3,}) \|.*profession=burgerflipper$'
+
+  - name: "Career Change"
+    description: "Survive a week with 5 different professions."
+    icon: "💼"
+    distinct: '^DAYS SURVIVED: n=(?:[7-9]|\d{2,}) \|.*profession=(\w+)$'
+    count: 5
+
+  - name: "Every Job in Kentucky"
+    description: "Survive a week with every one of the 25 professions."
+    icon: "🏅"
+    hidden: true
+    distinct: '^DAYS SURVIVED: n=(?:[7-9]|\d{2,}) \|.*profession=(\w+)$'
+    count: 25
+
+# ==========================================================
+# ZOMBIES
+# ==========================================================
+
+  - name: "First Blood"
+    description: "Kill your first zombie."
+    icon: "🩸"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 1
+
+  - name: "Getting the Hang of It"
+    description: "Kill 10 zombies with one character."
+    icon: "🪓"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 10
+
+  - name: "Zombie Hunter"
+    description: "Kill 50 zombies with one character."
+    icon: "🔪"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 50
+
+  - name: "Centuple"
+    description: "Kill 100 zombies with one character."
+    icon: "⚔️"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 100
+
+  - name: "Horde Breaker"
+    description: "Kill 500 zombies with one character."
+    icon: "🧟"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 500
+
+  - name: "Thinning the Herd"
+    description: "Kill 1,000 zombies with one character."
+    icon: "💀"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 1000
+
+  - name: "Knox Event Survivor"
+    description: "Kill 5,000 zombies with one character."
+    icon: "☣️"
+    max: '^ZOMBIE KILLS: n=(\d+)'
+    count: 5000
+
+# ==========================================================
+# SKILLS
+# ==========================================================
+
+  - name: "Fast Learner"
+    description: "Reach level 5 in any skill."
+    icon: "📘"
+    match: '^PERK LEVEL: (?!Strength|Fitness)\w+ = (?:[5-9]|10)$'
+
+  - name: "Jack of All Trades"
+    description: "Reach level 5 in 10 different skills."
+    icon: "🧰"
+    distinct: '^PERK LEVEL: (?!Strength|Fitness)(\w+) = (?:[5-9]|10)$'
+    count: 10
+
+  - name: "Master of One"
+    description: "Reach level 10 in any skill."
+    icon: "🎓"
+    match: '^PERK LEVEL: (?!Strength|Fitness)\w+ = 10$'
+
+  - name: "Master Carpenter"
+    description: "Reach level 10 in Carpentry."
+    icon: "🔨"
+    match: '^PERK LEVEL: Woodwork = 10$'
+
+  - name: "Chef's Kiss"
+    description: "Reach level 10 in Cooking."
+    icon: "🍳"
+    match: '^PERK LEVEL: Cooking = 10$'
+
+  - name: "Green Thumb"
+    description: "Reach level 10 in Farming."
+    icon: "🥕"
+    match: '^PERK LEVEL: Farming = 10$'
+
+  - name: "Field Medic"
+    description: "Reach level 10 in First Aid."
+    icon: "🩹"
+    match: '^PERK LEVEL: Doctor = 10$'
+
+  - name: "Live Wire"
+    description: "Reach level 10 in Electrical."
+    icon: "⚡"
+    match: '^PERK LEVEL: Electricity = 10$'
+
+  - name: "Welder"
+    description: "Reach level 10 in Metalworking."
+    icon: "🔥"
+    match: '^PERK LEVEL: MetalWelding = 10$'
+
+  - name: "Grease Monkey"
+    description: "Reach level 10 in Mechanics."
+    icon: "🔧"
+    match: '^PERK LEVEL: Mechanics = 10$'
+
+  - name: "Seamstress"
+    description: "Reach level 10 in Tailoring."
+    icon: "🧵"
+    match: '^PERK LEVEL: Tailoring = 10$'
+
+  - name: "Dead Eye"
+    description: "Reach level 10 in Aiming."
+    icon: "🎯"
+    match: '^PERK LEVEL: Aiming = 10$'
+
+  - name: "Forager"
+    description: "Reach level 10 in Foraging."
+    icon: "🍄"
+    match: '^PERK LEVEL: PlantScavenging = 10$'
+
+  - name: "Gone Fishing"
+    description: "Reach level 10 in Fishing."
+    icon: "🎣"
+    match: '^PERK LEVEL: Fishing = 10$'
+
+  - name: "Trapper"
+    description: "Reach level 10 in Trapping."
+    icon: "🪤"
+    match: '^PERK LEVEL: Trapping = 10$'
+
+  - name: "Ghost"
+    description: "Reach level 10 in Sneaking."
+    icon: "🥷"
+    match: '^PERK LEVEL: Sneak = 10$'
+
+  - name: "Light on Your Feet"
+    description: "Reach level 10 in Lightfooted."
+    icon: "🦶"
+    match: '^PERK LEVEL: Lightfoot = 10$'
+
+  - name: "Nimble"
+    description: "Reach level 10 in Nimble."
+    icon: "🤸"
+    match: '^PERK LEVEL: Nimble = 10$'
+
+  - name: "Marathon Runner"
+    description: "Reach level 10 in Sprinting."
+    icon: "🏃"
+    match: '^PERK LEVEL: Sprinting = 10$'
+
+  - name: "Smith of Knox"
+    description: "Reach level 10 in Blacksmithing."
+    icon: "⚒️"
+    match: '^PERK LEVEL: Blacksmith = 10$'
+
+  - name: "Old MacDonald"
+    description: "Reach level 10 in Animal Care."
+    icon: "🐄"
+    match: '^PERK LEVEL: Husbandry = 10$'
+
+  - name: "Peak Physique"
+    description: "Reach level 10 in both Strength and Fitness."
+    icon: "💪"
+    all: ['^PERK LEVEL: Strength = 10$', '^PERK LEVEL: Fitness = 10$']
+
+# ==========================================================
+# VEHICLES
+# ==========================================================
+
+  - name: "Hotwired"
+    description: "Get behind the wheel of a car."
+    icon: "🚗"
+    match: '^VEHICLE ENTERED: .*\| driver=yes'
+
+  - name: "Car Collector"
+    description: "Sit in 10 different kinds of vehicles."
+    icon: "🚙"
+    distinct: '^VEHICLE ENTERED: (\S+)'
+    count: 10
+
+  - name: "To Protect and Serve"
+    description: "Drive a police or sheriff car."
+    icon: "🚓"
+    match: '^VEHICLE ENTERED: Base\.\w*(?:Police|PD|Sheriff|KST|WestPoint|LouisvilleCounty)\w* \| driver=yes'
+
+  - name: "Code Red"
+    description: "Drive a fire truck."
+    icon: "🚒"
+    match: '^VEHICLE ENTERED: Base\.\w*LightsFire \| driver=yes'
+
+  - name: "Nee-Naw"
+    description: "Drive an ambulance."
+    icon: "🚑"
+    match: '^VEHICLE ENTERED: Base\.VanAmbulance \| driver=yes'
+
+  - name: "Need for Speed"
+    description: "Drive a sports car or a race car."
+    icon: "🏎️"
+    match: '^VEHICLE ENTERED: Base\.(?:SportsCar\w*|RaceCar\d+) \| driver=yes'
+
+  - name: "Overdue Books"
+    description: "Find the mobile library van."
+    icon: "📚"
+    hidden: true
+    match: '^VEHICLE ENTERED: Base\.StepVan_MobileLibrary '
+
+  - name: "Spiffo's Delivery"
+    description: "Find a Spiffo's van."
+    icon: "🦝"
+    hidden: true
+    match: '^VEHICLE ENTERED: Base\.VanSpiffo '
+
+# ==========================================================
+# DEATH
+# ==========================================================
+
+  - name: "This Is How You Died"
+    description: "Die for the first time."
+    icon: "⚰️"
+    match: '^PLAYER DIED'
+
+  - name: "Bitten"
+    description: "Get infected by the Knox virus."
+    icon: "🦷"
+    match: '^INFECTED'
+
+  - name: "Didn't Last the Day"
+    description: "Die on your first day."
+    icon: "⏱️"
+    hidden: true
+    match: '^PLAYER DIED: days=0 '
+
+  - name: "Old Age"
+    description: "Die of something other than the infection after surviving 30 days."
+    icon: "🪦"
+    hidden: true
+    match: '^PLAYER DIED: days=(?:[4-9]\d|3[0-9]|\d{3,}) \|.*infected=no'
+
+  - name: "Groundhog Day"
+    description: "Die 10 times."
+    icon: "🔁"
+    hidden: true
+    match: '^PLAYER DIED'
+    count: 10
