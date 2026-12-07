@@ -359,10 +359,10 @@ achievements:
     match: 'VAR: CompletionTime = (?:\d{1,4}|10[0-7]\d\d)(?:\.\d+)?$'
 
   - name: "Speed Fisher"
-    description: "Finish the game in under 1 hour (in-game time)."
+    description: "Finish the game in under 1 hour 30 (in-game time)."
     icon: "⚡"
     hidden: true
-    match: 'VAR: CompletionTime = (?:\d{1,3}|[12]\d{3}|3[0-5]\d\d)(?:\.\d+)?$'
+    match: 'VAR: CompletionTime = (?:\d{1,3}|[1-4]\d{3}|5[0-3]\d\d)(?:\.\d+)?$'
 
   - name: "Untouchable"
     description: "Finish a new game without dying."
