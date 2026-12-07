@@ -91,12 +91,6 @@ achievements:
     match: 'VAR: Tacklebox_WearingTradOutfit = True'
     requires: [the-big-catch]
 
-  - name: "Statue of Limitations"
-    description: "Solve the statue in the cave of Bomb Bird Bay."
-    icon: "🗿"
-    hidden: true
-    match: 'VAR: Tacklebox_MortarLevelCaveStatueTracker = True'
-
   - name: "Open Sesame"
     description: "Open the door near the Black Tower that asks for every coin."
     icon: "🔓"
@@ -232,12 +226,6 @@ achievements:
     description: "Collect every coin (696)."
     icon: "🤑"
     any: ['^ALL COINS COLLECTED', '^COINS COLLECTED: n=696/']
-
-  - name: "Rainy Day Fund"
-    description: "Have 200 coins in your wallet at once."
-    icon: "🐷"
-    max: '^WALLET: n=(\d+)'
-    count: 200
 
   - name: "Pocket Change"
     description: "Collect all 41 coins' worth in the Training Grounds."
