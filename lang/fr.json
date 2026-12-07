@@ -726,5 +726,7 @@
   "{n} h ago": "il y a {n} h",
   "yesterday": "hier",
   "{n} days ago": "il y a {n} jours",
-  "{n} months ago": "il y a {n} mois"
+  "{n} months ago": "il y a {n} mois",
+  "Fetch achievements": "Récupérer les succès",
+  "This game has no achievements": "Ce jeu n'a pas de succès"
 }

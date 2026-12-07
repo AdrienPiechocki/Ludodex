@@ -218,16 +218,24 @@ def module_enabled(con, name):
 
 
 def has_achievements(con, g):
-    """Vrai si CE jeu a au moins un succès enregistré dans la base.
+    """Vrai si CE jeu a des succès à montrer : suivi configuré ou succès enregistrés.
 
-    Quatre tables peuvent en porter : `achievements` (suivi local par YAML),
-    `ra_achievements` (lien RetroAchievements), `steam_achievements` et
-    `gog_achievements` (caches Steam et GOG téléchargés). Les réglages qui coupent une source ne sont pas
-    consultés : la question est « la base en contient-elle ? », pas « la page
-    Succès les montre-t-elle ? »."""
+    Un suivi YAML (custom ou pack communautaire) ou un lien RetroAchievements
+    suffit, même sans aucune progression encore : la page Succès liste le jeu dès
+    que son suivi existe, le lien de la fiche doit donc y mener aussi. Sinon, quatre
+    tables peuvent en porter : `achievements` (état du suivi local),
+    `ra_achievements`, `steam_achievements` et `gog_achievements` (caches
+    téléchargés). Les réglages qui coupent une source ne sont pas consultés : la
+    question est « la base en contient-elle ? », pas « la page Succès les
+    montre-t-elle ? »."""
+    gid = g["id"]
+    if get_setting(con, f"tracker_yaml_{gid}") and get_setting(con, f"tracker_log_{gid}"):
+        return True
+    if get_setting(con, f"ra_game_{gid}").isdigit():
+        return True
     for table in ("achievements", "ra_achievements", "steam_achievements", "gog_achievements"):
         if con.execute(f"SELECT 1 FROM {table} WHERE game_id=? LIMIT 1",
-                       (g["id"],)).fetchone():
+                       (gid,)).fetchone():
             return True
     return False
 

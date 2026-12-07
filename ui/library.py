@@ -1122,8 +1122,14 @@ class LibraryMixin:
             icon("document-open-recent-symbolic", tr("Retrospective"), lambda *_: self._goto_retro_game(g, win))
         if P.module_enabled(self.con, "notes"):
             icon("document-edit-symbolic", tr("Notes"), lambda *_: self._goto_note_game(gid, win))
-        if P.module_enabled(self.con, "achievements") and P.has_achievements(self.con, g):
-            icon("starred-symbolic", tr("Achievements"), lambda *_: self._goto_ach_game(gid, win))
+        if P.module_enabled(self.con, "achievements"):
+            if P.has_achievements(self.con, g):
+                icon("starred-symbolic", tr("Achievements"), lambda *_: self._goto_ach_game(gid, win))
+            elif P.remote_achievement_source(self.con, g):
+                # Jeu Steam/GOG que la synchro globale a laissé de côté (ni installé,
+                # ni joué) : ses succès se téléchargent ici, à la demande.
+                icon("starred-symbolic", tr("Fetch achievements"),
+                     lambda b: self._fetch_ach_game(gid, win, b))
         # Un seul bouton destructeur à l'emplacement, jamais les deux. La source
         # qui sait RETIRER LES FICHIERS l'emporte : « Désinstaller », c'est
         # `uninstall_command` qui tranche, pour Steam, Flatpak, Lutris et Heroic. Partout
@@ -1372,6 +1378,30 @@ class LibraryMixin:
             self._flush_note()
             self._show_note(gid)  # jeu masqué par la bibliothèque : l'éditeur s'ouvre quand même
         self.stack.set_visible_child_name("notes")
+
+    def _fetch_ach_game(self, gid, win, btn):
+        """Télécharge les succès Steam/GOG du jeu puis ouvre sa page Succès."""
+        btn.set_sensitive(False)
+        self.toasts.add_toast(Adw.Toast.new(tr("Fetching…")))
+
+        def work():
+            try:
+                con = P.db()
+                n = P.fetch_remote_achievements(con, gid)
+                con.close()
+                msg = "" if n else tr("This game has no achievements")
+            except Exception as e:
+                n, msg = 0, tr("Failed: {e}", e=e)
+            GLib.idle_add(done, n, msg)
+
+        def done(n, msg):
+            btn.set_sensitive(True)
+            if msg:
+                self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
+            if n:
+                self._goto_ach_game(gid, win)
+            return False
+        threading.Thread(target=work, daemon=True).start()
 
     def _goto_ach_game(self, gid, win):
         """Succès du même acquis : recherche vidée, liste remplie, ligne sélectionnée."""

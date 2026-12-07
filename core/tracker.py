@@ -193,6 +193,37 @@ def achievement_games(con):
                   key=lambda t: t[1].lower())
 
 
+def remote_achievement_source(con, g):
+    """'steam' ou 'gog' si les succès de ce jeu peuvent être téléchargés à la demande, sinon None.
+
+    La synchro globale ignore les jeux ni installés ni joués (Steam) ou ni entamés
+    (GOG) pour ne pas remplir la page Succès ; la fiche du jeu permet quand même
+    d'aller les chercher pour UN jeu précis. Il faut la source activée et ses
+    identifiants renseignés : sinon le bouton mènerait à une erreur certaine."""
+    from .steam import steam_enabled, steam_api_key, steam_id64, steam_appid_of
+    from .gog import gog_enabled, gog_logged_in, gog_product_id
+    if g["source"] == "steam" and steam_appid_of(g) is not None:
+        if steam_enabled(con) and steam_api_key(con) and steam_id64(con):
+            return "steam"
+    elif gog_product_id(g) is not None:
+        if gog_enabled(con) and gog_logged_in(con):
+            return "gog"
+    return None
+
+
+def fetch_remote_achievements(con, gid):
+    """Télécharge et enregistre les succès Steam/GOG d'un jeu ; renvoie leur nombre (0 : aucun)."""
+    from .steam import sync_steam_game
+    from .gog import sync_gog_game
+    g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+    src = remote_achievement_source(con, g) if g is not None else None
+    if src == "steam":
+        return sync_steam_game(con, gid)
+    if src == "gog":
+        return sync_gog_game(con, gid)
+    return 0
+
+
 # ---------- tri et filtre de la liste des jeux (volet gauche des succès) ----------
 # L'ordre de la tuple EST l'ordre du menu (les libellés la suivent, index pour
 # index) : « name » (le tri par défaut) ouvre la liste à l'indice 0
