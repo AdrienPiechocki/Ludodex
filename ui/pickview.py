@@ -460,10 +460,10 @@ class PickViewMixin:
             for cid in self.pick_col_selected:
                 allowed |= P.collection_game_ids(self.con, cid)
         now = time.time()
-        sql = "SELECT * FROM games"
+        sql = "SELECT * FROM games WHERE removed=0"
         sc = P.source_cond(self.con)
         if sc:
-            sql += " WHERE " + sc
+            sql += " AND " + sc
         pool = [(g, P.weight(g, minutes, mood, now, self.mood_mode, include_not_installed, exclude))
                 for g in self.con.execute(sql)]
         pool = [(g, w) for g, w in pool if allowed is None or g["id"] in allowed]

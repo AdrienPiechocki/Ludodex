@@ -339,7 +339,7 @@ def mood_options(con, include_owned=False):
     Par défaut, seuls les jeux installés comptent ; `include_owned=True` ajoute les
     tags des jeux possédés non installés (cohérent avec l'option de tirage)."""
     user, store, shown = set(), set(), {}
-    sql = "SELECT tags, store_tags FROM games WHERE hidden=0"
+    sql = "SELECT tags, store_tags FROM games WHERE hidden=0 AND removed=0"
     if not include_owned:
         sql += " AND installed=1"
     cond = source_cond(con)

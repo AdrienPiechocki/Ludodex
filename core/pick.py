@@ -44,7 +44,7 @@ def tags_summary(inclus, exclus):
 
 
 def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None):
-    if g["hidden"] or (not g["installed"] and not include_not_installed):
+    if g["hidden"] or g["removed"] or (not g["installed"] and not include_not_installed):
         return 0
     w = STATUS_WEIGHT.get(g["status"], 0)
     if w == 0:

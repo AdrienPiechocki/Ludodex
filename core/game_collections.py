@@ -17,7 +17,7 @@ def _auto_rows(con, src, alias=""):
     """[(id, hidden, installed)] des jeux d'une collection automatique : une plateforme, ou une nature
     (démos d'après le nom, accès anticipé d'après le magasin). Les plateformes désactivées sont exclues."""
     cond = source_cond(con)
-    where = f" AND {cond}" if cond else ""
+    where = " AND removed=0" + (f" AND {cond}" if cond else "")  # jeux retirés : hors bibliothèque
     if src == "demo":
         return [(r["id"], r["hidden"], r["installed"]) for r in
                 con.execute(f"SELECT id, name, hidden, installed FROM games WHERE 1{where}") if is_demo(r["name"])]
@@ -42,7 +42,7 @@ def collection_count(con, c, include_hidden=False, include_not_installed=True):
     if c["kind"] == "auto":
         return sum(1 for _i, hid, inst in _auto_rows(con, c["auto_source"])
                    if (include_hidden or not hid) and (include_not_installed or inst))
-    where = "cg.collection_id=?" + ("" if include_hidden else " AND g.hidden=0") \
+    where = "cg.collection_id=? AND g.removed=0" + ("" if include_hidden else " AND g.hidden=0") \
             + ("" if include_not_installed else " AND g.installed=1")
     cond = source_cond(con, "g")  # plateformes désactivées : leurs jeux n'apparaissent pas non plus
     if cond:
@@ -125,7 +125,8 @@ def collection_game_ids(con, cid):
     c = _collection_row(con, cid)
     if c and c["kind"] == "auto":
         return {i for i, _h, _n in _auto_rows(con, c["auto_source"])}
-    return {r["game_id"] for r in con.execute("SELECT game_id FROM collection_games WHERE collection_id=?", (cid,))}
+    return {r["game_id"] for r in con.execute("SELECT cg.game_id FROM collection_games cg JOIN games g "
+                                              "ON g.id = cg.game_id WHERE cg.collection_id=? AND g.removed=0", (cid,))}
 
 def set_game_collections(con, gid, cids):
     for cid in cids:

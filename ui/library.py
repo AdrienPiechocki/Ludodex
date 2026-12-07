@@ -468,7 +468,7 @@ class LibraryMixin:
         `sans_installe` : la page Notes garde les jeux non installés quel que soit le
         réglage de la bibliothèque — une note ne se perd pas à cause d'un désinstall.
         Les MASQUÉS restent filtrés partout : cachés volontairement, cas différent."""
-        conds = []
+        conds = ["removed=0"]   # supprimé = hors bibliothèque, mais gardé pour la rétro et les succès
         if not self.show_hidden:
             conds.append("hidden=0")
         if not sans_installe and not self.show_not_installed:
@@ -476,8 +476,6 @@ class LibraryMixin:
         sc = P.source_cond(self.con)
         if sc:
             conds.append(sc)
-        if not conds:
-            return ""
         return "WHERE " + " AND ".join(conds) + (" " if trailing else "")
 
     def _build_lib(self):
@@ -1462,7 +1460,7 @@ class LibraryMixin:
         if not g:
             return
         dlg = Adw.AlertDialog(heading=tr("Delete “{name}”?", name=g["name"]),
-                              body=tr("Its sessions, notes and achievements go with it."))
+                              body=tr("It leaves the library; its sessions, notes and achievements stay in the retrospective and achievements."))
         dlg.add_response("cancel", tr("Cancel"))
         dlg.add_response("delete", tr("Delete"))
         dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)

@@ -38,9 +38,13 @@ def test_set_note_writes_first_note_and_label():
     assert P.note_label({"title": "Carte"}, 0) == "Carte"
 
 
-def test_deleting_game_removes_its_notes():
+def test_deleting_game_keeps_its_history():
+    """Supprimer retire de la bibliothèque, mais notes et sessions restent (rétro, succès)."""
     con = P.db()
     gid = _game(con, "notes-del")
     P.add_note(con, gid, body="z")
-    P.delete_game(con, gid)
-    assert con.execute("SELECT COUNT(*) FROM game_notes WHERE game_id=?", (gid,)).fetchone()[0] == 0
+    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 4600, 60)", (gid,))
+    assert P.delete_game(con, gid)
+    assert con.execute("SELECT removed FROM games WHERE id=?", (gid,)).fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM game_notes WHERE game_id=?", (gid,)).fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM sessions WHERE game_id=?", (gid,)).fetchone()[0] == 1

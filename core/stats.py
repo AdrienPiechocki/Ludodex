@@ -518,7 +518,7 @@ def year_text(con, now=None):
 def auto_tidy(con):
     """Rangement automatique : un jeu 'en_cours' inactif depuis PAUSE_AFTER_DAYS passe en 'pause'."""
     limit = int(time.time()) - PAUSE_AFTER_DAYS * 86400
-    rows = con.execute("SELECT id, name FROM games WHERE status='en_cours' AND last_played > 0 AND last_played < ?",
+    rows = con.execute("SELECT id, name FROM games WHERE status='en_cours' AND removed=0 AND last_played > 0 AND last_played < ?",
                        (limit,)).fetchall()
     for r in rows:
         con.execute("UPDATE games SET status='pause' WHERE id=?", (r["id"],))

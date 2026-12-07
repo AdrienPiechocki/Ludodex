@@ -131,7 +131,7 @@ def main():
     lg.add_argument("code", nargs="?", choices=[c for c, _ in available()])
     sub.add_parser("stats")
     sub.add_parser("backfill")
-    for nm in ("hide", "unhide"):
+    for nm in ("hide", "unhide", "restore"):  # restore : remet dans la bibliothèque un jeu supprimé
         sub.add_parser(nm).add_argument("name")
     col = sub.add_parser("col")  # collections : col <action> <nom> [extra]
     col.add_argument("action", choices=["list", "add", "rename", "del", "show", "add-game", "remove-game"])
@@ -254,11 +254,20 @@ def main():
         con.execute("UPDATE games SET hidden=? WHERE id=?", (int(args.cmd == "hide"), g["id"]))
         con.commit()
         print(tr("hidden: " if args.cmd == "hide" else "unhidden: ") + g["name"])
+    elif args.cmd == "restore":
+        rows = con.execute("SELECT * FROM games WHERE removed=1 AND name LIKE ?", (f"%{args.name}%",)).fetchall()
+        if len(rows) != 1:
+            raise SystemExit(tr("{n} results for '{frag}': ", n=len(rows), frag=args.name)
+                             + ", ".join(r["name"] for r in rows))
+        g = rows[0]
+        con.execute("UPDATE games SET removed=0 WHERE id=?", (g["id"],))
+        con.commit()
+        print(tr("restored: ") + g["name"])
     elif args.cmd == "covers" and args.status:
         print(tr("API key: {state} | folder: {folder}",
                                   state=tr("present") if sgdb_key() else tr("MISSING"), folder=covers_dir()))
         print(tr("IGDB (fallback): {state}", state=tr("present") if igdb_configured() else tr("MISSING")))
-        for g in con.execute("SELECT * FROM games WHERE 1=1"
+        for g in con.execute("SELECT * FROM games WHERE removed=0"
                              + ((" AND " + source_cond(con)) if source_cond(con) else "")
                              + " ORDER BY source, name"):
             f = cover_file(g)
@@ -416,7 +425,7 @@ def main():
             print(tr("added to “{col}”: {game}", col=c["name"], game=g["name"]) if args.action == "add-game"
                   else tr("removed from “{col}”: {game}", col=c["name"], game=g["name"]))
     elif args.cmd == "list":
-        q = "SELECT * FROM games" + ((" WHERE " + source_cond(con)) if source_cond(con) else "")
+        q = "SELECT * FROM games WHERE removed=0" + ((" AND " + source_cond(con)) if source_cond(con) else "")
         for g in con.execute(q + " ORDER BY status, name"):
             print(f"{g['status']:<10} {g['name']:<40} {g['tags']}  ({g['session_length']} min)")
     elif args.cmd == "tracker":

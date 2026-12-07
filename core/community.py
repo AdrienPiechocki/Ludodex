@@ -120,7 +120,7 @@ def pack_game(con, entry, selected=None):
     jeu renommé ne se reconnaît pas, mais c'est bien lui que l'utilisateur vise)."""
     if selected is not None and match_game([entry], selected) is not None:
         return selected
-    for g in con.execute("SELECT * FROM games WHERE hidden=0 ORDER BY installed DESC, "
+    for g in con.execute("SELECT * FROM games WHERE hidden=0 AND removed=0 ORDER BY installed DESC, "
                          "last_played DESC, playtime_min DESC"):
         if match_game([entry], g) is not None:
             return g
