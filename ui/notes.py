@@ -66,8 +66,14 @@ class NotesMixin:
                                            active=self._has_notes(),   # ON s'il y a des notes, sinon OFF
                                            tooltip_text=tr("Only games with a note"), valign=Gtk.Align.CENTER)
         self.notes_only.connect("toggled", self._on_notes_filter)
+        self.notes_installed = Gtk.ToggleButton(icon_name="drive-harddisk-symbolic",
+                                                active=P.get_setting(self.con, "notes_only_installed") == "1",
+                                                tooltip_text=tr("Only installed games"),
+                                                valign=Gtk.Align.CENTER)
+        self.notes_installed.connect("toggled", self._on_notes_installed_toggled)
         head = Gtk.Box(spacing=6, margin_top=8, margin_bottom=6, margin_start=12, margin_end=6)
         head.append(Gtk.Label(label=tr("Notes"), xalign=0, hexpand=True, css_classes=["heading"]))
+        head.append(self.notes_installed)
         head.append(self.notes_only)
 
         self.notes_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
@@ -806,7 +812,7 @@ class NotesMixin:
         """Jeux proposés : filtres bibliothèque SAUF non-installés (gardés), triés par nom."""
         rows = self.con.execute(
             "SELECT id, name, EXISTS (SELECT 1 FROM game_notes n WHERE n.game_id=games.id "
-            "AND TRIM(n.body) != '') AS has_note "
+            "AND TRIM(n.body) != '') AS has_note, installed "
             f"FROM games {self._lib_where(trailing=True, sans_installe=True)}"
             "ORDER BY name COLLATE NOCASE").fetchall()
         needle = self.notes_search.get_text().strip().casefold()
@@ -814,6 +820,8 @@ class NotesMixin:
             rows = [r for r in rows if needle in r["name"].casefold()]
         if self.notes_only.get_active():
             rows = [r for r in rows if r["has_note"]]
+        if self.notes_installed.get_active():
+            rows = [r for r in rows if r["installed"]]
         return rows
 
     def _fill_notes_list(self):
@@ -840,6 +848,10 @@ class NotesMixin:
         row._note_icon = icon
         row.add_suffix(icon)
         return row
+
+    def _on_notes_installed_toggled(self, btn):
+        P.set_setting(self.con, "notes_only_installed", "1" if btn.get_active() else "0")
+        self._on_notes_filter()
 
     def _on_notes_filter(self, *_):
         self._flush_note()  # une note en cours d'édition est enregistrée avant de filtrer
