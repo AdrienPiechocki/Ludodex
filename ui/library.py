@@ -1126,7 +1126,7 @@ class LibraryMixin:
             icon("starred-symbolic", tr("Achievements"), lambda *_: self._goto_ach_game(gid, win))
         # Un seul bouton destructeur à l'emplacement, jamais les deux. La source
         # qui sait RETIRER LES FICHIERS l'emporte : « Désinstaller », c'est
-        # `uninstall_command` qui tranche, pour Steam, Flatpak et Lutris. Partout
+        # `uninstall_command` qui tranche, pour Steam, Flatpak, Lutris et Heroic. Partout
         # ailleurs — jeu déjà retiré du disque, mais aussi ajouté à la main (custom)
         # ou installé sans désinstallation possible (RetroArch, itch) — la même
         # poubelle porte « Supprimer », qui ne retire que la FICHE.

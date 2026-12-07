@@ -616,36 +616,99 @@ def open_launcher(source):
 _LEG_CACHE = {}
 
 
+def _installed_ids(f):
+    """ext_id des jeux d'un `installed.json` Legendary/gogdl (frozenset vide si illisible).
+
+    Cache à la volée, indexé sur mtime+taille : ces fichiers ne bougent que pendant
+    une installation, et la question est posée pour chaque carte affichée."""
+    from .importers import parse_legendary  # import local : évite un cycle de chargement
+    try:
+        st = os.stat(f)
+    except OSError:
+        return frozenset()
+    key = (str(f), st.st_mtime_ns, st.st_size)
+    if key not in _LEG_CACHE:
+        try:
+            data = json.loads(pathlib.Path(f).read_text(encoding="utf-8", errors="ignore"))
+        except (OSError, ValueError):
+            data = []
+        _LEG_CACHE[key] = frozenset(g["ext_id"] for g in parse_legendary(data))
+    return _LEG_CACHE[key]
+
+
 def legendary_install_dir(ext):
     """Dossier de config de Legendary où `ext` figure comme INSTALLÉ, ou None.
 
     Deux pièges que cette recherche écarte :
     - Heroic garde sa config À PART de celle de Legendary autonome — sans
       `LEGENDARY_CONFIG_PATH`, le binaire ne verrait aucun des jeux de Heroic ;
-    - un jeu GOG n'est pas dans ces fichiers (c'est `gogdl` qui l'a installé, et ce
-      binaire n'a aucune commande `uninstall`) : `legendary uninstall 999` ne
-      retirerait rien, si ce n'est valider un bouton muet.
-
-    Cache à la volée, indexé sur mtime+taille : ces fichiers ne bougent que pendant
-    une installation, et la fonction est appelée pour chaque carte affichée."""
+    - un jeu GOG n'est pas dans ces fichiers (c'est `gogdl` qui l'a installé) :
+      `legendary uninstall 999` ne retirerait rien. Il passe par `heroic_gog_installed`."""
     ext = str(ext)
-    from .importers import parse_legendary  # import local : évite un cycle de chargement
     for d in platform.legendary_dirs():
-        f = d / "installed.json"
-        try:
-            st = os.stat(f)
-        except OSError:
-            continue
-        key = (str(f), st.st_mtime_ns, st.st_size)
-        if key not in _LEG_CACHE:
-            try:
-                data = json.loads(f.read_text(encoding="utf-8", errors="ignore"))
-            except (OSError, ValueError):
-                data = []
-            _LEG_CACHE[key] = frozenset(g["ext_id"] for g in parse_legendary(data))
-        if ext in _LEG_CACHE[key]:
+        if ext in _installed_ids(d / "installed.json"):
             return d
     return None
+
+
+def heroic_gog_installed(ext):
+    """`gog_store/installed.json` de Heroic où le jeu GOG `ext` figure comme installé, ou None."""
+    ext = str(ext)
+    for d in platform.heroic_dirs():
+        f = d / "gog_store" / "installed.json"
+        if ext in _installed_ids(f):
+            return f
+    return None
+
+
+# Binaires que Heroic embarque (Legendary, gogdl, nile) : ils ne sont pas dans le PATH.
+HEROIC_BIN_DIRS = ("/usr/lib/heroic-games-launcher/app.asar.unpacked/build/bin/x64/linux",  # paquet AUR
+                   "/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux")         # .deb / .rpm
+
+
+def _host_exec(path):
+    """True si `path` est un exécutable de l'HÔTE (le bac à sable ne voit pas son /usr)."""
+    if platform.in_flatpak():
+        try:
+            return subprocess.run(["flatpak-spawn", "--host", "test", "-x", path],
+                                  capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return os.access(path, os.X_OK)
+
+
+def legendary_bin():
+    """Commande Legendary : celle du PATH, sinon celle qu'embarque Heroic ; None sinon."""
+    if which_bin("legendary"):
+        return "legendary"
+    for d in HEROIC_BIN_DIRS:
+        if _host_exec(f"{d}/legendary"):
+            return f"{d}/legendary"
+    return None
+
+
+# Ce que fait Heroic lui-même pour désinstaller un jeu GOG — `gogdl` n'a pas de commande
+# de retrait : retirer le dossier d'installation, puis l'entrée de `gog_store/installed.json`.
+# Le préfixe Wine (sauvegardes des jeux Windows) reste, comme le laisse Heroic par défaut.
+# Garde : jamais `~` ni un dossier à moins de trois niveaux de la racine. Écriture atomique.
+HEROIC_GOG_UNINSTALL = (
+    "import json, os, shutil, sys\n"
+    "f, app = sys.argv[1], sys.argv[2]\n"
+    "with open(f, encoding='utf-8') as h:\n"
+    "    d = json.load(h)\n"
+    "garde, partis = [], []\n"
+    "for g in d.get('installed', []):\n"
+    "    (partis if g.get('appName') == app else garde).append(g)\n"
+    "for g in partis:\n"
+    "    p = os.path.realpath(g.get('install_path') or '')\n"
+    "    if os.path.isdir(p) and p != os.path.expanduser('~') and p.count(os.sep) >= 3:\n"
+    "        shutil.rmtree(p)\n"
+    "d['installed'] = garde\n"
+    "tmp = f + '.ludodex'\n"
+    "with open(tmp, 'w', encoding='utf-8') as h:\n"
+    "    json.dump(d, h, indent=2)\n"
+    "os.replace(tmp, f)\n"
+)
 
 
 # Ce que la fenêtre « Désinstaller » de Lutris exécute chez elle — seule voie de
@@ -701,8 +764,10 @@ def uninstall_command(g):
     RetroArch est écarté parce que `ext_id` est le chemin d'une ROM : ce fichier
     appartient à l'utilisateur, pas à Ludodex. itch n'a chez nous aucune commande
     de retrait documentée.
-    Heroic passe par `legendary uninstall`, à condition que le binaire soit là et
-    que ce soit LUI qui ait installé le jeu (voir `legendary_install_dir`)."""
+    - **Heroic** — un jeu Epic par `legendary uninstall` (le binaire du PATH ou celui
+      qu'embarque Heroic, avec SA config : voir `legendary_install_dir`) ; un jeu GOG
+      comme le fait Heroic, faute de commande dans `gogdl` (voir `HEROIC_GOG_UNINSTALL`),
+      par le python de l'hôte. Heroic ouvert ne le voit qu'à son prochain rafraîchissement."""
     try:
         src, ext = g["source"], g["ext_id"]
     except (IndexError, KeyError, TypeError):
@@ -731,9 +796,14 @@ def uninstall_command(g):
             if (platform.in_flatpak() or shutil.which("flatpak")) else None
     if src == "heroic":
         d = legendary_install_dir(ext)
-        if d is None or not which_bin("legendary"):
-            return None
-        return [f"LEGENDARY_CONFIG_PATH={d}", "legendary", "uninstall", str(ext)]
+        if d is not None:
+            leg = legendary_bin()
+            # `-y` est global (stdin fermé : la question attendrait un « y » qui ne vient pas) ;
+            # pas de désinstalleur Windows, que Heroic saute aussi sous Linux.
+            return [f"LEGENDARY_CONFIG_PATH={d}", leg, "-y", "uninstall", "--skip-uninstaller", str(ext)] if leg else None
+        f = heroic_gog_installed(ext)
+        if f is not None and (shutil.which("python3") or which_bin("python3")):
+            return ["python3", "-c", HEROIC_GOG_UNINSTALL, str(f), str(ext)]
     return None
 
 
