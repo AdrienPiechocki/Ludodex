@@ -156,16 +156,21 @@
   {
    "aliases": [],
    "author": "",
-   "count": 29,
-   "description": "",
-   "extras": [],
-   "hidden": 12,
+   "count": 94,
+   "description": "Vanilla advancements, plus 65 extra ones from the Ludodex Advancements datapack (Java 26.3): drop LudodexAdvancements.zip into saves/<world>/datapacks/.",
+   "extras": [
+    {
+     "path": "minecraft/LudodexAdvancements.zip",
+     "sha256": "9986aeb70f41ca6d4d6d8589ff03a6e506472070a75cc26e36ad446d584d9185"
+    }
+   ],
+   "hidden": 14,
    "id": "minecraft",
    "language": "",
    "log": "latest.log (chat announcements of advancements and challenges)",
-   "mod": "",
+   "mod": "LudodexAdvancements.zip",
    "name": "Minecraft",
-   "sha256": "b3a3ad46662c249c14a9b6c6c3568dc876291c9e5acb917a5348a4c6bf2ff987",
+   "sha256": "7db44e0392a702c32b052125583d3d4dedf085d032d45bae43ce4c177502e748",
    "url": "",
    "version": "",
    "yaml": "minecraft/minecraft-achievements.yaml"

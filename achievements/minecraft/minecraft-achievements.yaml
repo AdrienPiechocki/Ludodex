@@ -1,5 +1,7 @@
 game:
   name: "Minecraft"
+  description: "Vanilla advancements, plus 65 extra ones from the Ludodex Advancements datapack (Java 26.3): drop LudodexAdvancements.zip into saves/<world>/datapacks/."
+  mod: "LudodexAdvancements.zip"
   log: "latest.log (chat announcements of advancements and challenges)"
   log_paths:
     - "{game}/instances/*/minecraft/logs/latest.log"
@@ -14,6 +16,12 @@ game:
 # Format of the lines read from the log:
 #   System chat: <Player> has completed the challenge [<Achievement Name>]
 #   System chat: <Player> has completed the advancement [<Achievement Name>]
+#
+# The extra achievements at the end come from the Ludodex Advancements datapack
+# (LudodexAdvancements.zip, built by tools/minecraft_datapack.py, Java 26.3 only). They show up
+# in their own "Ludodex" advancement tab and are announced in chat like vanilla ones:
+#   <Player> has made the advancement [<Title>] | has reached the goal [...] | has completed the challenge [...]
+# Most are statistics checked every tick: progress made before the pack was added counts at once.
 #
 # Notes:
 # - Achievement names match the official English titles of Minecraft Java Edition.
@@ -225,3 +233,334 @@ achievements:
     match: '\[Sky.s the Limit\]'
     case_insensitive: true
     hidden: true
+
+
+  # ======================================================================
+  # LUDODEX ADVANCEMENTS DATAPACK (Java 26.3)
+  # ======================================================================
+  - name: "Rock Collector"
+    description: "Mine 1,000 stone."
+    icon: "⛏️"
+    match: 'has made the advancement \[Rock Collector\]$'
+
+  - name: "Quarry"
+    description: "Mine 10,000 stone."
+    icon: "⛏️"
+    match: 'has reached the goal \[Quarry\]$'
+
+  - name: "Deep Diver"
+    description: "Mine 1,000 deepslate."
+    icon: "⛏️"
+    match: 'has made the advancement \[Deep Diver\]$'
+
+  - name: "Lumberjack"
+    description: "Chop 256 logs of a single kind of wood."
+    icon: "⛏️"
+    match: 'has made the advancement \[Lumberjack\]$'
+
+  - name: "Diamond Hoarder"
+    description: "Pick up 64 diamonds."
+    icon: "⛏️"
+    match: 'has reached the goal \[Diamond Hoarder\]$'
+
+  - name: "Debris Diver"
+    description: "Mine 16 Ancient Debris."
+    icon: "⛏️"
+    match: 'has reached the goal \[Debris Diver\]$'
+
+  - name: "Worn Out"
+    description: "Wear out 5 iron pickaxes."
+    icon: "⛏️"
+    match: 'has made the advancement \[Worn Out\]$'
+
+  - name: "Rock Bottom"
+    description: "Reach the bottom of the Overworld (Y -60 or lower)."
+    icon: "⛏️"
+    match: 'has made the advancement \[Rock Bottom\]$'
+
+  - name: "Top of the World"
+    description: "Stand at the build limit of the Overworld (Y 319)."
+    icon: "⛏️"
+    match: 'has made the advancement \[Top of the World\]$'
+
+  - name: "Rambler"
+    description: "Walk 10 km."
+    icon: "🧭"
+    match: 'has made the advancement \[Rambler\]$'
+
+  - name: "Marathon"
+    description: "Walk 100 km."
+    icon: "🧭"
+    match: 'has reached the goal \[Marathon\]$'
+
+  - name: "Sprinter"
+    description: "Sprint 10 km."
+    icon: "🧭"
+    match: 'has made the advancement \[Sprinter\]$'
+
+  - name: "Swimmer"
+    description: "Swim 5 km."
+    icon: "🧭"
+    match: 'has made the advancement \[Swimmer\]$'
+
+  - name: "Sea Legs"
+    description: "Travel 10 km by boat."
+    icon: "🧭"
+    match: 'has made the advancement \[Sea Legs\]$'
+
+  - name: "Rail Rider"
+    description: "Travel 5 km by minecart."
+    icon: "🧭"
+    match: 'has made the advancement \[Rail Rider\]$'
+
+  - name: "Saddle Sore"
+    description: "Travel 10 km on horseback."
+    icon: "🧭"
+    match: 'has made the advancement \[Saddle Sore\]$'
+
+  - name: "Hog Wild"
+    description: "Ride a pig for 1 km."
+    icon: "🧭"
+    match: 'has made the advancement \[Hog Wild\]$'
+
+  - name: "Lava Surfer"
+    description: "Ride a strider for 1 km."
+    icon: "🧭"
+    match: 'has made the advancement \[Lava Surfer\]$'
+
+  - name: "Cloud Cruiser"
+    description: "Travel 1 km on a Happy Ghast."
+    icon: "🧭"
+    match: 'has made the advancement \[Cloud Cruiser\]$'
+
+  - name: "Deep Sea Rider"
+    description: "Travel 1 km on a nautilus."
+    icon: "🧭"
+    match: 'has made the advancement \[Deep Sea Rider\]$'
+
+  - name: "Frequent Flyer"
+    description: "Fly 100 km with an elytra."
+    icon: "🧭"
+    match: 'has completed the challenge \[Frequent Flyer\]$'
+
+  - name: "Zombie Slayer"
+    description: "Kill 100 zombies."
+    icon: "⚔️"
+    match: 'has made the advancement \[Zombie Slayer\]$'
+
+  - name: "Bone Breaker"
+    description: "Kill 100 skeletons."
+    icon: "⚔️"
+    match: 'has made the advancement \[Bone Breaker\]$'
+
+  - name: "Arachnophobia"
+    description: "Kill 100 spiders."
+    icon: "⚔️"
+    match: 'has made the advancement \[Arachnophobia\]$'
+
+  - name: "Bomb Squad"
+    description: "Kill 50 creepers."
+    icon: "⚔️"
+    match: 'has made the advancement \[Bomb Squad\]$'
+
+  - name: "Ender Hunter"
+    description: "Kill 50 endermen."
+    icon: "⚔️"
+    match: 'has made the advancement \[Ender Hunter\]$'
+
+  - name: "Monster Slayer"
+    description: "Kill 1,000 mobs."
+    icon: "⚔️"
+    match: 'has reached the goal \[Monster Slayer\]$'
+
+  - name: "Exterminator"
+    description: "Kill 5,000 mobs."
+    icon: "⚔️"
+    match: 'has completed the challenge \[Exterminator\]$'
+
+  - name: "Shield Wall"
+    description: "Block 1,000 damage with a shield."
+    icon: "⚔️"
+    match: 'has made the advancement \[Shield Wall\]$'
+
+  - name: "Monument Raider"
+    description: "Kill 3 Elder Guardians."
+    icon: "⚔️"
+    match: 'has reached the goal \[Monument Raider\]$'
+
+  - name: "Raid Breaker"
+    description: "Win 5 raids."
+    icon: "⚔️"
+    match: 'has reached the goal \[Raid Breaker\]$'
+
+  - name: "Wither Hunter"
+    description: "Kill the Wither 3 times."
+    icon: "⚔️"
+    match: 'has completed the challenge \[Wither Hunter\]$'
+
+  - name: "Dragon Farmer"
+    description: "Kill the Ender Dragon 3 times."
+    icon: "⚔️"
+    match: 'has completed the challenge \[Dragon Farmer\]$'
+
+  - name: "Silence"
+    description: "Kill a Warden."
+    icon: "⚔️"
+    match: 'has completed the challenge \[Silence\]$'
+    hidden: true
+
+  - name: "Settler"
+    description: "Play for 10 hours."
+    icon: "🏡"
+    match: 'has made the advancement \[Settler\]$'
+
+  - name: "Veteran"
+    description: "Play for 100 hours."
+    icon: "🏡"
+    match: 'has reached the goal \[Veteran\]$'
+
+  - name: "Survivor"
+    description: "Survive 7 Minecraft days without dying."
+    icon: "🏡"
+    match: 'has made the advancement \[Survivor\]$'
+
+  - name: "Iron Will"
+    description: "Survive 30 Minecraft days without dying."
+    icon: "🏡"
+    match: 'has completed the challenge \[Iron Will\]$'
+
+  - name: "Sleepyhead"
+    description: "Sleep in a bed 100 times."
+    icon: "🏡"
+    match: 'has made the advancement \[Sleepyhead\]$'
+
+  - name: "Hay Dreams"
+    description: "Sleep in a straw bed."
+    icon: "🏡"
+    match: 'has made the advancement \[Hay Dreams\]$'
+
+  - name: "Angler"
+    description: "Catch 100 fish."
+    icon: "🏡"
+    match: 'has made the advancement \[Angler\]$'
+
+  - name: "Master Angler"
+    description: "Catch 500 fish."
+    icon: "🏡"
+    match: 'has reached the goal \[Master Angler\]$'
+
+  - name: "Rancher"
+    description: "Breed 100 animals."
+    icon: "🏡"
+    match: 'has made the advancement \[Rancher\]$'
+
+  - name: "Haggler"
+    description: "Trade 100 times with villagers."
+    icon: "🏡"
+    match: 'has made the advancement \[Haggler\]$'
+
+  - name: "Tycoon"
+    description: "Trade 1,000 times with villagers."
+    icon: "🏡"
+    match: 'has reached the goal \[Tycoon\]$'
+
+  - name: "Spellbinder"
+    description: "Enchant 50 items."
+    icon: "🏡"
+    match: 'has made the advancement \[Spellbinder\]$'
+
+  - name: "Disc Jockey"
+    description: "Play 10 music discs in a jukebox."
+    icon: "🏡"
+    match: 'has made the advancement \[Disc Jockey\]$'
+
+  - name: "Cake Day"
+    description: "Eat 50 slices of cake."
+    icon: "🏡"
+    match: 'has made the advancement \[Cake Day\]$'
+
+  - name: "Bunny Hop"
+    description: "Jump 10,000 times."
+    icon: "🏡"
+    match: 'has made the advancement \[Bunny Hop\]$'
+
+  - name: "Respawn Regular"
+    description: "Die 50 times."
+    icon: "🏡"
+    match: 'has made the advancement \[Respawn Regular\]$'
+    hidden: true
+
+  - name: "Thirty Something"
+    description: "Reach experience level 30."
+    icon: "🎒"
+    match: 'has made the advancement \[Thirty Something\]$'
+
+  - name: "Centurion"
+    description: "Reach experience level 100."
+    icon: "🎒"
+    match: 'has completed the challenge \[Centurion\]$'
+
+  - name: "Mend Me"
+    description: "Obtain a Mending enchanted book."
+    icon: "🎒"
+    match: 'has made the advancement \[Mend Me\]$'
+
+  - name: "Pocket Dimension"
+    description: "Obtain a shulker box."
+    icon: "🎒"
+    match: 'has made the advancement \[Pocket Dimension\]$'
+
+  - name: "Netherite Toolbox"
+    description: "Have a netherite sword, pickaxe, axe, shovel and hoe in your inventory."
+    icon: "🎒"
+    match: 'has reached the goal \[Netherite Toolbox\]$'
+
+  - name: "Bottled Fury"
+    description: "Obtain Dragon's Breath."
+    icon: "🎒"
+    match: 'has made the advancement \[Bottled Fury\]$'
+
+  - name: "Core Memory"
+    description: "Obtain a Heavy Core."
+    icon: "🎒"
+    match: 'has made the advancement \[Core Memory\]$'
+
+  - name: "Conduit Power"
+    description: "Place a conduit."
+    icon: "🎒"
+    match: 'has made the advancement \[Conduit Power\]$'
+
+  - name: "Frosty"
+    description: "Build a snow golem."
+    icon: "🎒"
+    match: 'has made the advancement \[Frosty\]$'
+
+  - name: "Mansion Guest"
+    description: "Enter a Woodland Mansion."
+    icon: "🗺️"
+    match: 'has reached the goal \[Mansion Guest\]$'
+
+  - name: "Deep Dark Explorer"
+    description: "Enter an Ancient City."
+    icon: "🗺️"
+    match: 'has made the advancement \[Deep Dark Explorer\]$'
+
+  - name: "Monument Visitor"
+    description: "Enter an Ocean Monument."
+    icon: "🗺️"
+    match: 'has made the advancement \[Monument Visitor\]$'
+
+  - name: "Happy Camper"
+    description: "Find an abandoned camp."
+    icon: "🗺️"
+    match: 'has made the advancement \[Happy Camper\]$'
+
+  - name: "Village Hopper"
+    description: "Visit a plains, desert, savanna, snowy and taiga village."
+    icon: "🗺️"
+    match: 'has reached the goal \[Village Hopper\]$'
+
+  - name: "Tourist"
+    description: "Visit a desert pyramid, a jungle temple, an igloo, a pillager outpost, a shipwreck and a witch hut."
+    icon: "🗺️"
+    match: 'has reached the goal \[Tourist\]$'
