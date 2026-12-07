@@ -1,0 +1,377 @@
+game:
+  name: "The Big Catch: Tacklebox"
+  aliases: ["The Big Catch Tacklebox", "Big Catch Tacklebox", "Tacklebox"]
+  steam_appid: 2985610
+  description: "Needs the LudodexLogger-TBCT BepInEx 5 mod. Fish and places are named after the game's internal sub-zones (the game gives fish no names)."
+  mod: "LudodexLogger-TBCT.zip"
+  log: "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)"
+  log_paths:
+    - "{game}/BepInEx/ludodex.log"
+
+# The Big Catch: Tacklebox achievements for Ludodex ("Achievements" module).
+#
+# The game has no Steam achievements. Requires LudodexLogger-TBCT (BepInEx 5, Mono),
+# which polls the live SaveData and appends one line per change to ludodex.log.
+# When a save is loaded, its whole current state is replayed once, so progress
+# made before the mod was installed is picked up as soon as the save is loaded.
+#
+# Log vocabulary:
+#   LUDODEX LOGGER READY: version=<v> hooked=<n> missing=<n>
+#   CATALOG: fish=26 coins=696 areas=1
+#   SAVE LOADED: playtime=<min>min fish=<n>/26
+#   NEW GAME | NEW GAME PLUS
+#   FISH CAUGHT: <zone> | id=<asset> | area=<area> | n=<count>/26
+#   FISH CASHED IN: <zone> | id=<asset> | n=<count>/26
+#   ZONE FISH COMPLETE: <zone> | n=<count>
+#   ALL FISH CAUGHT: n=26
+#   COINS COLLECTED: n=<value>/696      (value of every coin ever picked up)
+#   ZONE COINS COMPLETE: <zone> | n=<value>
+#   ALL COINS COLLECTED: n=696
+#   WALLET: n=<coins currently owned>
+#   CHECKPOINT FOUND: <zone> | id=<asset> | n=<count>
+#   AREA VISITED: <area> | id=<asset> | n=<count>
+#   SHOP ITEM OWNED: <name> | id=<asset> | price=<p> | n=<count>/<total>
+#   VAR: <variable> = <value>          (saved bool/int variables; CompletionTime in seconds)
+#   GAME COMPLETED: playtime=<min>min fish=<n>/26 turnedin=<n> var=<name>
+#                                       (the game's completion flag is Tacklebox_GotTradOutfit)
+#   PLAYTIME: hours=<n>
+#   PLAYER DIED                         (health gone: damage, void falls, crushed, quicksand)
+#
+# Sub-zones: internal name, name in the community 100% guide
+# (steamcommunity.com/sharedfiles/filedetails/?id=3265241122), fish / coin value.
+# The match was made from fish counts and level features (seesaw, lily pads, bomb birds…).
+#   Intro                Training Grounds                    1 fish, 41 coins
+#   BaseKitIsland        Mountainside Towers                 1 fish, 24 coins
+#   BouncerIsland        Bouncy Barracks                     2 fish, 25 coins
+#   FossilIsland         Bone Outpost                        1 fish, 10 coins
+#   GrindArea            Two Forts (fish: 2 + the desert pit) 3 fish, 64 coins
+#   Mortar               Bomb Bird Bay                       2 fish, 87 coins
+#   SlipperyArea         Slippery Slopes                     2 fish, 83 coins
+#   SpringerBallIsland   Wheels of Fortune                   2 fish, 61 coins
+#   SwingingIsland       Twin Spires                         1 fish, 19 coins
+#   TetherPullIsland     The Cube                            1 fish, 19 coins
+#   TiltedTowers         Drowned Towers                      4 fish, 106 coins
+#   Tower                Ruined Ruins + The Garden           6 fish, 107 coins
+#   (10 coins worth 5, carried by the desert bomb birds, belong to no sub-zone.)
+
+achievements:
+
+# ==========================================================
+# STORY
+# ==========================================================
+
+  - name: "Rise and Shine"
+    description: "Wake Bail up."
+    icon: "🛏️"
+    match: 'VAR: TackleBox_Bail_HasAwoken = True'
+
+  - name: "First Catch"
+    description: "Catch your first fish."
+    icon: "🎣"
+    match: '^FISH CAUGHT: '
+
+  - name: "Graduation Day"
+    description: "Leave the training area with Bail."
+    icon: "🎓"
+    match: 'VAR: TackleBox_Bail_HasLeftTrainingArea = True'
+
+  - name: "Whistle While You Work"
+    description: "Get the whistle."
+    icon: "📯"
+    match: 'VAR: HasWhistle = True'
+
+  - name: "Cashing In"
+    description: "Hand in a fish to Bail."
+    icon: "🧺"
+    match: '^FISH CASHED IN: '
+
+  - name: "Frequent Flyer"
+    description: "Buy the fast travel item."
+    icon: "🗺️"
+    any: ['VAR: FastTravelItemIsOwned = True', 'SHOP ITEM OWNED: .*\| id=FastTrave']
+
+  - name: "Dressed for the Occasion"
+    description: "Wear the traditional outfit earned at the end of the game."
+    icon: "🎎"
+    match: 'VAR: Tacklebox_WearingTradOutfit = True'
+    requires: [the-big-catch]
+
+  - name: "Statue of Limitations"
+    description: "Solve the statue in the cave of Bomb Bird Bay."
+    icon: "🗿"
+    hidden: true
+    match: 'VAR: Tacklebox_MortarLevelCaveStatueTracker = True'
+
+  - name: "Open Sesame"
+    description: "Open the door near the Black Tower that asks for every coin."
+    icon: "🔓"
+    match: 'VAR: Tacklebox_HasOpenedVault = True'
+
+  - name: "The Big Catch"
+    description: "Finish the game."
+    icon: "🏆"
+    any: ['^GAME COMPLETED', 'VAR: Tacklebox_GotTradOutfit = True']
+
+  - name: "Once More, With Tackle"
+    description: "Start a New Game+."
+    icon: "🔁"
+    any: ['^NEW GAME PLUS', 'VAR: NewGamePlus = True']
+
+# ==========================================================
+# FISH
+# ==========================================================
+
+  - name: "Small Fry"
+    description: "Catch 5 different fish."
+    icon: "🐟"
+    distinct: '^FISH CAUGHT: .*\| id=(\S+)'
+    count: 5
+
+  - name: "School's In"
+    description: "Catch 10 different fish."
+    icon: "🐠"
+    distinct: '^FISH CAUGHT: .*\| id=(\S+)'
+    count: 10
+
+  - name: "Plenty of Fish"
+    description: "Catch 20 different fish."
+    icon: "🐡"
+    distinct: '^FISH CAUGHT: .*\| id=(\S+)'
+    count: 20
+
+  - name: "Gotta Catch 'Em All"
+    description: "Catch all 26 fish."
+    icon: "🦈"
+    any: ['^ALL FISH CAUGHT', '^FISH CAUGHT: .*\| n=26/']
+
+  - name: "Fishmonger"
+    description: "Hand in 10 fish."
+    icon: "🛒"
+    distinct: '^FISH CASHED IN: .*\| id=(\S+)'
+    count: 10
+
+  - name: "Clean Sweep"
+    description: "Hand in all 26 fish."
+    icon: "💯"
+    distinct: '^FISH CASHED IN: .*\| id=(\S+)'
+    count: 26
+
+  - name: "Seesaw Saga"
+    description: "Catch the fish of the Mountainside Towers."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: BaseKitIsland '
+
+  - name: "Bounce House"
+    description: "Catch all 2 fish of the Bouncy Barracks."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: BouncerIsland '
+
+  - name: "Living Fossil"
+    description: "Catch the fish of the Bone Outpost."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: FossilIsland '
+
+  - name: "Fort Knocks"
+    description: "Catch the 2 fish of the Two Forts and the one in the desert pit."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: GrindArea '
+
+  - name: "Bombs Away"
+    description: "Catch all 2 fish of Bomb Bird Bay."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: Mortar '
+
+  - name: "Slippery When Wet"
+    description: "Catch all 2 fish of the Slippery Slopes."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: SlipperyArea '
+
+  - name: "Wheel of Fortune"
+    description: "Catch all 2 fish of the Wheels of Fortune."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: SpringerBallIsland '
+
+  - name: "Swing Shift"
+    description: "Catch the fish of the Twin Spires."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: SwingingIsland '
+
+  - name: "Thinking Inside the Box"
+    description: "Catch the fish of the Cube."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: TetherPullIsland '
+
+  - name: "Drowned Treasure"
+    description: "Catch all 4 fish of the Drowned Towers."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: TiltedTowers '
+
+  - name: "Ruin Raider"
+    description: "Catch all 6 fish of the Ruined Ruins and the Garden."
+    icon: "🎏"
+    match: '^ZONE FISH COMPLETE: Tower '
+
+# ==========================================================
+# COINS
+# ==========================================================
+
+  - name: "Loose Change"
+    description: "Collect 100 coins' worth."
+    icon: "🪙"
+    max: '^COINS COLLECTED: n=(\d+)'
+    count: 100
+
+  - name: "Coin Purse"
+    description: "Collect 300 coins' worth."
+    icon: "👛"
+    max: '^COINS COLLECTED: n=(\d+)'
+    count: 300
+
+  - name: "Treasure Hoard"
+    description: "Collect 500 coins' worth."
+    icon: "💰"
+    max: '^COINS COLLECTED: n=(\d+)'
+    count: 500
+
+  - name: "Every Last Penny"
+    description: "Collect every coin (696)."
+    icon: "🤑"
+    any: ['^ALL COINS COLLECTED', '^COINS COLLECTED: n=696/']
+
+  - name: "Rainy Day Fund"
+    description: "Have 200 coins in your wallet at once."
+    icon: "🐷"
+    max: '^WALLET: n=(\d+)'
+    count: 200
+
+  - name: "Pocket Change"
+    description: "Collect all 41 coins' worth in the Training Grounds."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: Intro '
+
+  - name: "Seesaw Savings"
+    description: "Collect all 24 coins' worth in the Mountainside Towers."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: BaseKitIsland '
+
+  - name: "Bouncing Bucks"
+    description: "Collect all 25 coins' worth in the Bouncy Barracks."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: BouncerIsland '
+
+  - name: "Fossil Fuel"
+    description: "Collect all 10 coins' worth in the Bone Outpost."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: FossilIsland '
+
+  - name: "Fort Fortune"
+    description: "Collect all 64 coins' worth in the Two Forts."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: GrindArea '
+
+  - name: "Bomb Bird Bounty"
+    description: "Collect all 87 coins' worth in Bomb Bird Bay."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: Mortar '
+
+  - name: "Greased Palms"
+    description: "Collect all 83 coins' worth in the Slippery Slopes."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: SlipperyArea '
+
+  - name: "Spin to Win"
+    description: "Collect all 61 coins' worth in the Wheels of Fortune."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: SpringerBallIsland '
+
+  - name: "Swinging Savings"
+    description: "Collect all 19 coins' worth in the Twin Spires."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: SwingingIsland '
+
+  - name: "Cubic Currency"
+    description: "Collect all 19 coins' worth in the Cube."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: TetherPullIsland '
+
+  - name: "Sunken Treasure"
+    description: "Collect all 106 coins' worth in the Drowned Towers."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: TiltedTowers '
+
+  - name: "Ruins Riches"
+    description: "Collect all 107 coins' worth in the Ruined Ruins and the Garden."
+    icon: "✨"
+    match: '^ZONE COINS COMPLETE: Tower '
+
+# ==========================================================
+# EXPLORATION
+# ==========================================================
+
+  - name: "Zip It"
+    description: "Activate a zip ring."
+    icon: "⭕"
+    any: ['VAR: TackleBox_ZipRings_\S+ = True', 'VAR: TackleBox_StartArea_ZipRing = True']
+
+  - name: "Lord of the Rings"
+    description: "Activate all 21 zip rings."
+    icon: "💍"
+    distinct: 'VAR: (TackleBox_ZipRings_\S+) = True'
+    count: 21
+
+  - name: "Rest Stop"
+    description: "Find 5 checkpoints."
+    icon: "⛺"
+    distinct: '^CHECKPOINT FOUND: .*\| id=(\S+)'
+    count: 5
+
+  - name: "Seen It All"
+    description: "Find all 11 checkpoints."
+    icon: "🧭"
+    distinct: '^CHECKPOINT FOUND: .*\| id=(\S+)'
+    count: 11
+
+# ==========================================================
+# CHALLENGES
+# ==========================================================
+
+  - name: "Wipeout"
+    description: "Die for the first time."
+    icon: "💀"
+    match: '^PLAYER DIED'
+
+  - name: "Fish Out of Water"
+    description: "Die 25 times."
+    icon: "☠️"
+    hidden: true
+    match: '^PLAYER DIED'
+    count: 25
+
+  - name: "Hooked"
+    description: "Play for 5 hours (save play time)."
+    icon: "⏳"
+    max: '^PLAYTIME: hours=(\d+)'
+    count: 5
+
+  - name: "Quick Reel"
+    description: "Finish the game in under 3 hours (in-game time)."
+    icon: "⏱️"
+    match: 'VAR: CompletionTime = (?:\d{1,4}|10[0-7]\d\d)(?:\.\d+)?$'
+
+  - name: "Speed Fisher"
+    description: "Finish the game in under 1 hour (in-game time)."
+    icon: "⚡"
+    hidden: true
+    match: 'VAR: CompletionTime = (?:\d{1,3}|[12]\d{3}|3[0-5]\d\d)(?:\.\d+)?$'
+
+  - name: "Untouchable"
+    description: "Finish a new game without dying."
+    icon: "😇"
+    hidden: true
+    sequence: ['^NEW GAME', '^GAME COMPLETED']
+    reset_on: '^PLAYER DIED'
+
+  - name: "Master Angler"
+    description: "Catch every fish, collect every coin and finish the game."
+    icon: "👑"
+    all_of: [the-big-catch, gotta-catch-em-all, every-last-penny]

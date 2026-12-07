@@ -212,6 +212,33 @@
    "yaml": "supertuxkart/supertuxkart-achievements.yaml"
   },
   {
+   "aliases": [
+    "The Big Catch Tacklebox",
+    "Big Catch Tacklebox",
+    "Tacklebox"
+   ],
+   "author": "",
+   "count": 56,
+   "description": "Needs the LudodexLogger-TBCT BepInEx 5 mod. Fish and places are named after the game's internal sub-zones (the game gives fish no names).",
+   "extras": [
+    {
+     "path": "the-big-catch-tacklebox/LudodexLogger-TBCT.zip",
+     "sha256": "bd4bf55bbdf8f16dc78ab5ac611debe373481e475cb4e64f6867063fcb3c754a"
+    }
+   ],
+   "hidden": 4,
+   "id": "the-big-catch-tacklebox",
+   "language": "",
+   "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)",
+   "mod": "LudodexLogger-TBCT.zip",
+   "name": "The Big Catch: Tacklebox",
+   "sha256": "bd28c91eda9970ee17ccded9d3773f834a41956883cce6d30bc1c8cacd5c0e5a",
+   "steam_appid": 2985610,
+   "url": "",
+   "version": "",
+   "yaml": "the-big-catch-tacklebox/the-big-catch-tacklebox-achievements.yaml"
+  },
+  {
    "aliases": [],
    "author": "",
    "count": 36,
