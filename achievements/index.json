@@ -243,6 +243,27 @@
    "yaml": "pseudoregalia/pseudoregalia-achievements.yaml"
   },
   {
+   "aliases": [
+    "SPD",
+    "Shattered PD"
+   ],
+   "author": "",
+   "count": 133,
+   "description": "Reads the game's own badges file (badges.dat). No mod needed.",
+   "extras": [],
+   "hidden": 7,
+   "id": "shattered-pixel-dungeon",
+   "language": "",
+   "log": "badges.dat in the game's data folder (~/.local/share/.shatteredpixel/shattered-pixel-dungeon/ on Linux)",
+   "mod": "",
+   "name": "Shattered Pixel Dungeon",
+   "sha256": "07d32e9a9cfa91f643217fe6895e7698fb7fc236bce519bdca27e4ab84d246cd",
+   "steam_appid": 1769170,
+   "url": "",
+   "version": "",
+   "yaml": "shattered-pixel-dungeon/shattered-pixel-dungeon-achievements.yaml"
+  },
+  {
    "aliases": [],
    "author": "",
    "count": 51,

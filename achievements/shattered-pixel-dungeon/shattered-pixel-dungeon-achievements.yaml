@@ -1,0 +1,853 @@
+game:
+  name: "Shattered Pixel Dungeon"
+  aliases: ["SPD", "Shattered PD"]
+  steam_appid: 1769170
+  description: "Reads the game's own badges file (badges.dat). No mod needed."
+  log: "badges.dat in the game's data folder (~/.local/share/.shatteredpixel/shattered-pixel-dungeon/ on Linux)"
+  snapshot: true
+  log_paths:
+    - "~/.local/share/.shatteredpixel/shattered-pixel-dungeon/badges.dat"
+    - "~/.var/app/com.shatteredpixel.shatteredpixeldungeon/data/.shatteredpixel/shattered-pixel-dungeon/badges.dat"
+    - "~/.shatteredpixel/shattered-pixel-dungeon/badges.dat"
+    - "{prefix}/drive_c/users/*/AppData/Roaming/.shatteredpixel/Shattered Pixel Dungeon/badges.dat"
+
+# Shattered Pixel Dungeon badges as Ludodex achievements — no mod required.
+#
+# The game keeps every badge ever earned in badges.dat: gzip-compressed JSON,
+# {"badges":["MONSTERS_SLAIN_1","UNLOCK_MAGE",...]}. Ludodex decompresses it and re-reads it
+# whole at each scan (`snapshot: true`). One achievement per badge of version 4.0.2, with the
+# game's own titles and descriptions; the per-class / per-subclass variants (which the game
+# folds into one badge icon) and the hidden badges get descriptions written for this pack.
+# Badges earned in a seeded run are not saved by the game, so they don't count here either.
+
+achievements:
+
+# ==========================================================
+# CLASSES & MASTERY
+# ==========================================================
+
+  - name: "Warrior Mastery"
+    id: mastery-warrior
+    description: "Read the Tome of Mastery and choose a subclass as the Warrior"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_WARRIOR"'
+
+  - name: "Mage Mastery"
+    id: mastery-mage
+    description: "Read the Tome of Mastery and choose a subclass as the Mage"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_MAGE"'
+
+  - name: "Rogue Mastery"
+    id: mastery-rogue
+    description: "Read the Tome of Mastery and choose a subclass as the Rogue"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_ROGUE"'
+
+  - name: "Huntress Mastery"
+    id: mastery-huntress
+    description: "Read the Tome of Mastery and choose a subclass as the Huntress"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_HUNTRESS"'
+
+  - name: "Duelist Mastery"
+    id: mastery-duelist
+    description: "Read the Tome of Mastery and choose a subclass as the Duelist"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_DUELIST"'
+
+  - name: "Cleric Mastery"
+    id: mastery-cleric
+    description: "Read the Tome of Mastery and choose a subclass as the Cleric"
+    icon: "📕"
+    hidden: true
+    match: '"MASTERY_CLERIC"'
+
+  - name: "Rat Magic"
+    id: found-ratmogrify
+    description: "Find the Ratmogrify armor ability"
+    icon: "🐀"
+    hidden: true
+    match: '"FOUND_RATMOGRIFY"'
+
+  - name: "Mage Unlocked!"
+    id: unlock-mage
+    description: "Unlock the Mage by using a scroll of upgrade"
+    icon: "🔓"
+    match: '"UNLOCK_MAGE"'
+
+  - name: "Rogue Unlocked!"
+    id: unlock-rogue
+    description: "Unlock the Rogue by performing 10 surprise attacks in one game"
+    icon: "🔓"
+    match: '"UNLOCK_ROGUE"'
+
+  - name: "Huntress Unlocked!"
+    id: unlock-huntress
+    description: "Unlock the Huntress by hitting enemies with thrown weapons 10 times in one game"
+    icon: "🔓"
+    match: '"UNLOCK_HUNTRESS"'
+
+  - name: "Duelist Unlocked!"
+    id: unlock-duelist
+    description: "Unlock the Duelist by equipping a tier 2 or higher weapon with no strength penalty"
+    icon: "🔓"
+    match: '"UNLOCK_DUELIST"'
+
+  - name: "Cleric Unlocked!"
+    id: unlock-cleric
+    description: "Unlock the Cleric by fully cleansing the curse on any piece of cursed equipment"
+    icon: "🔓"
+    match: '"UNLOCK_CLERIC"'
+
+
+# ==========================================================
+# BOSSES & VICTORY
+# ==========================================================
+
+  - name: "Slime Janitor"
+    id: boss-slain-1
+    description: "Defeat the boss at the end of the sewers"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1"'
+
+  - name: "Taste Vengeance!"
+    id: boss-slain-remains
+    description: "Defeat a boss while holding the signature item of a hero who died to that boss"
+    icon: "👑"
+    match: '"BOSS_SLAIN_REMAINS"'
+
+  - name: "Prison Warden"
+    id: boss-slain-2
+    description: "Defeat the boss at the end of the prison"
+    icon: "👑"
+    match: '"BOSS_SLAIN_2"'
+
+  - name: "Metal Scrapper"
+    id: boss-slain-3
+    description: "Defeat the boss at the end of the caves"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3"'
+
+  - name: "Slime Janitor (Warrior)"
+    id: boss-slain-1-warrior
+    description: "Defeat the boss at the end of the sewers as the Warrior"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_WARRIOR"'
+
+  - name: "Slime Janitor (Mage)"
+    id: boss-slain-1-mage
+    description: "Defeat the boss at the end of the sewers as the Mage"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_MAGE"'
+
+  - name: "Slime Janitor (Rogue)"
+    id: boss-slain-1-rogue
+    description: "Defeat the boss at the end of the sewers as the Rogue"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_ROGUE"'
+
+  - name: "Slime Janitor (Huntress)"
+    id: boss-slain-1-huntress
+    description: "Defeat the boss at the end of the sewers as the Huntress"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_HUNTRESS"'
+
+  - name: "Slime Janitor (Duelist)"
+    id: boss-slain-1-duelist
+    description: "Defeat the boss at the end of the sewers as the Duelist"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_DUELIST"'
+
+  - name: "Slime Janitor (Cleric)"
+    id: boss-slain-1-cleric
+    description: "Defeat the boss at the end of the sewers as the Cleric"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_CLERIC"'
+
+  - name: "Jack of Many Trades"
+    id: boss-slain-1-all-classes
+    description: "Defeat the first boss with every hero class"
+    icon: "👑"
+    match: '"BOSS_SLAIN_1_ALL_CLASSES"'
+
+  - name: "King Conqueror"
+    id: boss-slain-4
+    description: "Defeat the boss at the end of the city"
+    icon: "👑"
+    match: '"BOSS_SLAIN_4"'
+
+  - name: "Victory!"
+    id: victory
+    description: "Obtain the Amulet of Yendor"
+    icon: "🏺"
+    match: '"VICTORY"'
+
+  - name: "Spotless Victory"
+    id: boss-challenge-1
+    description: "Defeat the sewers boss without letting it use its charge attack or heal in water"
+    icon: "🏅"
+    match: '"BOSS_CHALLENGE_1"'
+
+  - name: "Gotcha!"
+    id: boss-challenge-2
+    description: "Defeat the prison boss without getting hit by any traps or hazards"
+    icon: "🏅"
+    match: '"BOSS_CHALLENGE_2"'
+
+  - name: "Happy Ending"
+    id: happy-end
+    description: "Take the Amulet of Yendor to the surface"
+    icon: "🌅"
+    match: '"HAPPY_END"'
+
+  - name: "Randomized Victory!"
+    id: victory-random
+    description: "Obtain the Amulet of Yendor with a randomized hero, talent upgrades, subclass, and armor ability"
+    icon: "🏺"
+    match: '"VICTORY_RANDOM"'
+
+  - name: "You Made It Too"
+    id: happy-end-remains
+    description: "Bring a fallen hero's signature item to the surface"
+    icon: "🌅"
+    match: '"HAPPY_END_REMAINS"'
+
+  - name: "Not So Intimidating Now"
+    id: rodney
+    description: "Learn the true name of the King of Dwarves"
+    icon: "⛏️"
+    match: '"RODNEY"'
+
+  - name: "Victory! (Warrior)"
+    id: victory-warrior
+    description: "Obtain the Amulet of Yendor as the Warrior"
+    icon: "🏺"
+    match: '"VICTORY_WARRIOR"'
+
+  - name: "Victory! (Mage)"
+    id: victory-mage
+    description: "Obtain the Amulet of Yendor as the Mage"
+    icon: "🏺"
+    match: '"VICTORY_MAGE"'
+
+  - name: "Victory! (Rogue)"
+    id: victory-rogue
+    description: "Obtain the Amulet of Yendor as the Rogue"
+    icon: "🏺"
+    match: '"VICTORY_ROGUE"'
+
+  - name: "Victory! (Huntress)"
+    id: victory-huntress
+    description: "Obtain the Amulet of Yendor as the Huntress"
+    icon: "🏺"
+    match: '"VICTORY_HUNTRESS"'
+
+  - name: "Victory! (Duelist)"
+    id: victory-duelist
+    description: "Obtain the Amulet of Yendor as the Duelist"
+    icon: "🏺"
+    match: '"VICTORY_DUELIST"'
+
+  - name: "Victory! (Cleric)"
+    id: victory-cleric
+    description: "Obtain the Amulet of Yendor as the Cleric"
+    icon: "🏺"
+    match: '"VICTORY_CLERIC"'
+
+  - name: "Master of Many Trades"
+    id: victory-all-classes
+    description: "Obtain the Amulet of Yendor with every hero class"
+    icon: "🏺"
+    match: '"VICTORY_ALL_CLASSES"'
+
+  - name: "Metal Scrapper (Gladiator)"
+    id: boss-slain-3-gladiator
+    description: "Defeat the boss at the end of the caves as a Gladiator"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_GLADIATOR"'
+
+  - name: "Metal Scrapper (Berserker)"
+    id: boss-slain-3-berserker
+    description: "Defeat the boss at the end of the caves as a Berserker"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_BERSERKER"'
+
+  - name: "Metal Scrapper (Warlock)"
+    id: boss-slain-3-warlock
+    description: "Defeat the boss at the end of the caves as a Warlock"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_WARLOCK"'
+
+  - name: "Metal Scrapper (Battlemage)"
+    id: boss-slain-3-battlemage
+    description: "Defeat the boss at the end of the caves as a Battlemage"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_BATTLEMAGE"'
+
+  - name: "Metal Scrapper (Freerunner)"
+    id: boss-slain-3-freerunner
+    description: "Defeat the boss at the end of the caves as a Freerunner"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_FREERUNNER"'
+
+  - name: "Metal Scrapper (Assassin)"
+    id: boss-slain-3-assassin
+    description: "Defeat the boss at the end of the caves as a Assassin"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_ASSASSIN"'
+
+  - name: "Metal Scrapper (Sniper)"
+    id: boss-slain-3-sniper
+    description: "Defeat the boss at the end of the caves as a Sniper"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_SNIPER"'
+
+  - name: "Metal Scrapper (Warden)"
+    id: boss-slain-3-warden
+    description: "Defeat the boss at the end of the caves as a Warden"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_WARDEN"'
+
+  - name: "Metal Scrapper (Champion)"
+    id: boss-slain-3-champion
+    description: "Defeat the boss at the end of the caves as a Champion"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_CHAMPION"'
+
+  - name: "Metal Scrapper (Monk)"
+    id: boss-slain-3-monk
+    description: "Defeat the boss at the end of the caves as a Monk"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_MONK"'
+
+  - name: "Metal Scrapper (Priest)"
+    id: boss-slain-3-priest
+    description: "Defeat the boss at the end of the caves as a Priest"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_PRIEST"'
+
+  - name: "Metal Scrapper (Paladin)"
+    id: boss-slain-3-paladin
+    description: "Defeat the boss at the end of the caves as a Paladin"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_PALADIN"'
+
+  - name: "Jack of All Trades"
+    id: boss-slain-3-all-subclasses
+    description: "Defeat the third boss with every hero subclass"
+    icon: "👑"
+    match: '"BOSS_SLAIN_3_ALL_SUBCLASSES"'
+
+  - name: "Outmaneuvered"
+    id: boss-challenge-3
+    description: "Defeat the caves boss without getting attacked or damaged while it is supercharged"
+    icon: "🏅"
+    match: '"BOSS_CHALLENGE_3"'
+
+  - name: "No Weapons in His Presence"
+    id: boss-challenge-4
+    description: "Defeat the city boss without ever directly attacking him with weapons, rings, wands, or damaging spells"
+    icon: "🏅"
+    match: '"BOSS_CHALLENGE_4"'
+
+  - name: "Bronze Champion"
+    id: champion-1
+    description: "Beat the game with 1 or more challenges enabled"
+    icon: "🔥"
+    match: '"CHAMPION_1"'
+
+  - name: "Pacifist Ascent"
+    id: pacifist-ascent
+    description: "Take the Amulet of Yendor to the surface without ever reducing the severity of its curse"
+    icon: "🕊️"
+    match: '"PACIFIST_ASCENT"'
+
+  - name: "Taking the Mick"
+    id: taking-the-mick
+    description: "Strike the killing blow on the final boss with a +20 or higher pickaxe"
+    icon: "⛏️"
+    match: '"TAKING_THE_MICK"'
+
+  - name: "Doom Slayer"
+    id: boss-challenge-5
+    description: "Defeat the final boss with all demon spawners alive and the badder bosses challenge enabled"
+    icon: "🏅"
+    match: '"BOSS_CHALLENGE_5"'
+
+  - name: "Silver Champion"
+    id: champion-2
+    description: "Beat the game with 3 or more challenges enabled"
+    icon: "🔥"
+    match: '"CHAMPION_2"'
+
+  - name: "Golden Champion"
+    id: champion-3
+    description: "Beat the game with 6 or more challenges enabled"
+    icon: "🔥"
+    match: '"CHAMPION_3"'
+
+
+# ==========================================================
+# DEATHS
+# ==========================================================
+
+  - name: "Burned"
+    id: death-from-fire
+    description: "Die from fire"
+    icon: "💀"
+    match: '"DEATH_FROM_FIRE"'
+
+  - name: "Poisoned"
+    id: death-from-poison
+    description: "Die from poison"
+    icon: "💀"
+    match: '"DEATH_FROM_POISON"'
+
+  - name: "Suffocated"
+    id: death-from-gas
+    description: "Die from toxic gas"
+    icon: "💀"
+    match: '"DEATH_FROM_GAS"'
+
+  - name: "Starved"
+    id: death-from-hunger
+    description: "Die from hunger"
+    icon: "💀"
+    match: '"DEATH_FROM_HUNGER"'
+
+  - name: "Pancaked"
+    id: death-from-falling
+    description: "Die from falling down"
+    icon: "💀"
+    match: '"DEATH_FROM_FALLING"'
+
+  - name: "Zapped"
+    id: death-from-enemy-magic
+    description: "Die to an enemy's magical attack"
+    icon: "💀"
+    match: '"DEATH_FROM_ENEMY_MAGIC"'
+
+  - name: "Friendly Fire"
+    id: death-from-friendly-magic
+    description: "Die to your own magical item"
+    icon: "💀"
+    match: '"DEATH_FROM_FRIENDLY_MAGIC"'
+
+  - name: "A Worthy Sacrifice"
+    id: death-from-sacrifice
+    description: "Die while next to sacrificial fire"
+    icon: "💀"
+    match: '"DEATH_FROM_SACRIFICE"'
+
+  - name: "Deadly Misstep"
+    id: death-from-grim-trap
+    description: "Die to a grim or disintegration trap"
+    icon: "💀"
+    match: '"DEATH_FROM_GRIM_TRAP"'
+
+  - name: "Yet Another Sad Death"
+    id: death-from-all
+    description: "Unlock all of the 'cause of death' badges"
+    icon: "💀"
+    match: '"DEATH_FROM_ALL"'
+
+
+# ==========================================================
+# JOURNAL
+# ==========================================================
+
+  - name: "Well Equipped"
+    id: catalog-one-equipment
+    description: "Fill in one catalog entry for every type of equipment item in your journal"
+    icon: "📚"
+    match: '"CATALOG_ONE_EQUIPMENT"'
+
+  - name: "Novice Researcher"
+    id: researcher-1
+    description: "Fill in 40 catalog entries in your journal"
+    icon: "🔬"
+    match: '"RESEARCHER_1"'
+
+  - name: "Fully Stocked"
+    id: catalog-potions-scrolls
+    description: "Identify every regular potion and scroll in one run"
+    icon: "📚"
+    match: '"CATALOG_POTIONS_SCROLLS"'
+
+  - name: "Adept Researcher"
+    id: researcher-2
+    description: "Fill in 80 catalog entries in your journal"
+    icon: "🔬"
+    match: '"RESEARCHER_2"'
+
+  - name: "Big Game Hunter"
+    id: all-rare-enemies
+    description: "Fill in ten catalog entries for rare enemies in your journal"
+    icon: "🦄"
+    match: '"ALL_RARE_ENEMIES"'
+
+  - name: "Expert Researcher"
+    id: researcher-3
+    description: "Fill in 160 catalog entries in your journal"
+    icon: "🔬"
+    match: '"RESEARCHER_3"'
+
+  - name: "Master Researcher"
+    id: researcher-4
+    description: "Fill in 320 catalog entries in your journal"
+    icon: "🔬"
+    match: '"RESEARCHER_4"'
+
+  - name: "Grandmaster Researcher"
+    id: researcher-5
+    description: "Fill in every catalog entry in your journal"
+    icon: "🔬"
+    match: '"RESEARCHER_5"'
+
+
+# ==========================================================
+# PROGRESS
+# ==========================================================
+
+  - name: "Novice Monster Hunter"
+    id: monsters-slain-1
+    description: "Defeat 10 enemies in one game"
+    icon: "🗡️"
+    match: '"MONSTERS_SLAIN_1"'
+
+  - name: "Adept Monster Hunter"
+    id: monsters-slain-2
+    description: "Defeat 50 enemies in one game"
+    icon: "🗡️"
+    match: '"MONSTERS_SLAIN_2"'
+
+  - name: "Novice Treasure Hunter"
+    id: gold-collected-1
+    description: "Collect 250 gold in one game"
+    icon: "🪙"
+    match: '"GOLD_COLLECTED_1"'
+
+  - name: "Adept Treasure Hunter"
+    id: gold-collected-2
+    description: "Collect 1000 gold in one game"
+    icon: "🪙"
+    match: '"GOLD_COLLECTED_2"'
+
+  - name: "Novice Enchanter"
+    id: item-level-1
+    description: "Acquire an item of level 3 or higher"
+    icon: "✨"
+    match: '"ITEM_LEVEL_1"'
+
+  - name: "Novice Adventurer"
+    id: level-reached-1
+    description: "Reach level 6"
+    icon: "⬆️"
+    match: '"LEVEL_REACHED_1"'
+
+  - name: "Novice Bodybuilder"
+    id: strength-attained-1
+    description: "Reach 12 base points of strength"
+    icon: "💪"
+    match: '"STRENGTH_ATTAINED_1"'
+
+  - name: "Novice Gourmet"
+    id: food-eaten-1
+    description: "Eat food 10 times in one game"
+    icon: "🍖"
+    match: '"FOOD_EATEN_1"'
+
+  - name: "Novice Alchemist"
+    id: items-crafted-1
+    description: "Craft 3 items via alchemy in one game"
+    icon: "⚗️"
+    match: '"ITEMS_CRAFTED_1"'
+
+  - name: "Novice Dungeoneer"
+    id: games-played-1
+    description: "Play 10 games or win 1 game"
+    icon: "🎮"
+    match: '"GAMES_PLAYED_1"'
+
+  - name: "Novice Score Chaser"
+    id: high-score-1
+    description: "End a run with a score of 5000 or higher"
+    icon: "🏆"
+    match: '"HIGH_SCORE_1"'
+
+  - name: "Pacifist"
+    id: no-monsters-slain
+    description: "Complete a floor without defeating any enemies"
+    icon: "🗡️"
+    match: '"NO_MONSTERS_SLAIN"'
+
+  - name: "Expert Monster Hunter"
+    id: monsters-slain-3
+    description: "Defeat 100 enemies in one game"
+    icon: "🗡️"
+    match: '"MONSTERS_SLAIN_3"'
+
+  - name: "Master Monster Hunter"
+    id: monsters-slain-4
+    description: "Defeat 250 enemies in one game"
+    icon: "🗡️"
+    match: '"MONSTERS_SLAIN_4"'
+
+  - name: "Expert Treasure Hunter"
+    id: gold-collected-3
+    description: "Collect 2500 gold in one game"
+    icon: "🪙"
+    match: '"GOLD_COLLECTED_3"'
+
+  - name: "Master Treasure Hunter"
+    id: gold-collected-4
+    description: "Collect 7500 gold in one game"
+    icon: "🪙"
+    match: '"GOLD_COLLECTED_4"'
+
+  - name: "Adept Enchanter"
+    id: item-level-2
+    description: "Acquire an item of level 6 or higher"
+    icon: "✨"
+    match: '"ITEM_LEVEL_2"'
+
+  - name: "Expert Enchanter"
+    id: item-level-3
+    description: "Acquire an item of level 9 or higher"
+    icon: "✨"
+    match: '"ITEM_LEVEL_3"'
+
+  - name: "Adept Adventurer"
+    id: level-reached-2
+    description: "Reach level 12"
+    icon: "⬆️"
+    match: '"LEVEL_REACHED_2"'
+
+  - name: "Expert Adventurer"
+    id: level-reached-3
+    description: "Reach level 18"
+    icon: "⬆️"
+    match: '"LEVEL_REACHED_3"'
+
+  - name: "Adept Bodybuilder"
+    id: strength-attained-2
+    description: "Reach 14 base points of strength"
+    icon: "💪"
+    match: '"STRENGTH_ATTAINED_2"'
+
+  - name: "Expert Bodybuilder"
+    id: strength-attained-3
+    description: "Reach 16 base points of strength"
+    icon: "💪"
+    match: '"STRENGTH_ATTAINED_3"'
+
+  - name: "Adept Gourmet"
+    id: food-eaten-2
+    description: "Eat food 20 times in one game"
+    icon: "🍖"
+    match: '"FOOD_EATEN_2"'
+
+  - name: "Expert Gourmet"
+    id: food-eaten-3
+    description: "Eat food 30 times in one game"
+    icon: "🍖"
+    match: '"FOOD_EATEN_3"'
+
+  - name: "Adept Alchemist"
+    id: items-crafted-2
+    description: "Craft 8 items via alchemy in one game"
+    icon: "⚗️"
+    match: '"ITEMS_CRAFTED_2"'
+
+  - name: "Expert Alchemist"
+    id: items-crafted-3
+    description: "Craft 15 items via alchemy in one game"
+    icon: "⚗️"
+    match: '"ITEMS_CRAFTED_3"'
+
+  - name: "Adept Dungeoneer"
+    id: games-played-2
+    description: "Play 25 games or win 3 games"
+    icon: "🎮"
+    match: '"GAMES_PLAYED_2"'
+
+  - name: "Adept Score Chaser"
+    id: high-score-2
+    description: "End a run with a score of 25,000 or higher"
+    icon: "🏆"
+    match: '"HIGH_SCORE_2"'
+
+  - name: "Safety Hazard"
+    id: enemy-hazards
+    description: "Defeat 10 enemies in one game with the help of terrain hazards (traps, plants, or chasms)"
+    icon: "⚠️"
+    match: '"ENEMY_HAZARDS"'
+
+  - name: "Unconventional Angler"
+    id: piranhas
+    description: "Kill 6 piranhas in one game"
+    icon: "🐟"
+    match: '"PIRANHAS"'
+
+  - name: "Grim Reaper"
+    id: grim-weapon
+    description: "Defeat an enemy with a Grim weapon"
+    icon: "☠️"
+    match: '"GRIM_WEAPON"'
+
+  - name: "Velvet Pouch"
+    id: bag-bought-velvet-pouch
+    description: "Buy the velvet pouch from a shop"
+    icon: "👜"
+    match: '"BAG_BOUGHT_VELVET_POUCH"'
+
+  - name: "Scroll Holder"
+    id: bag-bought-scroll-holder
+    description: "Buy the scroll holder from a shop"
+    icon: "👜"
+    match: '"BAG_BOUGHT_SCROLL_HOLDER"'
+
+  - name: "Potion Bandolier"
+    id: bag-bought-potion-bandolier
+    description: "Buy the potion bandolier from a shop"
+    icon: "👜"
+    match: '"BAG_BOUGHT_POTION_BANDOLIER"'
+
+  - name: "Magical Holster"
+    id: bag-bought-magical-holster
+    description: "Buy the magical holster from a shop"
+    icon: "👜"
+    match: '"BAG_BOUGHT_MAGICAL_HOLSTER"'
+
+  - name: "Pack Mule"
+    id: all-bags-bought
+    description: "Fully expand your inventory"
+    icon: "👜"
+    match: '"ALL_BAGS_BOUGHT"'
+
+  - name: "Gladiator's Fury"
+    id: mastery-combo
+    description: "Reach a 10-hit combo"
+    icon: "⚔️"
+    match: '"MASTERY_COMBO"'
+
+  - name: "Grandmaster Monster Hunter"
+    id: monsters-slain-5
+    description: "Defeat 500 enemies in one game"
+    icon: "🗡️"
+    match: '"MONSTERS_SLAIN_5"'
+
+  - name: "Grandmaster Treasure Hunter"
+    id: gold-collected-5
+    description: "Collect 15,000 gold in one game"
+    icon: "🪙"
+    match: '"GOLD_COLLECTED_5"'
+
+  - name: "Master Enchanter"
+    id: item-level-4
+    description: "Acquire an item of level 12 or higher"
+    icon: "✨"
+    match: '"ITEM_LEVEL_4"'
+
+  - name: "Master Adventurer"
+    id: level-reached-4
+    description: "Reach level 24"
+    icon: "⬆️"
+    match: '"LEVEL_REACHED_4"'
+
+  - name: "Master Bodybuilder"
+    id: strength-attained-4
+    description: "Reach 18 base points of strength"
+    icon: "💪"
+    match: '"STRENGTH_ATTAINED_4"'
+
+  - name: "Grandmaster Bodybuilder"
+    id: strength-attained-5
+    description: "Reach 20 base points of strength"
+    icon: "💪"
+    match: '"STRENGTH_ATTAINED_5"'
+
+  - name: "Master Gourmet"
+    id: food-eaten-4
+    description: "Eat food 40 times in one game"
+    icon: "🍖"
+    match: '"FOOD_EATEN_4"'
+
+  - name: "Grandmaster Gourmet"
+    id: food-eaten-5
+    description: "Eat food 50 times in one game"
+    icon: "🍖"
+    match: '"FOOD_EATEN_5"'
+
+  - name: "Master Alchemist"
+    id: items-crafted-4
+    description: "Craft 24 items via alchemy in one game"
+    icon: "⚗️"
+    match: '"ITEMS_CRAFTED_4"'
+
+  - name: "Grandmaster Alchemist"
+    id: items-crafted-5
+    description: "Craft 35 items via alchemy in one game"
+    icon: "⚗️"
+    match: '"ITEMS_CRAFTED_5"'
+
+  - name: "Expert Dungeoneer"
+    id: games-played-3
+    description: "Play 50 games or win 5 games"
+    icon: "🎮"
+    match: '"GAMES_PLAYED_3"'
+
+  - name: "Expert Score Chaser"
+    id: high-score-3
+    description: "End a run with a score of 100,000 or higher"
+    icon: "🏆"
+    match: '"HIGH_SCORE_3"'
+
+  - name: "So Many Colors"
+    id: many-buffs
+    description: "Have 10 or more buff/debuff icons active at once"
+    icon: "🌀"
+    match: '"MANY_BUFFS"'
+
+  - name: "Grandmaster Enchanter"
+    id: item-level-5
+    description: "Acquire an item of level 15 or higher"
+    icon: "✨"
+    match: '"ITEM_LEVEL_5"'
+
+  - name: "Grandmaster Adventurer"
+    id: level-reached-5
+    description: "Reach level 30"
+    icon: "⬆️"
+    match: '"LEVEL_REACHED_5"'
+
+  - name: "Master Dungeoneer"
+    id: games-played-4
+    description: "Play 200 games or win 10 games"
+    icon: "🎮"
+    match: '"GAMES_PLAYED_4"'
+
+  - name: "Master Score Chaser"
+    id: high-score-4
+    description: "End a run with a score of 250,000 or higher"
+    icon: "🏆"
+    match: '"HIGH_SCORE_4"'
+
+  - name: "Grandmaster Dungeoneer"
+    id: games-played-5
+    description: "Play 1000 games or win 25 games"
+    icon: "🎮"
+    match: '"GAMES_PLAYED_5"'
+
+  - name: "Grandmaster Score Chaser"
+    id: high-score-5
+    description: "End a run with a score of 1,000,000 or higher"
+    icon: "🏆"
+    match: '"HIGH_SCORE_5"'
+

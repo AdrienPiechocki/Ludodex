@@ -7,11 +7,13 @@ compteur `count` (ex. « tue 50 ennemis »). La lecture du log est incrémentale
 la position lue est mémorisée en base (une seule ligne n'est comptée qu'une fois),
 et un log tronqué/reparti de zéro est re-scanné depuis le début.
 """
+import gzip
 import os
 import pathlib
 import re
 import time
 import unicodedata
+import zlib
 
 import yaml
 
@@ -452,6 +454,17 @@ class LogWatcher:
         return out
 
 
+def _gunzip(data):
+    """Fichier d'état compressé en gzip (ex. badges.dat de Shattered Pixel Dungeon).
+
+    Un fichier en cours de réécriture peut être tronqué : on le lit alors comme vide, le
+    scan suivant le relira en entier."""
+    try:
+        return gzip.decompress(data)
+    except (OSError, EOFError, zlib.error):
+        return b""
+
+
 def scan(con, gid, now=None):
     """Scanne les nouvelles lignes du log du jeu et met à jour les succès.
 
@@ -503,6 +516,8 @@ def scan(con, gid, now=None):
         for d in defs:
             if not states[d["id"]]["unlocked_at"]:
                 states[d["id"]] = rules.new_state()
+    if start == 0 and data[:2] == b"\x1f\x8b":
+        data = _gunzip(data)
     rules.run(defs, states, data.decode("utf-8", "replace").splitlines(), now)
 
     for d in defs:

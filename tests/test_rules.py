@@ -207,6 +207,33 @@ def test_snapshot_header_rescans_whole_file(tmp_path):
     assert st["done"]["done"]                       # débloqué : le reste
 
 
+def test_snapshot_gzip_state_file(tmp_path):
+    """Fichier d'état compressé (badges.dat de Shattered Pixel Dungeon) : décompressé avant lecture."""
+    import gzip
+    import sqlite3
+    from core import tracker
+    from core.migrations import migrate
+    y = tmp_path / "g.yaml"
+    y.write_text("game:\n  name: G\n  snapshot: true\nachievements:\n"
+                 "  - name: Slayer\n    match: '\"MONSTERS_SLAIN_1\"'\n"
+                 "  - name: Winner\n    match: '\"VICTORY\"'\n", encoding="utf-8")
+    log = tmp_path / "badges.dat"
+    log.write_bytes(gzip.compress(b'{"badges":["MONSTERS_SLAIN_1","UNLOCK_MAGE"]}'))
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    migrate(con)
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'x', 'G')").lastrowid
+    tracker.set_tracker(con, gid, y, log)
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["slayer"]["done"] and not st["winner"]["done"]
+    log.write_bytes(gzip.compress(b'{"badges":["MONSTERS_SLAIN_1","VICTORY"]}')[:20])  # tronqué
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["slayer"]["done"] and not st["winner"]["done"]
+    log.write_bytes(gzip.compress(b'{"badges":["MONSTERS_SLAIN_1","VICTORY"]}'))
+    st = {a["id"]: a for a in tracker.scan(con, gid)}
+    assert st["winner"]["done"]
+
+
 def test_saved_state_survives_a_missing_log(tmp_path):
     """Jeu désinstallé : le log disparaît, la progression acquise reste lisible."""
     import sqlite3
