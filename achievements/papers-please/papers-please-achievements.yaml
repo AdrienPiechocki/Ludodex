@@ -1,0 +1,116 @@
+game:
+  name: "Papers, Please"
+  aliases: ["Papers Please"]
+  steam_appid: 239030
+  description: "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod. Logs the game's own achievements, including those earned before the mod was installed."
+  mod: "LudodexLogger-PP.zip"
+  log: "BepInEx/ludodex.log in the game folder (written by the BepInEx 6 mod)"
+  log_paths:
+    - "{game}/BepInEx/ludodex.log"
+    - "{game}/game/BepInEx/ludodex.log"
+
+# Papers, Please achievements for Ludodex — the game's 13 own achievements.
+#
+# ⚠️ UNTESTED. The mod loads and logs (checked 2026-12-07 on the GOG Linux build), but no
+# achievement has been earned with it yet.
+#
+# The game keeps its achievements in an encrypted save; LudodexLogger-PP (BepInEx 6, IL2CPP)
+# hooks play.AlltimeStats.awardAchievement and, at each launch, writes every achievement
+# already earned, so past progress shows up after the first launch with the mod:
+#   SESSION START | logger=1.0.0
+#   ALL ACH_TOKEN_ANTEGRIA,...      every id the game knows
+#   HAS ACH_END_ESCAPE              already earned
+#   ACHIEVEMENT ACH_END_ESCAPE      earned right now
+#   STATS {...}                     all-time stats
+# Source of the mod: src/ (dotnet build -c Release -p:GameDir=<game folder>).
+
+achievements:
+
+  - name: "Arstotzka token"
+    id: token-arstotzka
+    description: "Earn the Arstotzka token."
+    icon: '🦅'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_ARSTOTZKA\s*$'
+
+  - name: "Antegria token"
+    id: token-antegria
+    description: "Earn the Antegria token."
+    icon: '🌾'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_ANTEGRIA\s*$'
+
+  - name: "Impor token"
+    id: token-impor
+    description: "Earn the Impor token."
+    icon: '🏭'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_IMPOR\s*$'
+
+  - name: "Kolechia token"
+    id: token-kolechia
+    description: "Earn the Kolechia token."
+    icon: '⛏️'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_KOLECHIA\s*$'
+
+  - name: "Obristan token"
+    id: token-obristan
+    description: "Earn the Obristan token."
+    icon: '🏔️'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_OBRISTAN\s*$'
+
+  - name: "Republia token"
+    id: token-republia
+    description: "Earn the Republia token."
+    icon: '🏛️'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_REPUBLIA\s*$'
+
+  - name: "United Federation token"
+    id: token-united-federation
+    description: "Earn the United Federation token."
+    icon: '🗽'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_TOKEN_UNITEDFED\s*$'
+
+  - name: "A better home"
+    id: apartment-class5
+    description: "Move your family into a class 5 apartment."
+    icon: '🏠'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_APT_CLASS5\s*$'
+
+  - name: "Snowier pastures"
+    id: end-escape
+    description: "Escape Arstotzka with your family."
+    icon: '❄️'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_ESCAPE\s*$'
+    hidden: true
+
+  - name: "The order's rifle"
+    id: end-killed-target
+    description: "Help EZIC by taking out their target."
+    icon: '🎯'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_KILLEDTARGET\s*$'
+    hidden: true
+
+  - name: "Hold your fire"
+    id: end-help-ezic
+    description: "Help EZIC all the way to the end."
+    icon: '👁️'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_HELPEZICHOLDFIRE\s*$'
+    hidden: true
+
+  - name: "Loyal to the ministry"
+    id: end-turned-over
+    description: "Turn the EZIC documents over to the authorities."
+    icon: '📁'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_TURNEDOVEREZICDOCS\s*$'
+    hidden: true
+
+  - name: "Not my business"
+    id: end-ignore-ezic
+    description: "Reach the end while ignoring EZIC."
+    icon: '🙈'
+    match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_IGNOREEZIC\s*$'
+    hidden: true
+
+  - name: "Glory to Arstotzka"
+    id: all
+    description: "Earn every Papers, Please achievement."
+    icon: '🏆'
+    all_of: [token-arstotzka, token-antegria, token-impor, token-kolechia, token-obristan, token-republia, token-united-federation, apartment-class5, end-escape, end-killed-target, end-help-ezic, end-turned-over, end-ignore-ezic]

@@ -1,0 +1,171 @@
+game:
+  name: "Undertale"
+  aliases: ["UNDERTALE"]
+  steam_appid: 391540
+  description: "UNTESTED: reads undertale.ini, where the game remembers what you did across every playthrough. No mod needed."
+  log: "~/.config/UNDERTALE/undertale.ini (Linux) — %LOCALAPPDATA%\\UNDERTALE\\undertale.ini on Windows"
+  snapshot: true
+  log_paths:
+    - "~/.config/UNDERTALE/undertale.ini"
+    - "{prefix}/drive_c/users/*/AppData/Local/UNDERTALE/undertale.ini"
+
+# Undertale achievements for Ludodex — no mod required.
+#
+# ⚠️ UNTESTED. Written for Undertale 1.08 (Steam, Linux) from the ini sections and keys the
+# game's code reads and writes (found in game.unx); never checked against a real file yet.
+#
+# undertale.ini is the game's long-term memory: it survives new games (only a True Reset
+# wipes most of it), and the game rewrites it whole, hence `snapshot: true`. GameMaker
+# writes every number as a quoted real:
+#   [Toriel]
+#   TK="0.000000"      times Toriel was killed
+#   TS="1.000000"      times she was spared
+# Several keys exist in more than one section (K, SK, M1…): those achievements are sequences
+# "section header, then key", reset at the next section header.
+# A completed Genocide run is kept in another file (system_information_962), not read here.
+
+achievements:
+
+  - name: "Stay determined!"
+    id: game-over
+    description: "See your first game over."
+    icon: '💔'
+    match: ^Gameover="?[1-9]
+
+  - name: "Good riddance"
+    id: toriel-spared
+    description: "Spare Toriel."
+    icon: '🥧'
+    sequence: ['^\[Toriel\]\s*$', '^TS="?[1-9]']
+    reset_on: '^\[(?!Toriel\])'
+
+  - name: "Butterscotch or cinnamon?"
+    id: bscotch
+    description: "Tell Toriel which pie you prefer."
+    icon: '🧁'
+    sequence: ['^\[Toriel\]\s*$', '^Bscotch="?[1-9]']
+    reset_on: '^\[(?!Toriel\])'
+
+  - name: "Not like this"
+    id: toriel-killed
+    description: "Kill Toriel."
+    icon: '🗡️'
+    sequence: ['^\[Toriel\]\s*$', '^TK="?[1-9]']
+    reset_on: '^\[(?!Toriel\])'
+    hidden: true
+
+  - name: "Nyeh heh heh!"
+    id: papyrus-spared
+    description: "Spare Papyrus."
+    icon: '🦴'
+    sequence: ['^\[Papyrus\]\s*$', '^PS="?[1-9]']
+    reset_on: '^\[(?!Papyrus\])'
+
+  - name: "A date with a skeleton"
+    id: papyrus-date
+    description: "Go on a date with Papyrus."
+    icon: '💝'
+    sequence: ['^\[Papyrus\]\s*$', '^PD="?[1-9]']
+    reset_on: '^\[(?!Papyrus\])'
+
+  - name: "Fallen bones"
+    id: papyrus-killed
+    description: "Kill Papyrus."
+    icon: '☠️'
+    sequence: ['^\[Papyrus\]\s*$', '^PK="?[1-9]']
+    reset_on: '^\[(?!Papyrus\])'
+    hidden: true
+
+  - name: "Spaghetti and tea"
+    id: undyne-hangout
+    description: "Hang out with Undyne."
+    icon: '🍝'
+    sequence: ['^\[Undyne\]\s*$', '^UD="?[1-9]']
+    reset_on: '^\[(?!Undyne\])'
+
+  - name: "Anime night"
+    id: alphys-date
+    description: "Go on a date with Alphys."
+    icon: '📼'
+    sequence: ['^\[Alphys\]\s*$', '^AD="?[1-9]']
+    reset_on: '^\[(?!Alphys\])'
+
+  - name: "Oh yes!"
+    id: mettaton-boss
+    description: "Face Mettaton in his final show."
+    icon: '🎤'
+    sequence: ['^\[Mettaton\]\s*$', '^BossMet="?[1-9]']
+    reset_on: '^\[(?!Mettaton\])'
+
+  - name: "You're gonna have a bad time"
+    id: sans-killed
+    description: "Bring down Sans."
+    icon: '💀'
+    sequence: ['^\[Sans\]\s*$', '^SK="?[1-9]']
+    reset_on: '^\[(?!Sans\])'
+    hidden: true
+
+  - name: "Didn't you know?"
+    id: asgore-killed-you
+    description: "Fall to King Asgore."
+    icon: '🔱'
+    sequence: ['^\[Asgore\]\s*$', '^KillYou="?[1-9]']
+    reset_on: '^\[(?!Asgore\])'
+    hidden: true
+
+  - name: "Your best nightmare"
+    id: omega-flowey
+    description: "Face Flowey's ultimate form."
+    icon: '🌼'
+    match: ^\[FFFFF\]\s*$
+    hidden: true
+
+  - name: "Mercy for a flower"
+    id: flowey-spared
+    description: "Spare Flowey at the end of a neutral run."
+    icon: '🌱'
+    sequence: ['^\[Flowey\]\s*$', '^NK="?[1-9]']
+    reset_on: '^\[(?!Flowey\])'
+
+  - name: "Kill or be killed"
+    id: flowey-killed
+    description: "Kill Flowey at the end of a neutral run."
+    icon: '🥀'
+    sequence: ['^\[Flowey\]\s*$', '^K="?[1-9]']
+    reset_on: '^\[(?!Flowey\])'
+    hidden: true
+
+  - name: "The end?"
+    id: won
+    description: "Reach an ending."
+    icon: '🎬'
+    match: ^Won="?[1-9]
+
+  - name: "Once more, with feeling"
+    id: won-3
+    description: "Reach an ending three times."
+    icon: '🔁'
+    max: '^Won="?(\d+)'
+    count: 3
+
+  - name: "A true reset"
+    id: true-reset
+    description: "Erase everything with a True Reset."
+    icon: '♻️'
+    sequence: ['^\[reset\]\s*$', '^reset="?[1-9]']
+    reset_on: '^\[(?!reset\])'
+    hidden: true
+
+  - name: "Getting stronger"
+    id: lv-5
+    description: "Reach LV 5."
+    icon: '📈'
+    max: '^Love="?(\d+)'
+    count: 5
+    hidden: true
+
+  - name: "Pacifist at heart"
+    id: friends
+    description: "Spare Toriel and Papyrus, and hang out with Undyne and Alphys."
+    icon: '🤝'
+    all_of: [toriel-spared, papyrus-spared, undyne-hangout, alphys-date]

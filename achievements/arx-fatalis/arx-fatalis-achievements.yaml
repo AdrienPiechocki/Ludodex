@@ -1,0 +1,217 @@
+game:
+  name: "Arx Fatalis"
+  aliases: ["Arx Libertatis", "Arx Fatalis (Arx Libertatis)"]
+  steam_appid: 1700
+  version: "1.0.0"
+  language: en
+  description: "UNTESTED: for Arx Libertatis. A patch script makes the game's own quest scripts dump their state into arx.log; no game file is shipped."
+  mod: "ludodex_arx_patch.py"
+  log: "~/.local/share/arx/arx.log (Arx Libertatis, rewritten at each launch)"
+  snapshot: true
+  log_paths:
+    - "~/.local/share/arx/arx.log"
+    - "~/.var/app/*/data/arx/arx.log"
+
+# Arx Fatalis achievements for Ludodex — for Arx Libertatis (the open-source engine).
+#
+# ⚠️ UNTESTED. Written from the scripts of the GOG release (1.21, data2.pak) and the Arx
+# Libertatis source; the patch was checked offline (it rebuilds the 3488 scripts byte for
+# byte), never run in game.
+#
+# Installation (see README.md): run once
+#   python3 ludodex_arx_patch.py "<folder with data.pak>"
+# It writes patched copies of ~135 of YOUR game's scripts into ~/.local/share/arx/graph/,
+# which Arx Libertatis loads instead of the packed ones. Each QUEST [key] command also sets
+# the global #ldxq_<key> = 1, and the global variables are dumped into arx.log (SHOWGLOBALS)
+# at that moment, when a game is loaded, every 5 minutes and at the end of the game:
+#   [I] ScriptedInterface:181 Global variables:
+#   #ldxq_system_quest_log_escape_gobs_done = 1
+#   #iserbius_dead = 1
+#   #ldx_end = 1
+# The globals live in your saves, so every dump restates everything reached so far: loading
+# a save is enough to bring the achievements back, whatever happened to the log.
+
+achievements:
+
+  - name: "Jailbreak"
+    id: escape-gobs
+    description: "Escape from the goblin jail."
+    icon: '⛓️'
+    match: '^#ldxq_system_quest_log_escape_gobs_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Papers, please"
+    id: gob-authorisation
+    description: "Get past the goblin lord with a written authorisation and a gem dealer license."
+    icon: '📜'
+    any: ['^#ldxq_system_quest_log_gob_authorisation_done = 1\s*$', '^#ldxq_system_quest_log_gob_authorization_done = 1\s*$']
+    case_insensitive: true
+
+  - name: "News from the outpost"
+    id: message-ortiern
+    description: "Be sent to the King of Arx with news from the human outpost."
+    icon: '👑'
+    match: '^#ldxq_system_quest_log_message_ortiern = 1\s*$'
+    case_insensitive: true
+
+  - name: "Happy birthday, Greu"
+    id: greu-gift
+    description: "Give Greu the troll a birthday present."
+    icon: '🎁'
+    match: '^#ldxq_system_quest_log_greu_gift_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Idol hands"
+    id: troll-idol
+    description: "Return the stolen idol to the trolls."
+    icon: '🗿'
+    match: '^#ldxq_system_quest_log_troll_idol_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Just in time"
+    id: shany
+    description: "Save Shany before she is sacrificed."
+    icon: '🕯️'
+    match: '^#ldxq_system_quest_log_shanny_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "The secret word"
+    id: know-password
+    description: "Learn where the Temple of Akbaa is and how to get in."
+    icon: '🤫'
+    match: '^#ldxq_system_quest_log_know_password = 1\s*$'
+    case_insensitive: true
+
+  - name: "Mega Spacium"
+    id: portal
+    description: "Learn the spell that opens the gates of Edurneum."
+    icon: '🌀'
+    match: '^#ldxq_system_quest_portal = 1\s*$'
+    case_insensitive: true
+
+  - name: "It's stronger than expected"
+    id: meteor-resists
+    description: "Strike the meteor and watch it withstand your attack."
+    icon: '☄️'
+    match: '^#ldxq_system_quest_log_destroy_meteor_for_good = 1\s*$'
+    case_insensitive: true
+
+  - name: "Shield of the Ancients"
+    id: shield
+    description: "Get the mighty Shield of the Ancients."
+    icon: '🛡️'
+    match: '^#ldxq_system_quest_log_shield_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Krahoz"
+    id: krahoz
+    description: "Get Krahoz back from the rebels."
+    icon: '🗡️'
+    match: '^#ldxq_system_quest_log_krahoz_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Zohark"
+    id: zohark
+    description: "Get Zohark from the Order of the Edurneum."
+    icon: '🔱'
+    match: '^#ldxq_system_quest_log_zohark_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Once and for all"
+    id: meteor-destroyed
+    description: "Destroy the meteor in the Temple of Akbaa."
+    icon: '💥'
+    match: '^#ldxq_system_quest_log_meteor_destroyed = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "The kingdom is restored"
+    id: kingdom-restored
+    description: "Free the people of Arx from the Ylsides."
+    icon: '🏰'
+    match: '^#ldxq_system_quest_log_super_weapon = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "The ultimate weapon"
+    id: mythril
+    description: "Forge the ultimate weapon."
+    icon: '⚔️'
+    match: '^#ldxq_system_quest_log_mythril_done = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "The final meeting"
+    id: final-meeting
+    description: "Set off for the Ylside bunker to face Iserbius."
+    icon: '🚪'
+    match: '^#ldxq_system_quest_log_final_meeting = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Locksmith"
+    id: key-bank
+    description: "Make a replica of the sealed key found in Alicia's house."
+    icon: '🔑'
+    match: '^#ldxq_system_quest_log_key_bank_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Treasure hunter"
+    id: olivier
+    description: "Solve Oliver the hermit's treasure hunt."
+    icon: '💰'
+    match: '^#ldxq_system_quest_log_olivier_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Ghost story"
+    id: florence
+    description: "Find who murdered the ghost that haunts you."
+    icon: '👻'
+    match: '^#ldxq_system_quest_log_florence_done = 1\s*$'
+    case_insensitive: true
+
+  - name: "Champion of the water clan"
+    id: water-clan
+    description: "Wipe out the goblin earth clan for the water clan."
+    icon: '💧'
+    match: '^#ldxq_system_quest_water_clan_done = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Champion of the earth clan"
+    id: earth-clan
+    description: "Wipe out the goblin water clan for the earth clan."
+    icon: '🪨'
+    match: '^#ldxq_system_quest_earth_clan_done = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Akbaa's vessel"
+    id: iserbius
+    description: "Defeat Iserbius."
+    icon: '😈'
+    match: '^#iserbius_dead = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Back to the Noden"
+    id: the-end
+    description: "Finish the game."
+    icon: '🎬'
+    match: '^#ldx_end = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Goblin gold"
+    id: goblin-treasure
+    description: "Find the goblins' treasure."
+    icon: '🪙'
+    match: '^#treasure_gob_found = 2\s*$'
+    case_insensitive: true
+
+  - name: "Good deeds"
+    id: side-quests
+    description: "Complete the side quests: Greu's present, Shany, the sealed key, Oliver's hunt and the ghost."
+    icon: '🏅'
+    all_of: [greu-gift, shany, key-bank, olivier, florence]
+    case_insensitive: true

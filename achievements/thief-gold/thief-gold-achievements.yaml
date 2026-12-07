@@ -1,0 +1,239 @@
+game:
+  name: "Thief Gold"
+  aliases: ["Thief™ Gold", "Thief: The Dark Project", "Thief Gold (NewDark)"]
+  steam_appid: 211600
+  version: "1.0.0"
+  language: en
+  description: "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file."
+  mod: "ludodex.nut"
+  log: "Thief.log next to THIEF.EXE (rewritten at each launch)"
+  snapshot: true
+  log_paths:
+    - "{game}/Thief Gold/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+    - "{game}/**/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+
+# Thief Gold achievements for Ludodex.
+#
+# ⚠️ UNTESTED. Written for the GOG release with NewDark (T2 v1.26/1.27 engine, squirrel.osm),
+# from the game's mission list and the NewDark script documentation; never run in game yet.
+#
+# Installation (see README.md): copy ludodex.dml into the "dbmods" folder and ludodex.nut
+# into the "sq_scripts" folder, both next to THIEF.EXE (create them if needed).
+# The script logs, through the engine's log file:
+#   LUDODEX MISSION START | miss=2 | diff=0 | logger=1.0.0      (diff: 0 Normal, 1 Hard, 2 Expert)
+#   LUDODEX GOAL 1 COMPLETE | miss=2 | diff=0
+#   LUDODEX MISSION COMPLETE | miss=2 | diff=0 | loot=1250 | kills=0 | ko=3 | bodies=0 | innocents=0 | secrets=1/4 | pockets=2 | backstabs=0 | time=…
+#   LUDODEX CAMPAIGN | miss=2 | missions=2 | expert=0 | loot=1600 | kills=0 | ko=5 | pockets=3 | secrets=1
+#   LUDODEX MISSION FAILED | …   LUDODEX PLAYER DIED | …   LUDODEX MISSION END | …
+# The game rewrites its log at each launch, hence `snapshot: true`; campaign totals are kept in
+# campaign quest variables by the script (they follow your saves), so counters don't depend on
+# the log surviving. "miss" is the mission FILE number (missN.mis), not the order of play.
+
+achievements:
+
+  # --- missions ---
+
+  - name: "A Keeper's Training"
+    id: m1-a-keeper-s-training
+    description: "Complete your training as a Keeper."
+    icon: '🎓'
+    match: 'LUDODEX MISSION COMPLETE \| miss=1 \|'
+
+  - name: "Lord Bafford's Manor"
+    id: m2-lord-bafford-s-manor
+    description: "Steal Lord Bafford's sceptre."
+    icon: '👑'
+    match: 'LUDODEX MISSION COMPLETE \| miss=2 \|'
+
+  - name: "Break from Cragscleft Prison"
+    id: m3-break-from-cragscleft-prison
+    description: "Rescue Basso's partner from Cragscleft Prison."
+    icon: '⛓️'
+    match: 'LUDODEX MISSION COMPLETE \| miss=3 \|'
+
+  - name: "Down in the Bonehoard"
+    id: m4-down-in-the-bonehoard
+    description: "Bring back the Horn of Quintus from the Bonehoard."
+    icon: '💀'
+    match: 'LUDODEX MISSION COMPLETE \| miss=4 \|'
+
+  - name: "Assassins"
+    id: m5-assassins
+    description: "Track down the assassins sent after you."
+    icon: '🗡️'
+    match: 'LUDODEX MISSION COMPLETE \| miss=5 \|'
+
+  - name: "Thieves' Guild"
+    id: m15-thieves-guild
+    description: "Get your money back from the Thieves' Guild."
+    icon: '🦝'
+    match: 'LUDODEX MISSION COMPLETE \| miss=15 \|'
+
+  - name: "The Sword"
+    id: m6-the-sword
+    description: "Steal the sword from Constantine's mansion."
+    icon: '⚔️'
+    match: 'LUDODEX MISSION COMPLETE \| miss=6 \|'
+
+  - name: "The Haunted Cathedral"
+    id: m7-the-haunted-cathedral
+    description: "Get the Eye out of the Haunted Cathedral."
+    icon: '⛪'
+    match: 'LUDODEX MISSION COMPLETE \| miss=7 \|'
+
+  - name: "The Mage Towers"
+    id: m16-the-mage-towers
+    description: "Break into the Mage Towers."
+    icon: '🔮'
+    match: 'LUDODEX MISSION COMPLETE \| miss=16 \|'
+
+  - name: "The Lost City"
+    id: m9-the-lost-city
+    description: "Find the Fire and Water talismans in the Lost City."
+    icon: '🏛️'
+    match: 'LUDODEX MISSION COMPLETE \| miss=9 \|'
+
+  - name: "Song of the Caverns"
+    id: m17-song-of-the-caverns
+    description: "Find the Air talisman in the caverns."
+    icon: '🎶'
+    match: 'LUDODEX MISSION COMPLETE \| miss=17 \|'
+
+  - name: "Undercover"
+    id: m10-undercover
+    description: "Infiltrate the Hammerite temple and take the Earth talisman."
+    icon: '🔨'
+    match: 'LUDODEX MISSION COMPLETE \| miss=10 \|'
+
+  - name: "Return to the Cathedral"
+    id: m11-return-to-the-cathedral
+    description: "Return to the cathedral and get the Eye at last."
+    icon: '👁️'
+    match: 'LUDODEX MISSION COMPLETE \| miss=11 \|'
+
+  - name: "Escape!"
+    id: m12-escape
+    description: "Escape from the Trickster's lair."
+    icon: '🏃'
+    match: 'LUDODEX MISSION COMPLETE \| miss=12 \|'
+
+  - name: "Strange Bedfellows"
+    id: m13-strange-bedfellows
+    description: "Join forces with the Hammerites."
+    icon: '🤝'
+    match: 'LUDODEX MISSION COMPLETE \| miss=13 \|'
+
+  - name: "Into the Maw of Chaos"
+    id: m14-into-the-maw-of-chaos
+    description: "Stop the Trickster in the Maw of Chaos."
+    icon: '🌀'
+    match: 'LUDODEX MISSION COMPLETE \| miss=14 \|'
+    hidden: true
+
+  # --- difficulty ---
+
+  - name: "Hard work"
+    id: first-hard
+    description: "Complete a mission on Hard or Expert."
+    icon: '🥈'
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+ \| diff=[12] \|'
+
+  - name: "Expert"
+    id: first-expert
+    description: "Complete a mission on Expert."
+    icon: '🥇'
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+ \| diff=2 \|'
+
+  - name: "Master Thief"
+    id: all-expert
+    description: "Complete 16 missions of one campaign on Expert."
+    icon: '🏆'
+    max: 'LUDODEX CAMPAIGN \|.* expert=(\d+) \|'
+    count: 16
+
+  - name: "The end"
+    id: finish-game
+    description: "Complete the final mission."
+    icon: '🎬'
+    match: 'LUDODEX MISSION COMPLETE \| miss=14 \|'
+    hidden: true
+
+  # --- playing style ---
+
+  - name: "A shadow among shadows"
+    id: no-kill-no-ko
+    description: "Complete a mission without killing or knocking out anyone."
+    icon: '👻'
+    match: 'LUDODEX MISSION COMPLETE \|[^|]*\|[^|]*\| loot=\d+ \| kills=0 \| ko=0 \| bodies=0 \|'
+
+  - name: "No one the wiser"
+    id: no-bodies
+    description: "Complete a mission where nobody found a body, after knocking out at least one guard."
+    icon: '🫥'
+    match: 'LUDODEX MISSION COMPLETE \|[^|]*\|[^|]*\| loot=\d+ \| kills=\d+ \| ko=[1-9]\d* \| bodies=0 \|'
+
+  - name: "Clean hands"
+    id: pacifist-campaign
+    description: "Complete the final mission without having killed anyone in the whole campaign."
+    icon: '🕊️'
+    match: 'LUDODEX CAMPAIGN \| miss=14 \|.* kills=0 \|'
+    hidden: true
+
+  - name: "Blackjack"
+    id: ko-50
+    description: "Knock out 50 people over one campaign."
+    icon: '🏏'
+    max: 'LUDODEX CAMPAIGN \|.* ko=(\d+) \|'
+    count: 50
+
+  - name: "Light fingers"
+    id: pockets-10
+    description: "Pick 10 pockets over one campaign."
+    icon: '🤏'
+    max: 'LUDODEX CAMPAIGN \|.* pockets=(\d+) \|'
+    count: 10
+
+  - name: "Secret seeker"
+    id: secrets-20
+    description: "Find 20 secrets over one campaign."
+    icon: '🗝️'
+    max: 'LUDODEX CAMPAIGN \|.* secrets=(\d+)$'
+    count: 20
+
+  - name: "Every last coin"
+    id: full-secrets
+    description: "Find every secret of a mission."
+    icon: '🔍'
+    match: 'LUDODEX MISSION COMPLETE .*\| secrets=([1-9]\d*)/\1 \|'
+
+  # --- loot ---
+
+  - name: "Pocket money"
+    id: loot-small
+    description: "Steal 2000 worth of loot over one campaign."
+    icon: '💰'
+    max: 'LUDODEX CAMPAIGN \|.* loot=(\d+) \|'
+    count: 2000
+
+  - name: "Fence's favourite"
+    id: loot-big
+    description: "Steal 20000 worth of loot over one campaign."
+    icon: '💎'
+    max: 'LUDODEX CAMPAIGN \|.* loot=(\d+) \|'
+    count: 20000
+
+  # --- mishaps ---
+
+  - name: "Taffer"
+    id: died
+    description: "Get yourself killed."
+    icon: '⚰️'
+    match: 'LUDODEX PLAYER DIED'
+    hidden: true
+
+  - name: "That's not the plan"
+    id: failed
+    description: "Fail a mission objective badly enough to lose the mission."
+    icon: '❌'
+    match: 'LUDODEX MISSION FAILED'
+    hidden: true

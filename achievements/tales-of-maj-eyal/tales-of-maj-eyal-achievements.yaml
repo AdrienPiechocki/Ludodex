@@ -1,0 +1,951 @@
+game:
+  name: "Tales of Maj'Eyal"
+  aliases: ["ToME", "ToME4", "Tales of Maj'Eyal: Ashes of Urh'Rok"]
+  steam_appid: 259680
+  description: "UNTESTED: reads the achievements ToME itself saves in its player profile (achievements.profile). No mod needed."
+  log: "~/.t-engine/4.0/profiles/<online|offline>/modules/tome/achievements.profile"
+  snapshot: true
+  log_paths:
+    - "~/.t-engine/4.0/profiles/*/modules/tome/achievements.profile"
+    - "{prefix}/drive_c/users/*/**/T-Engine/4.0/profiles/*/modules/tome/achievements.profile"
+
+# Tales of Maj'Eyal achievements for Ludodex — no mod required.
+#
+# ⚠️ UNTESTED. Written for ToME 1.7.6 (+ the Possessors DLC) from the game's own
+# achievement definitions (data/achievements/*.lua), never checked against a real
+# profile yet.
+#
+# ToME has its own achievements and saves every one it grants in the player profile,
+# a Lua file it rewrites whole (hence `snapshot: true`), one block per achievement:
+#   VAMPIRE_CRUSHER = {}
+#   VAMPIRE_CRUSHER["who"] = "Name the Human Berserker"
+#   VAMPIRE_CRUSHER["when"] = "2026-12-07 21:00:00"
+# The game duplicates most of them per difficulty (NIGHTMARE_…, INSANE_ADVENTURE_…,
+# NORMAL_ROGUELIKE_…): a harder one also grants the Normal one, and the patterns below
+# accept any of them. Exploration mode (infinite lives) only grants EXPLORATION_… ids,
+# which are not counted. Achievements earned with cheats on are never saved by the game.
+# The five donator achievements are left out.
+
+achievements:
+
+  - name: "Baby steps"
+    id: tutorial-done
+    description: "Completed ToME4 tutorial mode."
+    icon: '📜'
+    match: '^TUTORIAL_DONE = \{\}'
+    hidden: true
+
+  - name: "Vampire crusher"
+    id: vampire-crusher
+    description: "Destroyed the Master in its lair of the Dreadfell."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?VAMPIRE_CRUSHER = \{\}'
+
+  - name: "A dangerous secret"
+    id: a-dangerous-secret
+    description: "Found the mysterious staff and told Last Hope about it."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?A_DANGEROUS_SECRET = \{\}'
+
+  - name: "The secret city"
+    id: the-secret-city
+    description: "Discovered the truth about mages."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?THE_SECRET_CITY = \{\}'
+    hidden: true
+
+  - name: "Burnt to the ground"
+    id: apprentice-staff
+    description: "Gave the staff of absorption to the apprentice mage and watched the fireworks."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?APPRENTICE_STAFF = \{\}'
+    hidden: true
+
+  - name: "Against all odds"
+    id: kill-ukruk
+    description: "Killed Ukruk in the ambush."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?KILL_UKRUK = \{\}'
+
+  - name: "Sliders"
+    id: sliders
+    description: "Activated a portal using the Orb of Many Ways."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLIDERS = \{\}'
+
+  - name: "Destroyer's bane"
+    id: destroyer-bane
+    description: "Killed Golbug the Destroyer."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DESTROYER_BANE = \{\}'
+
+  - name: "Brave new world"
+    id: strange-new-world
+    description: "Went to the Far East and took part in the war."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?STRANGE_NEW_WORLD = \{\}'
+
+  - name: "Race through fire"
+    id: charred-scar-success
+    description: "Raced through the fires of the Charred Scar to stop the Sorcerers."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?CHARRED_SCAR_SUCCESS = \{\}'
+
+  - name: "Orcrist"
+    id: orc-pride
+    description: "Killed the leaders of the Orc Pride."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ORC_PRIDE = \{\}'
+
+  - name: "Evil denied"
+    id: win-full
+    description: "Won ToME by preventing the Void portal from opening."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_FULL = \{\}'
+
+  - name: "The High Lady's destiny"
+    id: win-aeryn
+    description: "Won ToME by closing the Void portal using Aeryn as a sacrifice."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_AERYN = \{\}'
+
+  - name: "The Sun Still Shines"
+    id: win-aeryn-survive
+    description: "Aeryn survived the last battle."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_AERYN_SURVIVE = \{\}'
+
+  - name: "Selfless"
+    id: win-sacrifice
+    description: "Won ToME by closing the Void portal using yourself as a sacrifice."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_SACRIFICE = \{\}'
+
+  - name: "Triumph of the Way"
+    id: yeek-sacrifice
+    description: "Won ToME by sacrificing yourself to forcefully spread the Way to every other sentient being on Eyal."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?YEEK_SACRIFICE = \{\}'
+
+  - name: "No Way!"
+    id: yeek-selfless
+    description: "Won ToME by closing the Void portal and letting yourself be killed by Aeryn to prevent the Way to enslave every sentient being on Eyal."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?YEEK_SELFLESS = \{\}'
+
+  - name: "This is how the world ends: swallowed in fire, but not in darkness."
+    id: aoads-burn
+    description: "\"Won\" ToME by sacrificing yourself for your patron Distant Sun, opening a portal for it to burn and consume the world."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?AOADS_BURN = \{\}'
+
+  - name: "Last Instant of Sanity"
+    id: aoads-selfless
+    description: "Won ToME by closing the Void portal and letting yourself be killed by Aeryn to prevent your mad patron sun from burning the world in a searing flash."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?AOADS_SELFLESS = \{\}'
+
+  - name: "They Came Back For Eyal"
+    id: aoads-shertul
+    description: "Won ToME thanks to a Sher'tul stopping you at the last moment from opening a portal to your mad patron sun."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?AOADS_SHERTUL = \{\}'
+
+  - name: "Tactical master"
+    id: sorcerer-no-portal
+    description: "Fought the two Sorcerers without closing any invocation portals."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SORCERER_NO_PORTAL = \{\}'
+
+  - name: "Portal destroyer"
+    id: sorcerer-one-portal
+    description: "Fought the two Sorcerers and closed one invocation portal."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SORCERER_ONE_PORTAL = \{\}'
+
+  - name: "Portal reaver"
+    id: sorcerer-two-portal
+    description: "Fought the two Sorcerers and closed two invocation portals."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SORCERER_TWO_PORTAL = \{\}'
+
+  - name: "Portal ender"
+    id: sorcerer-three-portal
+    description: "Fought the two Sorcerers and closed three invocation portals."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SORCERER_THREE_PORTAL = \{\}'
+
+  - name: "Portal master"
+    id: sorcerer-four-portal
+    description: "Fought the two Sorcerers and closed four invocation portals."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SORCERER_FOUR_PORTAL = \{\}'
+
+  - name: "Never Look Back And There Again"
+    id: win-never-west
+    description: "Win the game without ever setting foot on Maj'Eyal."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_NEVER_WEST = \{\}'
+
+  - name: "Bikining along!"
+    id: win-bikini
+    description: "Won the game without ever taking off her bikini."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_BIKINI = \{\}'
+
+  - name: "Mankining it happen!"
+    id: win-mankini
+    description: "Won the game without ever taking off his mankini."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WIN_MANKINI = \{\}'
+
+  - name: "Rescuer of the lost"
+    id: lost-merchant-rescue
+    description: "Rescued the merchant from the assassin lord."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LOST_MERCHANT_RESCUE = \{\}'
+
+  - name: "Poisonous"
+    id: lost-merchant-evil
+    description: "Sided with the assassin lord."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LOST_MERCHANT_EVIL = \{\}'
+
+  - name: "Destroyer of the creation"
+    id: slasul-dead
+    description: "Killed Slasul."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLASUL_DEAD = \{\}'
+
+  - name: "Treacherous Bastard"
+    id: slasul-dead-prodigy-learnt
+    description: "Killed Slasul even though you sided with him to learn the Legacy of the Naloren prodigy."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLASUL_DEAD_PRODIGY_LEARNT = \{\}'
+
+  - name: "Flooder"
+    id: ukllmswwik-dead
+    description: "Defeated Ukllmswwik while doing his own quest."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?UKLLMSWWIK_DEAD = \{\}'
+
+  - name: "Gem of the Moon"
+    id: master-jeweler
+    description: "Completed the Master Jeweler quest with Limmir."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?MASTER_JEWELER = \{\}'
+
+  - name: "Curse Lifter"
+    id: curse-eraser
+    description: "Killed Ben Cruthdar the Cursed."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?CURSE_ERASER = \{\}'
+
+  - name: "Fast Curse Dispel"
+    id: curse-all
+    description: "Killed Ben Cruthdar the Cursed while saving all the lumberjacks."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?CURSE_ALL = \{\}'
+
+  - name: "Eye of the storm"
+    id: eye-of-the-storm
+    description: "Freed Derth from the onslaught of the mad Tempest, Urkis."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EYE_OF_THE_STORM = \{\}'
+
+  - name: "Antimagic!"
+    id: antimagic
+    description: "Completed antimagic training in the Ziguranth camp."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ANTIMAGIC = \{\}'
+
+  - name: "Anti-Antimagic!"
+    id: anti-antimagic
+    description: "Destroyed the Ziguranth camp with your Rhaloren allies."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ANTI_ANTIMAGIC = \{\}'
+
+  - name: "There and back again"
+    id: west-portal
+    description: "Opened a portal to Maj'Eyal from the Far East."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?WEST_PORTAL = \{\}'
+
+  - name: "Back and there again"
+    id: east-portal
+    description: "Opened a portal to the Far East from Maj'Eyal."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EAST_PORTAL = \{\}'
+
+  - name: "Arachnophobia"
+    id: spydric-infestation
+    description: "Destroyed the spydric menace."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SPYDRIC_INFESTATION = \{\}'
+
+  - name: "Clone War"
+    id: shadow-clone
+    description: "Destroyed your own Shade."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SHADOW_CLONE = \{\}'
+
+  - name: "Home sweet home"
+    id: shertul-fortress
+    description: "Dispatched the Weirdling Beast and took possession of Yiilkgur, the Sher'Tul Fortress for your own usage."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SHERTUL_FORTRESS = \{\}'
+
+  - name: "Squadmate"
+    id: norgan-saved
+    description: "Escaped from Reknor alive with your squadmate Norgan."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?NORGAN_SAVED = \{\}'
+
+  - name: "Genocide"
+    id: greatmother-dead
+    description: "Killed the Orc Greatmother in the breeding pits, thus dealing a terrible blow to the orc race."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?GREATMOTHER_DEAD = \{\}'
+
+  - name: "Savior of the damsels in distress"
+    id: melinda-saved
+    description: "Saved Melinda from her terrible fate in the Crypt of Kryl-Feijan."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?MELINDA_SAVED = \{\}'
+
+  - name: "Impossible Death"
+    id: paradox-now
+    description: "Got killed by your future self."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?PARADOX_NOW = \{\}'
+
+  - name: "Self-killer"
+    id: paradox-future
+    description: "Killed your future self."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?PARADOX_FUTURE = \{\}'
+
+  - name: "Paradoxology"
+    id: paradox-full
+    description: "Both killed your future self and got killed by your future self."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?PARADOX_FULL = \{\}'
+
+  - name: "Explorer"
+    id: explorer
+    description: "Used the Sher'Tul fortress exploratory farportal at least 7 times with the same character."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EXPLORER = \{\}'
+
+  - name: "Orbituary"
+    id: abashed-expanse
+    description: "Stabilized the Abashed Expanse to maintain it in orbit."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ABASHED_EXPANSE = \{\}'
+
+  - name: "Wibbly Wobbly Timey Wimey Stuff"
+    id: unhallowed-morass
+    description: "Killed the weaver queen and the temporal defiler."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?UNHALLOWED_MORASS = \{\}'
+
+  - name: "Matrix style!"
+    id: abashed-expanse-no-blast
+    description: "Finished the whole Abashed Expanse zone without being hit by a single void blast or manaworm. Dodging's fun!"
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ABASHED_EXPANSE_NO_BLAST = \{\}'
+
+  - name: "The Right thing to do"
+    id: ring-blood-kill
+    description: "Did the righteous thing in the ring of blood and disposed of the Blood Master."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?RING_BLOOD_KILL = \{\}'
+
+  - name: "Thralless"
+    id: ring-blood-freed
+    description: "Freed at least 30 enthralled slaves in the slavers' compound."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?RING_BLOOD_FREED = \{\}'
+
+  - name: "Lost in translation"
+    id: sunwall-lost
+    description: "Destroyed the naga portal in the slazish fens and got caught in the after-effect."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SUNWALL_LOST = \{\}'
+
+  - name: "Dreaming my dreams"
+    id: all-dreams
+    description: "Experienced and completed all the dreams in the Dogroth Caldera."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ALL_DREAMS = \{\}'
+
+  - name: "Oozemancer"
+    id: oozemancer
+    description: "Destroyed the corrupted oozemancer."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?OOZEMANCER = \{\}'
+
+  - name: "Lucky Girl"
+    id: melinda-lucky
+    description: "Saved Melinda again and invited her to the Fortress to cure her."
+    icon: '📜'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?MELINDA_LUCKY = \{\}'
+
+  - name: "Level 10"
+    id: level-10
+    description: "Got a character to level 10."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LEVEL_10 = \{\}'
+
+  - name: "Level 20"
+    id: level-20
+    description: "Got a character to level 20."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LEVEL_20 = \{\}'
+
+  - name: "Level 30"
+    id: level-30
+    description: "Got a character to level 30."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LEVEL_30 = \{\}'
+
+  - name: "Level 40"
+    id: level-40
+    description: "Got a character to level 40."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LEVEL_40 = \{\}'
+
+  - name: "Level 50"
+    id: level-50
+    description: "Got a character to level 50."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LEVEL_50 = \{\}'
+
+  - name: "Unstoppable"
+    id: unstoppable
+    description: "Returned from the dead."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?UNSTOPPABLE = \{\}'
+
+  - name: "Utterly Destroyed"
+    id: eidolon-death
+    description: "Died on the Eidolon Plane."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EIDOLON_DEATH = \{\}'
+
+  - name: "Fool of a Took!"
+    id: halfling-suicide
+    description: "Killed oneself as a halfling."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?HALFLING_SUICIDE = \{\}'
+
+  - name: "Emancipation"
+    id: emancipation
+    description: "Had the golem kill a boss while its master was already dead."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EMANCIPATION = \{\}'
+
+  - name: "Take you with me"
+    id: boss-revenge
+    description: "Killed a boss while already dead."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?BOSS_REVENGE = \{\}'
+
+  - name: "Look at me, I'm playing a roguelike!"
+    id: self-centered
+    description: "Linked yourself in the in-game chat."
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SELF_CENTERED = \{\}'
+
+  - name: "Fear me not!"
+    id: fearscape
+    description: "Survived the Fearscape!"
+    icon: '🧙'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?FEARSCAPE = \{\}'
+
+  - name: "That was close"
+    id: that-was-close
+    description: "Killed your target while having only 1 life left."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?THAT_WAS_CLOSE = \{\}'
+
+  - name: "Size matters"
+    id: size-matters
+    description: "Did over 600 damage in one attack."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SIZE_MATTERS = \{\}'
+
+  - name: "Size is everything"
+    id: damage-1500
+    description: "Did over 1500 damage in one attack."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DAMAGE_1500 = \{\}'
+
+  - name: "The bigger the better!"
+    id: damage-3000
+    description: "Did over 3000 damage in one attack."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DAMAGE_3000 = \{\}'
+
+  - name: "Overpowered!"
+    id: damage-6000
+    description: "Did over 6000 damage in one attack."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DAMAGE_6000 = \{\}'
+
+  - name: "Exterminator"
+    id: exterminator
+    description: "Killed 1000 creatures."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EXTERMINATOR = \{\}'
+
+  - name: "Pest Control"
+    id: pest-control
+    description: "Killed 1000 reproducing vermin."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?PEST_CONTROL = \{\}'
+
+  - name: "Reaver"
+    id: reaver
+    description: "Killed 1000 humanoids."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?REAVER = \{\}'
+
+  - name: "Backstabbing Traitor"
+    id: escort-kill
+    description: "Killed 6 escorted adventurers while you were supposed to save them."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ESCORT_KILL = \{\}'
+
+  - name: "Bad Driver"
+    id: escort-lost
+    description: "Failed to save any escorted adventurers."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ESCORT_LOST = \{\}'
+
+  - name: "Guiding Hand"
+    id: escort-saved
+    description: "Saved all escorted adventurers."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ESCORT_SAVED = \{\}'
+
+  - name: "Earth Master"
+    id: geomancer
+    description: "Killed Harkor'Zun."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?GEOMANCER = \{\}'
+
+  - name: "Kill Bill!"
+    id: kill-bill
+    description: "Killed Bill in the Trollmire without leveling beyond your starting level."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?KILL_BILL = \{\}'
+
+  - name: "Atamathoned!"
+    id: atamathon
+    description: "Killed the giant golem Atamathon after foolishly reactivating it."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ATAMATHON = \{\}'
+
+  - name: "Huge Appetite"
+    id: eat-bosses
+    description: "Ate 20 bosses."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EAT_BOSSES = \{\}'
+
+  - name: "Headbanger"
+    id: headbang
+    description: "Headbanged 20 bosses to death."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?HEADBANG = \{\}'
+
+  - name: "Are you out of your mind?!"
+    id: uber-wyrms-open
+    description: "Caught the attention of overpowered greater multi-hued wyrms in Vor Armoury. Perhaps fleeing is in order."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?UBER_WYRMS_OPEN = \{\}'
+
+  - name: "I cleared the room of death and all I got was this lousy achievement!"
+    id: uber-wyrms
+    description: "Killed the seven overpowered wyrms in the \"Room of Death\" in Vor Armoury."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?UBER_WYRMS = \{\}'
+
+  - name: "I'm a cool hero"
+    id: no-derth-death
+    description: "Saved Derth without a single inhabitant dying."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?NO_DERTH_DEATH = \{\}'
+
+  - name: "Kickin' it old-school"
+    id: first-boss-urkis
+    description: "Killed Urkis, the Tempest, causing him to drop the Rod of Recall."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?FIRST_BOSS_URKIS = \{\}'
+
+  - name: "Leave the big boys alone"
+    id: first-boss-master
+    description: "Killed The Master, causing him to drop the Rod of Recall."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?FIRST_BOSS_MASTER = \{\}'
+
+  - name: "You know who's to blame"
+    id: first-boss-grand-corruptor
+    description: "Killed the Grand Corruptor, causing him to drop the Rod of Recall."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?FIRST_BOSS_GRAND_CORRUPTOR = \{\}'
+
+  - name: "You know who's to blame (reprise)"
+    id: first-boss-myssil
+    description: "Killed Myssil, causing her to drop the Rod of Recall."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?FIRST_BOSS_MYSSIL = \{\}'
+
+  - name: "Now, this is impressive!"
+    id: linaniil-dead
+    description: "Killed Linaniil, the Supreme Archmage of Angolwen."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LINANIIL_DEAD = \{\}'
+
+  - name: "Fear of Fours"
+    id: slime-tunnel-bosses
+    description: "Killed all four bosses of the Slime Tunnels."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLIME_TUNNEL_BOSSES = \{\}'
+
+  - name: "Well trained"
+    id: training-dummy-1000000
+    description: "Deal one million damage to training dummies in a single training session."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?TRAINING_DUMMY_1000000 = \{\}'
+
+  - name: "I meant to do that..."
+    id: avoid-death
+    description: "Avoid death 50 times with a life-saving talent."
+    icon: '⚔️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?AVOID_DEATH = \{\}'
+
+  - name: "Deus Ex Machina"
+    id: deus-ex-machina
+    description: "Found the Blood of Life and the four unique inscriptions: Primal Infusion, Infusion of Wild Growth, Rune of Reflection and Rune of the Rift."
+    icon: '💎'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DEUS_EX_MACHINA = \{\}'
+    hidden: true
+
+  - name: "Treasure Hunter"
+    id: treasure-hunter
+    description: "Amassed 1000 gold pieces."
+    icon: '💎'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?TREASURE_HUNTER = \{\}'
+
+  - name: "Treasure Hoarder"
+    id: treasure-hoarder
+    description: "Amassed 3000 gold pieces."
+    icon: '💎'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?TREASURE_HOARDER = \{\}'
+
+  - name: "Dragon's Greed"
+    id: dragon-greed
+    description: "Amassed 8000 gold pieces."
+    icon: '💎'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?DRAGON_GREED = \{\}'
+
+  - name: "Tales of the Spellblaze"
+    id: spellblaze-lore
+    description: "Learned the eight chapters of the Spellblaze Chronicles."
+    icon: '📚'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SPELLBLAZE_LORE = \{\}'
+
+  - name: "The Legend of Garkul"
+    id: garkul-lore
+    description: "Learned the five chapters of the Legend of Garkul."
+    icon: '📚'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?GARKUL_LORE = \{\}'
+
+  - name: "A different point of view"
+    id: orc-lore
+    description: "Learned the five chapters of Orc history through loremaster Hadak's tales."
+    icon: '📚'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ORC_LORE = \{\}'
+
+  - name: "Pyromancer"
+    id: pyromancer
+    description: "Unlocked Archmage class and did over one million fire damage (with any item/talent/class)."
+    icon: '📖'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?PYROMANCER = \{\}'
+
+  - name: "Cryomancer"
+    id: cryomancer
+    description: "Unlocked Archmage class and did over one million cold damage (with any item/talent/class)."
+    icon: '📖'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?CRYOMANCER = \{\}'
+
+  - name: "Lichform"
+    id: lichform
+    description: "Achieved your wild dreams of power and eternal life: you turned into a Lich!"
+    icon: '📖'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?LICHFORM = \{\}'
+
+  - name: "Best album ever!"
+    id: the-cure
+    description: "Removed 89 beneficial effects from enemies via Disintegration."
+    icon: '📖'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?THE_CURE = \{\}'
+
+  - name: "The sky is falling!"
+    id: event-meteor
+    description: "Saw a huge meteor falling from the sky."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_METEOR = \{\}'
+
+  - name: "Demonic Invasion"
+    id: event-fearscape
+    description: "Stopped a demonic invasion by closing their portal."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_FEARSCAPE = \{\}'
+
+  - name: "Invasion from the Depths"
+    id: event-naga
+    description: "Stopped a naga invasion by closing their portal."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_NAGA = \{\}'
+
+  - name: "The Restless Dead"
+    id: event-oldbattlefield
+    description: "Disturbed an old battlefield and survived the consequences."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_OLDBATTLEFIELD = \{\}'
+
+  - name: "The Rat Lich"
+    id: event-ratlich
+    description: "Killed the terrible Rat Lich."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_RATLICH = \{\}'
+
+  - name: "Shasshhiy'Kaish"
+    id: event-cultists
+    description: "Killed Shasshhiy'Kaish after letting her grow as powerful as possible."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_CULTISTS = \{\}'
+
+  - name: "Bringer of Doom"
+    id: event-pedestals
+    description: "Killed a Bringer of Doom."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?EVENT_PEDESTALS = \{\}'
+
+  - name: "A living one!"
+    id: caldizar
+    description: "Was teleported into Caldizar's Fortress, far into the void between the stars."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?CALDIZAR = \{\}'
+
+  - name: "Slimefest"
+    id: sludgenest100
+    description: "Have 100 walls on the sludgenest turn into hostile creatures."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLUDGENEST100 = \{\}'
+
+  - name: "Slime killer party"
+    id: sludgenest200
+    description: "Have 200 walls on the sludgenest turn into hostile creatures."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLUDGENEST200 = \{\}'
+
+  - name: "Mad slime dash"
+    id: sludgenest300
+    description: "Have 300 walls on the sludgenest turn into hostile creatures."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLUDGENEST300 = \{\}'
+
+  - name: "Don't mind the slimy smell"
+    id: sludgenest400
+    description: "Have 400 walls on the sludgenest turn into hostile creatures."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLUDGENEST400 = \{\}'
+
+  - name: "In the company of slimes"
+    id: sludgenest500
+    description: "Have 500 walls on the sludgenest turn into hostile creatures."
+    icon: '✨'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?SLUDGENEST500 = \{\}'
+
+  - name: "The Arena"
+    id: the-arena
+    description: "Unlocked Arena mode."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?THE_ARENA = \{\}'
+
+  - name: "Arena Battler 20"
+    id: arena-battler-20
+    description: "Got to wave 20 in the arena."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ARENA_BATTLER_20 = \{\}'
+
+  - name: "Arena Battler 50"
+    id: arena-battler-50
+    description: "Got to wave 50 in the arena."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ARENA_BATTLER_50 = \{\}'
+
+  - name: "Almost Master of Arena"
+    id: almost-master-of-arena
+    description: "Became the new master of the arena in 30-wave mode."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?ALMOST_MASTER_OF_ARENA = \{\}'
+
+  - name: "Master of Arena"
+    id: master-of-arena
+    description: "Became the new master of the arena in 60-wave mode."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?MASTER_OF_ARENA = \{\}'
+
+  - name: "XXX the Destroyer"
+    id: xxx-the-destroyer
+    description: "Earned the rank of Destroyer in the arena."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?XXX_THE_DESTROYER = \{\}'
+
+  - name: "Grand Master"
+    id: grand-master
+    description: "Earned the rank of Grand Master in the arena."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?GRAND_MASTER = \{\}'
+
+  - name: "Ten at one blow"
+    id: ten-at-one-blow
+    description: "Killed 10 or more enemies in one single attack in the arena."
+    icon: '🏟️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?TEN_AT_ONE_BLOW = \{\}'
+
+  - name: "Infinite x10"
+    id: infinite-x10
+    description: "Got to level 10 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X10 = \{\}'
+
+  - name: "Infinite x20"
+    id: infinite-x20
+    description: "Got to level 20 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X20 = \{\}'
+
+  - name: "Infinite x30"
+    id: infinite-x30
+    description: "Got to level 30 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X30 = \{\}'
+
+  - name: "Infinite x40"
+    id: infinite-x40
+    description: "Got to level 40 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X40 = \{\}'
+
+  - name: "Infinite x50"
+    id: infinite-x50
+    description: "Got to level 50 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X50 = \{\}'
+
+  - name: "Infinite x60"
+    id: infinite-x60
+    description: "Got to level 60 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X60 = \{\}'
+
+  - name: "Infinite x70"
+    id: infinite-x70
+    description: "Got to level 70 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X70 = \{\}'
+
+  - name: "Infinite x80"
+    id: infinite-x80
+    description: "Got to level 80 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X80 = \{\}'
+
+  - name: "Infinite x90"
+    id: infinite-x90
+    description: "Got to level 90 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X90 = \{\}'
+
+  - name: "Infinite x100"
+    id: infinite-x100
+    description: "Got to level 100 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X100 = \{\}'
+
+  - name: "Infinite x150"
+    id: infinite-x150
+    description: "Got to level 150 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X150 = \{\}'
+
+  - name: "Infinite x200"
+    id: infinite-x200
+    description: "Got to level 200 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X200 = \{\}'
+
+  - name: "Infinite x300"
+    id: infinite-x300
+    description: "Got to level 300 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X300 = \{\}'
+
+  - name: "Infinite x400"
+    id: infinite-x400
+    description: "Got to level 400 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X400 = \{\}'
+
+  - name: "Infinite x500"
+    id: infinite-x500
+    description: "Got to level 500 of the infinite dungeon."
+    icon: '♾️'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?INFINITE_X500 = \{\}'
+
+  - name: "Bill Kill!"
+    id: possessor-bill-kill
+    description: "Kill your own Doomed Shade in the body of Bill."
+    icon: '👻'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?POSSESSOR_BILL_KILL = \{\}'
+
+  - name: "Unneshasshhary Kryl'ty"
+    id: possessor-demon-kill
+    description: "Kill Kryl'Feijan with the body of Shasshhiy'Kaish, or vice-versa."
+    icon: '👻'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?POSSESSOR_DEMON_KILL = \{\}'
+
+  - name: "Unneshasshhary Kryl'ty (Redux)"
+    id: possessor-orcs-kill
+    description: "Kill High Paladin Aeryn with the body of Sun Paladin John."
+    icon: '👻'
+    match: '^(?:NORMAL_ROGUELIKE_|NIGHTMARE_(?:ADVENTURE_)?|INSANE_(?:ADVENTURE_)?|MADNESS_(?:ADVENTURE_)?)?POSSESSOR_ORCS_KILL = \{\}'
+
+  - name: "Roguelike difficulty"
+    id: difficulty-roguelike
+    description: "Earn any achievement in Roguelike mode (one life)."
+    icon: '💀'
+    match: '^NORMAL_ROGUELIKE_[A-Z0-9_]+ = \{\}'
+
+  - name: "Nightmare difficulty"
+    id: difficulty-nightmare
+    description: "Earn any achievement in Nightmare difficulty."
+    icon: '😱'
+    match: '^NIGHTMARE_(?:ADVENTURE_)?[A-Z0-9_]+ = \{\}'
+
+  - name: "Insane difficulty"
+    id: difficulty-insane
+    description: "Earn any achievement in Insane difficulty."
+    icon: '🔥'
+    match: '^INSANE_(?:ADVENTURE_)?[A-Z0-9_]+ = \{\}'
+
+  - name: "Madness difficulty"
+    id: difficulty-madness
+    description: "Earn any achievement in Madness difficulty."
+    icon: '🌀'
+    match: '^MADNESS_(?:ADVENTURE_)?[A-Z0-9_]+ = \{\}'

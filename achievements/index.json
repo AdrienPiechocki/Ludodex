@@ -2,6 +2,32 @@
  "games": [
   {
    "aliases": [
+    "Arx Libertatis",
+    "Arx Fatalis (Arx Libertatis)"
+   ],
+   "author": "",
+   "count": 25,
+   "description": "UNTESTED: for Arx Libertatis. A patch script makes the game's own quest scripts dump their state into arx.log; no game file is shipped.",
+   "extras": [
+    {
+     "path": "arx-fatalis/ludodex_arx_patch.py",
+     "sha256": "ba6b37d0b73d6e8a91f5b791fe54c1d25d01846f64efde40e848a48096954090"
+    }
+   ],
+   "hidden": 8,
+   "id": "arx-fatalis",
+   "language": "en",
+   "log": "~/.local/share/arx/arx.log (Arx Libertatis, rewritten at each launch)",
+   "mod": "ludodex_arx_patch.py",
+   "name": "Arx Fatalis",
+   "sha256": "bd0db26abe620742903aa625371f7e63c0eaced7dc62b9de7c60cfb335954b5f",
+   "steam_appid": 1700,
+   "url": "",
+   "version": "1.0.0",
+   "yaml": "arx-fatalis/arx-fatalis-achievements.yaml"
+  },
+  {
+   "aliases": [
     "The Elder Scrolls II: Daggerfall",
     "Daggerfall",
     "Daggerfall Unity - GOG Cut"
@@ -202,6 +228,31 @@
   },
   {
    "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "count": 14,
+   "description": "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod. Logs the game's own achievements, including those earned before the mod was installed.",
+   "extras": [
+    {
+     "path": "papers-please/LudodexLogger-PP.zip",
+     "sha256": "13fc9d67b227330abceeffb628c654cdcc6d7fbbe1d0b16a1a3b99d12f72bd79"
+    }
+   ],
+   "hidden": 5,
+   "id": "papers-please",
+   "language": "",
+   "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 6 mod)",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "dbf62d559782a23899522e974a8bbfe306fafcc5a90799ea05574bb9bd79ecf7",
+   "steam_appid": 239030,
+   "url": "",
+   "version": "",
+   "yaml": "papers-please/papers-please-achievements.yaml"
+  },
+  {
+   "aliases": [
     "Zomboid",
     "PZ"
    ],
@@ -287,6 +338,28 @@
   },
   {
    "aliases": [
+    "ToME",
+    "ToME4",
+    "Tales of Maj'Eyal: Ashes of Urh'Rok"
+   ],
+   "author": "",
+   "count": 153,
+   "description": "UNTESTED: reads the achievements ToME itself saves in its player profile (achievements.profile). No mod needed.",
+   "extras": [],
+   "hidden": 4,
+   "id": "tales-of-maj-eyal",
+   "language": "",
+   "log": "~/.t-engine/4.0/profiles/<online|offline>/modules/tome/achievements.profile",
+   "mod": "",
+   "name": "Tales of Maj'Eyal",
+   "sha256": "21d0990e6375b8ceb7749f8e8d13f600e8348427ad22e7db5ae07b8b4677093b",
+   "steam_appid": 259680,
+   "url": "",
+   "version": "",
+   "yaml": "tales-of-maj-eyal/tales-of-maj-eyal-achievements.yaml"
+  },
+  {
+   "aliases": [
     "The Big Catch Tacklebox",
     "Big Catch Tacklebox",
     "Tacklebox"
@@ -313,6 +386,97 @@
    "yaml": "the-big-catch-tacklebox/the-big-catch-tacklebox-achievements.yaml"
   },
   {
+   "aliases": [
+    "Dark Queen of Mortholme",
+    "Mortholme"
+   ],
+   "author": "",
+   "count": 26,
+   "description": "UNTESTED: a GDScript logger loaded through override.cfg (the game itself is not modified) writes ludodex.log in the game's data folder.",
+   "extras": [
+    {
+     "path": "the-dark-queen-of-mortholme/ludodex_logger.gd",
+     "sha256": "9f0ababa109611e9cdd81e0cbd2980d72f8ea54003a1dc01e31a8189a2072a08"
+    },
+    {
+     "path": "the-dark-queen-of-mortholme/override.cfg",
+     "sha256": "efa792fc5f1fd0e8a0d0f504aa1595d62ce9be27579922b1d4a1c8e710f3da34"
+    }
+   ],
+   "hidden": 7,
+   "id": "the-dark-queen-of-mortholme",
+   "language": "en",
+   "log": "ludodex.log in ~/.local/share/godot/app_userdata/The Dark Queen of Mortholme/",
+   "mod": "ludodex_logger.gd",
+   "name": "The Dark Queen of Mortholme",
+   "sha256": "c27da561bab8316b1c7e84470a6d786ae9182bf2879cf5c89fe1f4ffdd76f25d",
+   "url": "",
+   "version": "1.0.0",
+   "yaml": "the-dark-queen-of-mortholme/the-dark-queen-of-mortholme-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "Thief II: The Metal Age",
+    "Thief 2",
+    "Thief™ II: The Metal Age"
+   ],
+   "author": "",
+   "count": 30,
+   "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
+   "extras": [
+    {
+     "path": "thief-2/ludodex.dml",
+     "sha256": "01e92cb0680e554c71cc78cce9824e87c8fbdecb9396a3f4eb4cd5d7213909a6"
+    },
+    {
+     "path": "thief-2/ludodex.nut",
+     "sha256": "3dd28f810d0b1b15db6de6c985c20bb5a1b743edc788b14d4bb61c39ae02c038"
+    }
+   ],
+   "hidden": 5,
+   "id": "thief-2",
+   "language": "en",
+   "log": "Thief2.log next to Thief2.exe (rewritten at each launch)",
+   "mod": "ludodex.nut",
+   "name": "Thief 2: The Metal Age",
+   "sha256": "e36713b9a9c26333f04643b546ca917c9bbbf9da7cec3e7fbbd50fc0ee62b785",
+   "steam_appid": 211740,
+   "url": "",
+   "version": "1.0.0",
+   "yaml": "thief-2/thief-2-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "Thief™ Gold",
+    "Thief: The Dark Project",
+    "Thief Gold (NewDark)"
+   ],
+   "author": "",
+   "count": 31,
+   "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
+   "extras": [
+    {
+     "path": "thief-gold/ludodex.dml",
+     "sha256": "01e92cb0680e554c71cc78cce9824e87c8fbdecb9396a3f4eb4cd5d7213909a6"
+    },
+    {
+     "path": "thief-gold/ludodex.nut",
+     "sha256": "3dd28f810d0b1b15db6de6c985c20bb5a1b743edc788b14d4bb61c39ae02c038"
+    }
+   ],
+   "hidden": 5,
+   "id": "thief-gold",
+   "language": "en",
+   "log": "Thief.log next to THIEF.EXE (rewritten at each launch)",
+   "mod": "ludodex.nut",
+   "name": "Thief Gold",
+   "sha256": "914da1a6b76209116662039e645dd8da2afd9925fb46815e2143eaf455dcd453",
+   "steam_appid": 211600,
+   "url": "",
+   "version": "1.0.0",
+   "yaml": "thief-gold/thief-gold-achievements.yaml"
+  },
+  {
    "aliases": [],
    "author": "",
    "count": 36,
@@ -333,6 +497,26 @@
    "url": "",
    "version": "",
    "yaml": "tunic/tunic-achievements.yaml"
+  },
+  {
+   "aliases": [
+    "UNDERTALE"
+   ],
+   "author": "",
+   "count": 20,
+   "description": "UNTESTED: reads undertale.ini, where the game remembers what you did across every playthrough. No mod needed.",
+   "extras": [],
+   "hidden": 8,
+   "id": "undertale",
+   "language": "",
+   "log": "~/.config/UNDERTALE/undertale.ini (Linux) — %LOCALAPPDATA%\\UNDERTALE\\undertale.ini on Windows",
+   "mod": "",
+   "name": "Undertale",
+   "sha256": "c787d225b176428be808f28068d3e77f7f47302a457453324f8f17a925c815de",
+   "steam_appid": 391540,
+   "url": "",
+   "version": "",
+   "yaml": "undertale/undertale-achievements.yaml"
   },
   {
    "aliases": [],

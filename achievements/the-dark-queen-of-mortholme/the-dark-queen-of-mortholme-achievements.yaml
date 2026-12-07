@@ -1,0 +1,210 @@
+game:
+  name: "The Dark Queen of Mortholme"
+  aliases: ["Dark Queen of Mortholme", "Mortholme"]
+  version: "1.0.0"
+  language: en
+  description: "UNTESTED: a GDScript logger loaded through override.cfg (the game itself is not modified) writes ludodex.log in the game's data folder."
+  mod: "ludodex_logger.gd"
+  log: "ludodex.log in ~/.local/share/godot/app_userdata/The Dark Queen of Mortholme/"
+  log_paths:
+    - "~/.local/share/godot/app_userdata/The Dark Queen of Mortholme/ludodex.log"
+    - "{prefix}/drive_c/users/*/AppData/Roaming/Godot/app_userdata/The Dark Queen of Mortholme/ludodex.log"
+
+# The Dark Queen of Mortholme achievements for Ludodex.
+#
+# ⚠️ UNTESTED in a real playthrough. Written for the itch.io build (Godot 4.2.1) from the
+# game's scripts and dialogue file; the logger itself was checked headless (it loads,
+# hooks the dialogue manager and reports hero deaths), not through a whole game.
+#
+# Installation (see README.md): copy ludodex_logger.gd into the game's data folder and
+# override.cfg next to the game executable. Lines written by the logger:
+#   SESSION START | logger=1.0.0
+#   TITLE Death_4                         a dialogue scene starts (Intro, Death_N, Last_Words…)
+#   LINE Hero: Your reign of terror ends today.   every dialogue line, in English
+#   HERO DEATH 5 | by=magic               the hero died for the 5th time (smash, dash, magic,
+#                                         claw, dive, dive_wave, spikes)
+#   QUEEN TRANSFORMED | deaths=19
+#   QUEEN STANDS STILL | deaths=12        the hero is about to strike down a queen who won't fight
+#   HERO BROKEN | deaths=…  HERO GONE | …  PACIFIST | …
+#   CREDITS | deaths=26 | afk=false | broke=false
+#   NEW GAME
+# Dialogue lines are logged by their translation key (the English source text), so the
+# patterns work whatever language the game is played in.
+
+achievements:
+
+  # --- the story ---------------------------------------------------------------------
+  - name: "An intruder!"
+    id: intro
+    description: "Hear that an intruder has breached the castle."
+    icon: '🏰'
+    match: '^\[[^\]]*\] TITLE Intro$'
+
+  - name: "Another challenger"
+    id: first-death
+    description: "Strike the hero down for the first time."
+    icon: '⚔️'
+    max: 'HERO DEATH (\d+)'
+    count: 1
+
+  - name: "Are you seriously going to keep coming back?"
+    id: deaths-5
+    description: "Strike the hero down 5 times."
+    icon: '🔁'
+    max: 'HERO DEATH (\d+)'
+    count: 5
+
+  - name: "Relentless"
+    id: deaths-10
+    description: "Strike the hero down 10 times."
+    icon: '🩸'
+    max: 'HERO DEATH (\d+)'
+    count: 10
+
+  - name: "One more death"
+    id: deaths-20
+    description: "Strike the hero down 20 times."
+    icon: '💀'
+    max: 'HERO DEATH (\d+)'
+    count: 20
+
+  - name: "The gatehouse"
+    id: gatehouse
+    description: "Learn what happened at the gatehouse."
+    icon: '🚪'
+    match: 'TITLE Gatehouse$'
+
+  - name: "A new sensation"
+    id: transformed
+    description: "Take on your true form."
+    icon: '🦇'
+    match: 'QUEEN TRANSFORMED'
+
+  - name: "There is yet fight in me"
+    id: interlude-survived
+    description: "Make it through the interlude still standing."
+    icon: '🛡️'
+    match: 'TITLE Phase_Interlude_Survive$'
+
+  - name: "Last words"
+    id: last-words
+    description: "Hear the hero's last words to you."
+    icon: '🕯️'
+    match: 'TITLE Last_Words$'
+
+  # --- the hero learns -----------------------------------------------------------------
+  - name: "Cowardly footwork"
+    id: first-new-dodge
+    description: "Watch the hero dodge one of your attacks for the first time."
+    icon: '🏃'
+    match: 'TITLE First_new_dodge$'
+
+  - name: "The most elegant weapon"
+    id: smashing-only
+    description: "Get called out for using nothing but the smash."
+    icon: '🔨'
+    match: 'TITLE Smashing_only$'
+
+  - name: "Not here to be figured out"
+    id: tried-all-attacks
+    description: "Get called out for trying every attack."
+    icon: '🧪'
+    any: ['TITLE Tried_all_attacks$', 'TITLE None_of_the_above$']
+
+  - name: "Tickled"
+    id: tickled
+    description: "Let the hero wonder why you hold back."
+    icon: '🪶'
+    match: 'TITLE Tickled$'
+    hidden: true
+
+  - name: "Whoops"
+    id: hero-whoops
+    description: "Witness the hero's blunder."
+    icon: '🤭'
+    match: 'TITLE Hero_whoops$'
+    hidden: true
+
+  # --- every weapon ----------------------------------------------------------------------
+  - name: "Dark arsenal"
+    id: first-new-weapon
+    description: "Strike the hero down with an attack of your true form (claw, dive, wave or crown spikes)."
+    icon: '🗡️'
+    match: 'HERO DEATH \d+ \| by=(claw|dive|dive_wave|spikes)$'
+
+  - name: "Every weapon has its purpose"
+    id: all-weapons
+    description: "Strike the hero down with each of your seven attacks: smash, dash, magic, claw, dive, wave and crown spikes."
+    icon: '👑'
+    distinct: 'HERO DEATH \d+ \| by=(smash|dash|magic|claw|dive|dive_wave|spikes)$'
+    count: 7
+
+  # --- refusing the duel ------------------------------------------------------------------
+  - name: "Not an honourable duel"
+    id: hero-leaves
+    description: "Make the hero leave in disgust."
+    icon: '🚶'
+    any: ['TITLE Hero_leaves_due_to_afk$', 'TITLE Hero_leaves_due_to_not_trying$',
+          'TITLE Hero_leaves_lategame2?$']
+
+  - name: "I had to come back"
+    id: hero-returns
+    description: "See the hero come back to face you once more."
+    icon: '↩️'
+    any: ['TITLE Hero_returns_snarky2?$', 'TITLE Hero_returns_lategame2?$']
+
+  - name: "As broken as your promise"
+    id: pacifist-lie
+    description: "Break your word to the hero."
+    icon: '💔'
+    any: ['TITLE Pacifist_lie$', 'TITLE Pacifist_lie_lategame$']
+    hidden: true
+
+  - name: "Let us dance"
+    id: let-us-dance
+    description: "Accept the hero's invitation to fight together."
+    icon: '💃'
+    match: 'LINE [^:]*: Fine\. Let us dance\.$'
+
+  # --- endings ---------------------------------------------------------------------------
+  - name: "Rest easy, now"
+    id: ending-defeat
+    description: "Fall to the hero in a final duel."
+    icon: '🌅'
+    match: 'CREDITS \| deaths=\d+ \| afk=false \| broke=false'
+
+  - name: "I could not hold on"
+    id: ending-no
+    description: "Answer \"No...\" when your reign ends."
+    icon: '🥀'
+    any: ['LINE [^:]*: No\.\.\. I could not hold on\.$',
+          'LINE [^:]*: No\.\.\. I could not keep up with you\.$']
+    hidden: true
+
+  - name: "From defeat comes change"
+    id: ending-yes
+    description: "Answer \"Yes...\" when your reign ends."
+    icon: '🌱'
+    any: ['LINE [^:]*: Yes\.\.\. I can feel a new sensation in my heart\.$',
+          'LINE [^:]*: Yes\.\.\. you were right\. All that exists is meant to end\.$']
+    hidden: true
+
+  - name: "Stand there, then"
+    id: ending-afk
+    description: "Let the hero end your reign without lifting a finger."
+    icon: '🧍'
+    match: 'CREDITS \| deaths=\d+ \| afk=true'
+    hidden: true
+
+  - name: "For all eternity"
+    id: ending-uncontested
+    description: "Sit uncontested at the top of this world."
+    icon: '🪑'
+    match: 'TITLE Broke_game_victory_2$'
+    hidden: true
+
+  - name: "Queen of every fate"
+    id: all-endings
+    description: "See every ending: defeat (both answers), surrender and eternal reign."
+    icon: '🏆'
+    all_of: [ending-no, ending-yes, ending-afk, ending-uncontested]

@@ -1,0 +1,13 @@
+DML1
+
+// LudodexLogger: adds the LudodexLogger squirrel script to the player.
+#script "squirrel"
+
+CreateArch "MetaProperty" "Ludodex_Logger"
+{
+}
++ObjProp "Ludodex_Logger" "Scripts"
+{
+	"Script 0" LudodexLogger
+}
++MetaProp "Garrett" "Ludodex_Logger"
