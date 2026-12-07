@@ -29,10 +29,28 @@ def safe_name(name):
     return re.sub(r"\s+", " ", s)[:80] or "Game"
 
 
-def capture_file(base, game, kind, when, ext):
-    """Chemin d'une capture : <base>/Ludodex/<jeu>/<jeu> AAAA-MM-JJ HH-MM-SS[ suffixe].<ext>."""
+LABEL_BYTES = 120     # nom de fichier ≤ 255 octets : jeu (80 car.) + date + suffixe + succès
+
+
+def label_part(label, limit=LABEL_BYTES):
+    """Succès d'une capture automatique, sûr pour un nom de fichier et borné à `limit` octets
+    (UTF-8, sans couper un caractère) ; « … » s'il a fallu tronquer."""
+    s = re.sub(r'[\x00-\x1f/\\:*?"<>|]+', " ", label or "")
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    if len(s.encode()) <= limit:
+        return s
+    cut = s.encode()[:limit - len("…".encode())].decode(errors="ignore").rstrip(" ,.")
+    return cut + "…"
+
+
+def capture_file(base, game, kind, when, ext, label=""):
+    """Chemin d'une capture : <base>/Ludodex/<jeu>/<jeu> AAAA-MM-JJ HH-MM-SS[ suffixe][ - succès].<ext>
+    (`label` : titre(s) du ou des succès d'une capture automatique)."""
     stamp = datetime.datetime.fromtimestamp(when).strftime("%Y-%m-%d %H-%M-%S")
     suffix = {"clip": " clip", "replay": " replay"}.get(kind, "")
+    ach = label_part(label)
+    if ach:
+        suffix += f" - {ach}"
     folder = pathlib.Path(base) / "Ludodex" / safe_name(game)
     return folder / f"{safe_name(game)} {stamp}{suffix}.{ext}"
 

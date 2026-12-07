@@ -375,20 +375,59 @@ def test_icon_url():
     assert data.icon_url("🗡") == data.icon_url("") == ""
 
 
-def test_recap_needs_gap_and_existing_captures():
+def test_recap_needs_gap_and_something_to_show():
     con = P.db()
     gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'rc', 'Recap')").lastrowid
-    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 4600, 60)", (gid,))
-    con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?, 'X', 'Boss', 2000)",
+    sid = con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 1600, 10)",
+                      (gid,)).lastrowid
+    con.commit()
+    later = 1600 + 9 * 3600
+    assert data.recap(con, gid, later, 8, exists=lambda p: True, items=[]) is None   # courte et vide
+    data.add_capture(con, gid, "screenshot", "/nope/a.png", 1200, "")
+    assert data.recap(con, gid, later, 8, exists=lambda p: False, items=[]) is None  # fichier effacé
+    assert len(data.recap(con, gid, later, 8, exists=lambda p: True, items=[])["captures"]) == 1
+    assert data.recap(con, gid, 1600 + 3600, 8, exists=lambda p: True, items=[]) is None  # trop tôt
+    # sans capture : un succès, une note modifiée ou un pense-bête suffisent
+    con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?, 'X', 'Boss', 1300)",
                 (gid,))
     con.commit()
-    later = 4600 + 9 * 3600
-    assert data.recap(con, gid, later, 8, exists=lambda p: True) is None        # pas de capture
-    data.add_capture(con, gid, "screenshot", "/nope/a.png", 2001, "Boss")
-    r = data.recap(con, gid, later, 8, exists=lambda p: True)
-    assert r["session"]["minutes"] == 60 and r["unlocks"] == [{"at": 2000, "title": "Boss"}] and len(r["captures"]) == 1
-    assert data.recap(con, gid, 4600 + 3600, 8, exists=lambda p: True) is None  # trop tôt
-    assert data.recap(con, gid, later, 8, exists=lambda p: False) is None       # fichiers effacés
+    items = [{"done": True, "unlocked_at": 500}, {"done": True, "unlocked_at": 1300},
+             {"done": False, "unlocked_at": 0}, {"done": True, "unlocked_at": 99999}]
+    r = data.recap(con, gid, later, 8, exists=lambda p: False, items=items)
+    assert r["unlocks"] == [{"at": 1300, "title": "Boss"}] and r["captures"] == []
+    assert r["progress"] == {"before": 1, "after": 2, "total": 4}
+    con.execute("DELETE FROM steam_achievements")
+    con.execute("INSERT INTO game_notes (game_id, title, body, position, updated) VALUES (?, '', ?, 0, 1500)",
+                (gid, "## Quête\n- [ ] trouver la clé du donjon"))
+    con.commit()
+    r = data.recap(con, gid, later, 8, exists=lambda p: False, items=[])
+    assert r["notes"] == [{"id": r["notes"][0]["id"], "label": "Note 1", "excerpt": "Quête"}]
+    assert r["progress"] is None
+    con.execute("UPDATE game_notes SET updated=1")
+    data.set_memo(con, sid, "  battre le\nboss  ")
+    r = data.recap(con, gid, later, 8, exists=lambda p: False, items=[])
+    assert r["notes"] == [] and r["memo"] == {"text": "battre le boss", "started": 1000}
+    # longue session sans rien d'autre : récap quand même
+    con.execute("UPDATE sessions SET memo='', minutes=45, ended=3700")
+    con.commit()
+    assert data.recap(con, gid, 3700 + 9 * 3600, 8, exists=lambda p: False, items=[]) is not None
+
+
+def test_memo_and_note_excerpt():
+    con = P.db()
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'm', 'Memo')").lastrowid
+    old = con.execute("INSERT INTO sessions (game_id, started, ended) VALUES (?, 100, 200)", (gid,)).lastrowid
+    con.execute("INSERT INTO sessions (game_id, started, ended) VALUES (?, 300, 400)", (gid,))
+    cur = con.execute("INSERT INTO sessions (game_id, started, ended) VALUES (?, 500, 0)", (gid,)).lastrowid
+    data.set_memo(con, old, "acte 2")
+    data.set_memo(con, cur, "en cours")
+    assert data.get_memo(con, cur) == "en cours"
+    assert data.last_memo(con, gid, 500) == {"text": "acte 2", "started": 100}   # le plus récent non vide, clos
+    assert data.last_memo(con, gid, 100) is None
+    assert data.note_excerpt("\n\n- [x] fait\n") == "fait"
+    assert data.note_excerpt("> " + "a" * 200, 10) == "a" * 9 + "…"
+    assert data.note_excerpt("   ") == ""
+    assert data.progress_between([], 0, 1) is None
 
 
 def test_rewind_names_and_commands(tmp_path):
@@ -400,6 +439,14 @@ def test_rewind_names_and_commands(tmp_path):
     f.parent.mkdir(parents=True)
     f.write_text("x")
     assert rewind.unique(f).name == "Hollow Knight 2026-03-04 05-06-07 clip (2).mp4"
+    # capture automatique : le(s) succès dans le nom, nettoyés et bornés
+    f = rewind.capture_file(tmp_path, "HK", "screenshot", when, "png", "Boss: Hornet, Sans/faute")
+    assert f.name == "HK 2026-03-04 05-06-07 - Boss Hornet, Sans faute.png"
+    f = rewind.capture_file(tmp_path, "HK", "clip", when, "mp4", "Boss")
+    assert f.name == "HK 2026-03-04 05-06-07 clip - Boss.mp4"
+    assert rewind.capture_file(tmp_path, "HK", "clip", when, "mp4", " ..").name == "HK 2026-03-04 05-06-07 clip.mp4"
+    long = rewind.label_part("é" * 200)
+    assert len(long.encode()) <= rewind.LABEL_BYTES and long.endswith("…") and long.startswith("éé")
     argv = rewind.replay_argv("DP-1", 300, 60, "default_output", 10000, "/out", "/s.sock")
     assert argv[:3] == ["gpu-screen-recorder", "-w", "DP-1"] and "-ipc" in argv and "default_output" in argv
     assert "-restore-portal-session" in rewind.replay_argv("portal", 60, 30, False, 5000, "/o", "/s")

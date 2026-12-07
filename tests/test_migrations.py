@@ -91,7 +91,7 @@ def test_single_note_becomes_first_of_game_notes(tmp_path):
     con.execute("INSERT INTO games (source, ext_id, name, notes) VALUES ('custom', 'a', 'A', 'mes notes')")
     con.execute("INSERT INTO games (source, ext_id, name, notes) VALUES ('custom', 'b', 'B', '  ')")
     con.commit()
-    assert M.migrate(con, p) == [14, 15, 16, 17]
+    assert M.migrate(con, p) == list(range(14, M.LATEST + 1))
     rows = con.execute("SELECT g.name, n.body, n.title FROM game_notes n JOIN games g ON g.id=n.game_id").fetchall()
     assert [(r["name"], r["body"], r["title"]) for r in rows] == [("A", "mes notes", "")]
     assert con.execute("SELECT COUNT(*) FROM games WHERE notes != ''").fetchone()[0] == 0   # colonne vidée (plus lue)
@@ -114,7 +114,7 @@ def test_legacy_game_notes_table_is_kept_and_imported(tmp_path):
     con.executemany("INSERT INTO game_notes (game_id, title, content, deleted) VALUES (?,?,?,?)",
                     [(gid, "Un", "texte 1", 0), (gid, "Effacée", "x", 1), (gid, "Deux", "texte 2", 0), (999, "orphelin", "y", 0)])
     con.commit()
-    assert M.migrate(con, p) == [14, 15, 16, 17]
+    assert M.migrate(con, p) == list(range(14, M.LATEST + 1))
     rows = con.execute("SELECT title, body, position FROM game_notes WHERE game_id=? ORDER BY position", (gid,)).fetchall()
     assert [tuple(r) for r in rows] == [("Un", "texte 1", 0), ("Deux", "texte 2", 1), ("", "unique", 2)]
     assert con.execute("SELECT COUNT(*) FROM game_notes_legacy").fetchone()[0] == 4    # ancienne table intacte

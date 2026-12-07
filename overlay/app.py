@@ -83,6 +83,9 @@ progressbar.ld-bar progress { min-height: 6px; background: #f5c542; border-radiu
 .ld-thumb { border-radius: 6px; background: alpha(white, 0.06); }
 .ld-thumb-btn { padding: 0; border-radius: 6px; }
 .ld-recap-title { font-weight: 800; font-size: 15px; }
+.ld-recap-memo { font-weight: 700; font-size: 14px; color: #f5c542; margin-top: 4px; }
+levelbar.ld-recap-bar block.filled { background: #f5c542; }
+levelbar.ld-recap-bar block.empty { background: rgba(255,255,255,0.12); }
 .ld-rewind button { color: #f4f4f5; }
 picture.ld-preview { border-radius: 8px; }
 """
@@ -1012,6 +1015,12 @@ class NotesCard(Card):
         self.nid = nid
         self.load()
 
+    def select(self, nid):
+        """Affiche la note `nid` (récap Rewind)."""
+        self.flush()
+        self.nid, self._tabs_sig = nid, None
+        self.load()
+
     def _on_add(self, _b):
         self.flush()
         self.nid = add_note(self.ov.con, self.ov.gid)
@@ -1053,6 +1062,19 @@ class NotesCard(Card):
         return False
 
 
+def ago_text(sec):
+    """« il y a 3 h », « hier », « il y a 12 jours », « il y a 2 mois »."""
+    h = max(0, int(sec)) // 3600
+    if h < 24:
+        return tr("{n} h ago", n=max(1, h))
+    d = h // 24
+    if d == 1:
+        return tr("yesterday")
+    if d < 60:
+        return tr("{n} days ago", n=d)
+    return tr("{n} months ago", n=d // 30)
+
+
 class RewindCard(Card):
     """Rewind : tampon de replay (les N dernières minutes, gpu-screen-recorder), enregistrement de X
     minutes du tampon, captures d'écran (manuelles, et automatiques à chaque succès : image ou extrait),
@@ -1068,6 +1090,7 @@ class RewindCard(Card):
         self.state, self.msg, self.msg_until = "off", None, 0.0
         self.recap, self.recap_until = None, 0.0
         self.session_caps = []
+        self._memo_dirty, self._memo_save_id, self._memo_loading = False, 0, False
         self._restart_id = 0
         self.recorder = rewind.Recorder(lambda st, ok: GLib.idle_add(self._on_state, st))
         super().__init__(ov)
@@ -1140,6 +1163,12 @@ class RewindCard(Card):
             b.connect("clicked", lambda _b, k=kind: self._open_folder(k))
             shot_row.append(b)
         self.actions.append(shot_row)
+        # pense-bête de la session : rappelé par le récap la prochaine fois
+        self.memo_entry = Gtk.Entry(hexpand=True, placeholder_text=tr("Note to self: where you left off…"),
+                                    tooltip_text=tr("Shown in the recap next time you play"))
+        self.memo_entry.connect("changed", self._on_memo_changed)
+        self.memo_entry.connect("activate", lambda _e: self.flush_memo())
+        self.actions.append(self.memo_entry)
         self.body.append(self.actions)
 
         self.preview = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, css_classes=["ld-preview"],
@@ -1163,12 +1192,24 @@ class RewindCard(Card):
         head.append(hide)
         self.recap_box.append(head)
         self.recap_title = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-recap-title"])
+        self.recap_stats = Gtk.Label(xalign=0, wrap=True, css_classes=["ld-ach-desc"])
+        self.recap_memo = Gtk.Label(xalign=0, wrap=True, max_width_chars=44, css_classes=["ld-recap-memo"])
+        # progression des succès : avant → après la session
+        self.recap_progress = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=4)
+        self.recap_progress_label = Gtk.Label(xalign=0, css_classes=["ld-ach-desc"])
+        self.recap_bar = Gtk.LevelBar(min_value=0, max_value=1, css_classes=["ld-recap-bar"])
+        self.recap_progress.append(self.recap_progress_label)
+        self.recap_progress.append(self.recap_bar)
+        # notes modifiées pendant la session
+        self.recap_notes_title = Gtk.Label(label=tr("Notes edited").upper(), xalign=0, css_classes=["ld-section"])
+        self.recap_notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         # succès de la session, chacun avec la capture qui le montre (miniature), puis les autres captures
         self.recap_unlocks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=4)
         self.recap_others = Gtk.Label(label=tr("Other captures").upper(), xalign=0, css_classes=["ld-section"])
         self.recap_gallery = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
                                          min_children_per_line=4, column_spacing=6, row_spacing=6, homogeneous=True)
-        for w in (self.recap_title, self.recap_unlocks, self.recap_others, self.recap_gallery):
+        for w in (self.recap_title, self.recap_stats, self.recap_memo, self.recap_progress, self.recap_unlocks,
+                  self.recap_notes_title, self.recap_notes, self.recap_others, self.recap_gallery):
             self.recap_box.append(w)
         self.body.append(self.recap_box)
         self._render_status()
@@ -1391,12 +1432,48 @@ class RewindCard(Card):
         self._audio_watch = GLib.timeout_add_seconds(5, check)
 
     def stop(self):
+        self.flush_memo()
         self.recorder.stop()
 
+    # -- pense-bête de la session
+    def load_memo(self):
+        """Pense-bête de la session en cours (overlay relancé en pleine session), sauf saisie en attente."""
+        if self._memo_dirty:
+            self.flush_memo()
+            return
+        sid = getattr(self.ov, "session_id", None)
+        text = data.get_memo(self.ov.con, sid) if sid is not None else ""
+        if text != self.memo_entry.get_text():
+            self._memo_loading = True
+            self.memo_entry.set_text(text)
+            self._memo_loading = False
+
+    def _on_memo_changed(self, _entry):
+        if self._memo_loading:
+            return
+        self._memo_dirty = True
+        if self._memo_save_id:
+            GLib.source_remove(self._memo_save_id)
+        self._memo_save_id = GLib.timeout_add(700, lambda: self.flush_memo() and False)
+
+    def flush_memo(self):
+        if self._memo_save_id:
+            GLib.source_remove(self._memo_save_id)
+        self._memo_save_id = 0
+        sid = getattr(self.ov, "session_id", None)
+        if not self._memo_dirty or sid is None:        # session pas encore connue : enregistré dès qu'elle l'est
+            return False
+        try:
+            data.set_memo(self.ov.con, sid, self.memo_entry.get_text())
+            self._memo_dirty = False
+        except Exception as e:
+            print("overlay: memo:", e, file=sys.stderr)
+        return False
+
     # -- captures
-    def _dest(self, kind, ext):
+    def _dest(self, kind, ext, label=""):
         base = rewind.user_dir("pictures" if kind == "screenshot" else "videos")
-        return rewind.capture_file(base, self.ov.game_name, kind, time.time(), ext)
+        return rewind.capture_file(base, self.ov.game_name, kind, time.time(), ext, label)
 
     def save_replay(self, seconds=None, kind="replay", label=""):
         if not self.recorder.running():
@@ -1406,14 +1483,14 @@ class RewindCard(Card):
         gid = self.ov.gid
         if kind == "replay":
             self.flash(tr("Saving the replay…"), 30)
-        self.recorder.save(secs, self._dest(kind, "mp4"),
+        self.recorder.save(secs, self._dest(kind, "mp4", label),
                            lambda p, e: GLib.idle_add(self._saved, gid, kind, label, p, e))
 
     def screenshot(self, label="", auto=False):
         """Capture d'écran. Manuelle : l'overlay s'efface le temps de la prise (image propre) ;
         automatique (succès) : la notification fait partie de l'image, comme un trophée."""
         gid = self.ov.gid
-        dest = self._dest("screenshot", "png")
+        dest = self._dest("screenshot", "png", label)
         target, gsr_ok = self.target()
         cyber = self.in_cyberrealm()
         if not gsr_ok and self.ov.covered:
@@ -1530,6 +1607,8 @@ class RewindCard(Card):
             print("overlay:", e)
             self.session_caps, self.recap = [], None
         self._fill(self.gallery, self.session_caps)
+        self._memo_dirty = False            # autre jeu : la saisie en cours appartenait à l'ancienne session
+        self.load_memo()
         self._show_recap()
         self.on_mode()
 
@@ -1551,20 +1630,62 @@ class RewindCard(Card):
         row.append(text)
         return row
 
+    def _note_row(self, n):
+        """Ligne du récap : note modifiée (titre, première ligne) ; clic : ouvre le widget Notes sur elle."""
+        btn = Gtk.Button(has_frame=False, halign=Gtk.Align.FILL)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Gtk.Label(label="📝 " + n["label"], xalign=0, css_classes=["ld-list-title"]))
+        if n["excerpt"]:
+            box.append(Gtk.Label(label=n["excerpt"], xalign=0, wrap=True, max_width_chars=44,
+                                 css_classes=["ld-ach-desc"]))
+        btn.set_child(box)
+        btn.connect("clicked", lambda _b: self.ov.show_note(n["id"]))
+        btn.set_sensitive(self.ov.notes_enabled())
+        return btn
+
     def _show_recap(self):
         if self.recap:
             s = self.recap["session"]
             when = datetime.datetime.fromtimestamp(s["started"]).strftime("%d/%m/%Y %H:%M")
             mins = s["minutes"] or max(0, (s["ended"] - s["started"]) // 60)
-            self.recap_title.set_label(tr("{when} · {time} played", when=when, time=config.duration_text(mins * 60, False)))
+            title = tr("{when} · {time} played", when=when, time=config.duration_text(mins * 60, False))
+            self.recap_title.set_label(f"{title} · {ago_text(time.time() - s['ended'])}")
             linked, others = data.link_unlocks(self.recap["unlocks"], self.recap["captures"])
+            notes = self.recap.get("notes") or []
+            stats = [f"⏱ {config.duration_text(mins * 60, False)}"]
+            for icon, n in ((data.TROPHY, len(linked)), ("📸", len(self.recap["captures"])), ("📝", len(notes))):
+                if n:
+                    stats.append(f"{icon} {n}")
+            self.recap_stats.set_label(" · ".join(stats))
+            memo = self.recap.get("memo")
+            self.recap_memo.set_visible(bool(memo))
+            if memo:
+                text = tr("Where you left off: {memo}", memo=memo["text"])
+                if memo["started"] != s["started"]:
+                    text += " (" + datetime.datetime.fromtimestamp(memo["started"]).strftime("%d/%m") + ")"
+                self.recap_memo.set_label(text)
+            prog = self.recap.get("progress")
+            self.recap_progress.set_visible(bool(prog))
+            if prog:
+                pct = lambda k: round(100 * prog[k] / prog["total"]) if prog["total"] else 0
+                self.recap_progress_label.set_label(tr(
+                    "Achievements: {before} → {after} / {total} ({pct_before} % → {pct_after} %)",
+                    before=prog["before"], after=prog["after"], total=prog["total"],
+                    pct_before=pct("before"), pct_after=pct("after")))
+                self.recap_bar.set_value(prog["after"] / prog["total"] if prog["total"] else 0)
             while (child := self.recap_unlocks.get_first_child()) is not None:
                 self.recap_unlocks.remove(child)
             for u in linked:
                 self.recap_unlocks.append(self._unlock_row(u))
             self.recap_unlocks.set_visible(bool(linked))
+            while (child := self.recap_notes.get_first_child()) is not None:
+                self.recap_notes.remove(child)
+            for n in notes:
+                self.recap_notes.append(self._note_row(n))
+            self.recap_notes_title.set_visible(bool(notes))
+            self.recap_notes.set_visible(bool(notes))
             self._fill(self.recap_gallery, others)
-            self.recap_others.set_visible(bool(others) and bool(linked))
+            self.recap_others.set_visible(bool(others) and bool(linked or notes))
             self.recap_gallery.set_visible(bool(others))
             self.recap_until = time.monotonic() + self.RECAP_HINT_SEC
             self.flash(tr("📼 Recap of your last session available — open the overlay"), self.RECAP_HINT_SEC)
@@ -1643,6 +1764,8 @@ class Overlay(Gtk.Application):
             return
         self.gid, self.root_pid, self.game_name = gid, pid, g["name"]
         self.motifs, self._pids_at = data.motifs(self.con, gid), 0.0
+        if hasattr(self, "rewind"):
+            self.rewind.flush_memo()        # pense-bête de l'ancienne session, avant d'en changer
         self.session_id, self.session_started = None, time.time()
         self._wait_until = time.monotonic() + SESSION_WAIT_SEC
         self.known = data.unlocked(self.con, gid)   # base : on n'annonce que les NOUVEAUX succès
@@ -1882,6 +2005,15 @@ class Overlay(Gtk.Application):
         if not on:
             self._apply_presence()           # fermé sans focus sur le jeu : on se retire
 
+    def show_note(self, nid):
+        """Ouvre le widget Notes sur la note `nid` (s'il est activé)."""
+        for c in self.cards:
+            if isinstance(c, NotesCard) and c.cfg["enabled"]:
+                c.select(nid)
+
+    def notes_enabled(self):
+        return any(isinstance(c, NotesCard) and c.cfg["enabled"] for c in self.cards)
+
     def refresh(self):
         """Visibilité de chaque carte selon l'état, et région de saisie de la surface."""
         if not hasattr(self, "rewind"):      # cartes en construction : le premier refresh viendra après
@@ -1921,6 +2053,8 @@ class Overlay(Gtk.Application):
                 s = data.open_session(self.con, self.gid)
                 if s:
                     self.session_id, self.session_started = s
+                    if hasattr(self, "rewind"):
+                        self.rewind.flush_memo()    # pense-bête saisi avant que la session soit connue
                 elif time.monotonic() > self._wait_until and not self.keep:
                     self.shutdown()
                     return False

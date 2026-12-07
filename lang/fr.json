@@ -716,5 +716,14 @@
   "Replay: waiting for the game window…": "Replay : en attente de la fenêtre du jeu…",
   "Game window not found: no screenshot": "Fenêtre du jeu introuvable : pas de capture",
   "Delete?": "Supprimer ?",
-  "Other captures": "Autres captures"
+  "Other captures": "Autres captures",
+  "Note to self: where you left off…": "Pense-bête : où vous en êtes…",
+  "Shown in the recap next time you play": "Affiché dans le récap à votre prochaine partie",
+  "Notes edited": "Notes modifiées",
+  "Where you left off: {memo}": "Où vous en étiez : {memo}",
+  "Achievements: {before} → {after} / {total} ({pct_before} % → {pct_after} %)": "Succès : {before} → {after} / {total} ({pct_before} % → {pct_after} %)",
+  "{n} h ago": "il y a {n} h",
+  "yesterday": "hier",
+  "{n} days ago": "il y a {n} jours",
+  "{n} months ago": "il y a {n} mois"
 }

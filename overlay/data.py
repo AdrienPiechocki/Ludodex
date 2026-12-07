@@ -196,19 +196,87 @@ def link_unlocks(unlocks, captures):
     return linked, [c for c in captures if id(c) not in used]
 
 
-def recap(con, gid, now, min_hours, exists=None):
+RECAP_MIN_MINUTES = 30     # sans rien d'autre à montrer, une session plus courte ne mérite pas de récap
+EXCERPT_CHARS = 90
+
+
+def note_excerpt(body, limit=EXCERPT_CHARS):
+    """Première ligne utile d'une note (marques Markdown de tête retirées), tronquée à `limit`."""
+    for line in (body or "").splitlines():
+        line = line.strip().lstrip("#>-*+ ").strip()
+        if line.startswith("[") and "]" in line[:4]:        # case à cocher « [ ] » / « [x] »
+            line = line[line.index("]") + 1:].strip()
+        if line:
+            return line if len(line) <= limit else line[:limit - 1].rstrip() + "…"
+    return ""
+
+
+def notes_between(con, gid, start, end):
+    """Notes du jeu modifiées entre `start` et `end` : [{id, label, excerpt}], dans l'ordre des onglets."""
+    from core.db import note_label
+    out = []
+    rows = con.execute("SELECT id, title, body, position, updated FROM game_notes WHERE game_id=? "
+                       "ORDER BY position, id", (gid,)).fetchall()
+    for i, r in enumerate(rows):
+        if start <= (r["updated"] or 0) <= end and (r["body"] or "").strip():
+            out.append({"id": r["id"], "label": note_label(dict(r), i), "excerpt": note_excerpt(r["body"])})
+    return out
+
+
+def progress_between(items, start, end):
+    """Succès acquis avant `start` et à `end` (`items` : achievement_list) : {before, after, total}
+    ou None sans succès. Un succès acquis APRÈS la session ne compte ni avant ni après."""
+    if not items:
+        return None
+    done_at = [a["unlocked_at"] or 0 for a in items if a["done"]]
+    return {"before": sum(1 for t in done_at if 0 < t < start),
+            "after": sum(1 for t in done_at if 0 < t <= end), "total": len(items)}
+
+
+def get_memo(con, sid):
+    r = con.execute("SELECT memo FROM sessions WHERE id=?", (sid,)).fetchone()
+    return (r["memo"] or "") if r else ""
+
+
+def set_memo(con, sid, text):
+    """Pense-bête de la session `sid` (« où j'en suis »), une ligne."""
+    con.execute("UPDATE sessions SET memo=? WHERE id=?", (" ".join((text or "").split()), sid))
+    con.commit()
+
+
+def last_memo(con, gid, before):
+    """Dernier pense-bête non vide d'une session close du jeu commencée avant `before` : {text, started} ou None."""
+    r = con.execute("SELECT memo, started FROM sessions WHERE game_id=? AND ended>0 AND started<? "
+                    "AND TRIM(memo) != '' ORDER BY started DESC, id DESC LIMIT 1", (gid, before)).fetchone()
+    return {"text": r["memo"], "started": r["started"]} if r else None
+
+
+def recap(con, gid, now, min_hours, exists=None, items=None):
     """Récap de la session précédente, ou None s'il n'est pas pertinent : il faut qu'au moins
-    `min_hours` heures se soient écoulées depuis sa fin ET qu'il reste des captures à montrer
-    (fichiers encore présents). {session, captures, unlocks}."""
+    `min_hours` heures se soient écoulées depuis sa fin ET qu'il y ait quelque chose à montrer
+    (captures encore présentes, succès, notes modifiées, pense-bête — ou une session assez longue).
+    `items` : achievement_list du jeu (progression avant / après), lue ici si absente.
+    {session, captures, unlocks, notes, memo, progress}."""
     import os
     exists = exists or os.path.exists
     prev = previous_session(con, gid, now)
     if prev is None or now - prev["ended"] < min_hours * 3600:
         return None
-    caps = [c for c in captures_between(con, gid, prev["started"], prev["ended"] + 60) if exists(c["path"])]
-    if not caps:
+    start, end = prev["started"], prev["ended"]
+    caps = [c for c in captures_between(con, gid, start, end + 60) if exists(c["path"])]
+    unlocks = unlocks_between(con, gid, start, end)
+    notes = notes_between(con, gid, start, end + 60)
+    memo = last_memo(con, gid, now)
+    minutes = prev["minutes"] or max(0, (end - start) // 60)
+    if not (caps or unlocks or notes or memo) and minutes < RECAP_MIN_MINUTES:
         return None
-    return {"session": prev, "captures": caps, "unlocks": unlocks_between(con, gid, prev["started"], prev["ended"])}
+    if items is None:
+        try:
+            items = achievement_list(con, gid)
+        except Exception:
+            items = []
+    return {"session": prev, "captures": caps, "unlocks": unlocks, "notes": notes, "memo": memo,
+            "progress": progress_between(items, start, end) if unlocks else None}
 
 
 def add_capture(con, gid, kind, path, created, label=""):
