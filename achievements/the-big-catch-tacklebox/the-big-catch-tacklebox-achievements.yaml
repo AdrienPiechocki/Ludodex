@@ -34,6 +34,8 @@ game:
 #   VAR: <variable> = <value>          (saved bool/int variables; CompletionTime in seconds)
 #   GAME COMPLETED: playtime=<min>min fish=<n>/26 turnedin=<n> var=<name>
 #                                       (the game's completion flag is Tacklebox_GotTradOutfit)
+#   GAME FINISHED: playtime=<min>min    (mod 1.2.0+: written only when the outfit is picked up
+#                                        live, never when an already finished save is loaded)
 #   PLAYTIME: hours=<n>
 #   PLAYER DIED                         (health gone: damage, void falls, crushed, quicksand)
 #
@@ -351,7 +353,7 @@ achievements:
     description: "Finish a new game without dying."
     icon: "😇"
     hidden: true
-    sequence: ['^NEW GAME', '^GAME COMPLETED']
+    sequence: ['^NEW GAME', '^GAME FINISHED']
     reset_on: '^PLAYER DIED'
 
   - name: "Master Angler"
