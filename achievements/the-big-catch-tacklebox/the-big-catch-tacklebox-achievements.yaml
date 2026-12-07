@@ -18,8 +18,8 @@ game:
 # Log vocabulary:
 #   LUDODEX LOGGER READY: version=<v> hooked=<n> missing=<n>
 #   CATALOG: fish=26 coins=696 areas=1
-#   SAVE LOADED: playtime=<min>min fish=<n>/26
-#   NEW GAME | NEW GAME PLUS
+#   SAVE LOADED: playtime=<min>min fish=<n>/26 | run=<id>
+#   NEW GAME: run=<id> | NEW GAME PLUS: run=<id>   (<id>: the save's start date, one per run)
 #   FISH CAUGHT: <zone> | id=<asset> | area=<area> | n=<count>/26
 #   FISH CASHED IN: <zone> | id=<asset> | n=<count>/26
 #   ZONE FISH COMPLETE: <zone> | n=<count>
@@ -34,8 +34,10 @@ game:
 #   VAR: <variable> = <value>          (saved bool/int variables; CompletionTime in seconds)
 #   GAME COMPLETED: playtime=<min>min fish=<n>/26 turnedin=<n> var=<name>
 #                                       (the game's completion flag is Tacklebox_GotTradOutfit)
-#   GAME FINISHED: playtime=<min>min    (mod 1.2.0+: written only when the outfit is picked up
-#                                        live, never when an already finished save is loaded)
+#   GAME FINISHED: playtime=<min>min | run=<id> | fresh=yes|no | deaths=<n>|?
+#                                       (mod 1.3.0+: written only when the outfit is picked up live,
+#                                        never when a finished save is loaded; fresh=yes when the mod
+#                                        saw that run start, deaths counted for that run only)
 #   PLAYTIME: hours=<n>
 #   PLAYER DIED                         (health gone: damage, void falls, crushed, quicksand)
 #
@@ -353,8 +355,7 @@ achievements:
     description: "Finish a new game without dying."
     icon: "😇"
     hidden: true
-    sequence: ['^NEW GAME', '^GAME FINISHED']
-    reset_on: '^PLAYER DIED'
+    match: '^GAME FINISHED: .*\| fresh=yes \| deaths=0$'
 
   - name: "Master Angler"
     description: "Catch every fish, collect every coin and finish the game."
