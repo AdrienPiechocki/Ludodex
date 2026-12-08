@@ -725,13 +725,14 @@ class LibraryMixin:
 
     def _on_lib_key(self, _ctrl, keyval, _keycode, state):
         """Mode sélection, bibliothèque affichée, aucun dialogue ouvert : Échap
-        quitte le mode, Ctrl+A coche toutes les tuiles visibles."""
+        vide la sélection (le mode reste ouvert), Ctrl+A coche toutes les tuiles visibles."""
         if not self.select_btn.get_active() or self.stack.get_visible_child_name() != "lib":
             return False
         if getattr(self, "get_visible_dialog", None) and self.get_visible_dialog() is not None:
             return False
         if keyval == Gdk.KEY_Escape:
-            self.select_btn.set_active(False)
+            self.lib_flow.unselect_all()
+            self._sel_anchor = None
             return True
         if state & Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_a, Gdk.KEY_A):
             self._set_selection({c for c, *_r in self._tile_rects()})
