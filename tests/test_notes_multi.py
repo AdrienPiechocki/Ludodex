@@ -38,13 +38,23 @@ def test_set_note_writes_first_note_and_label():
     assert P.note_label({"title": "Carte"}, 0) == "Carte"
 
 
-def test_deleting_game_keeps_its_history():
-    """Supprimer retire de la bibliothèque, mais notes et sessions restent (rétro, succès)."""
+def test_deleting_game_really_deletes_it():
+    """Supprimer efface tout : fiche, notes, sessions, succès, collections, réglages, jaquette."""
     con = P.db()
     gid = _game(con, "notes-del")
     P.add_note(con, gid, body="z")
     con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 4600, 60)", (gid,))
+    con.execute("INSERT INTO tracker_logs (game_id, log_path) VALUES (?, '/l')", (gid,))
+    P.set_setting(con, f"ra_game_{gid}", "123")
+    P.set_setting(con, f"ra_game_{gid}0", "garde")                 # un autre jeu (id gid*10)
+    jaquette = P.covers_dir() / f"{gid}.jpg"
+    jaquette.parent.mkdir(parents=True, exist_ok=True)
+    jaquette.write_bytes(b"x")
+    con.execute("UPDATE games SET cover_path=? WHERE id=?", (jaquette.name, gid))
+    con.commit()
     assert P.delete_game(con, gid)
-    assert con.execute("SELECT removed FROM games WHERE id=?", (gid,)).fetchone()[0] == 1
-    assert con.execute("SELECT COUNT(*) FROM game_notes WHERE game_id=?", (gid,)).fetchone()[0] == 1
-    assert con.execute("SELECT COUNT(*) FROM sessions WHERE game_id=?", (gid,)).fetchone()[0] == 1
+    for t in ("games WHERE id", "game_notes WHERE game_id", "sessions WHERE game_id", "tracker_logs WHERE game_id"):
+        assert con.execute(f"SELECT COUNT(*) FROM {t}=?", (gid,)).fetchone()[0] == 0, t
+    assert P.get_setting(con, f"ra_game_{gid}") == "" and P.get_setting(con, f"ra_game_{gid}0") == "garde"
+    assert not jaquette.exists()
+    assert not P.delete_game(con, gid)

@@ -2,23 +2,45 @@
 """games.py — opérations groupées sur les fiches de jeu (retrait, statut, masquage)."""
 
 
+# Ce qu'un jeu laisse derrière lui hors de `games` : les tables sans `ON DELETE
+# CASCADE` (succès, journaux suivis) et celles qui en ont une — effacées ici aussi,
+# la cascade n'agissant que si `PRAGMA foreign_keys` est actif sur la connexion.
+_TABLES_DU_JEU = ("sessions", "collection_games", "game_notes", "game_notes_legacy", "captures",
+                  "steam_note_tombstones", "tracker_logs", "achievements", "ra_achievements",
+                  "steam_achievements", "gog_achievements")
+# Réglages au nom suffixé de l'id du jeu (suivi YAML, RetroAchievements, succès absents).
+_REGLAGES_DU_JEU = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_title_", "gog_noach_", "steam_noach_")
+
+
 def delete_game(con, gid):
-    """Retire un jeu de la bibliothèque SANS effacer son histoire.
+    """Supprime VRAIMENT un jeu de Ludodex : sa fiche, ses sessions (et donc sa place
+    dans la rétrospective), ses notes, ses succès, ses collections, ses réglages et ses
+    jaquettes. Les fichiers de l'utilisateur — jeu installé, captures — ne sont pas
+    touchés. Si le jeu est encore chez une plateforme, la prochaine importation le
+    rajoute comme un jeu neuf.
 
-    La fiche reste, marquée `removed=1` : bibliothèque, tirage, collections et compteurs
-    l'ignorent, mais ses sessions nourrissent toujours la rétrospective, et ses succès
-    (journal suivi, RetroAchievements, Steam, GOG), notes et captures restent en place.
-    Une resynchronisation de la plateforme ne la fait PAS revenir (l'upsert ne touche pas
-    `removed`) ; `ludodex restore <nom>` la remet dans la bibliothèque.
+    Tout ce qui porte l'id part avec la fiche : SQLite peut réattribuer cet id au
+    prochain jeu ajouté, qui n'héritera ainsi ni d'une jaquette ni d'un réglage.
 
-    Ne plus effacer la ligne évite aussi que SQLite RÉUTILISE l'id libéré : la jaquette
-    `{id}.jpg` et les réglages `tracker_*_{id}` d'un jeu supprimé passaient au suivant.
-
-    Renvoie False si ce `gid` n'existe pas.
-    """
-    cur = con.execute("UPDATE games SET removed=1 WHERE id=?", (gid,))
+    Renvoie False si ce `gid` n'existe pas."""
+    from .covers import covers_dir, custom_covers_dir   # import local : covers dépend de db
+    g = con.execute("SELECT cover_path, custom_cover FROM games WHERE id=?", (gid,)).fetchone()
+    if g is None:
+        return False
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for t in _TABLES_DU_JEU:
+        if t in tables:
+            con.execute(f"DELETE FROM {t} WHERE game_id=?", (gid,))
+    con.executemany("DELETE FROM settings WHERE key=?", [(f"{k}{gid}",) for k in _REGLAGES_DU_JEU])
+    con.execute("DELETE FROM games WHERE id=?", (gid,))
     con.commit()
-    return cur.rowcount > 0
+    for d, name in ((covers_dir(), g["cover_path"]), (custom_covers_dir(), g["custom_cover"])):
+        if name:
+            try:
+                (d / name).unlink(missing_ok=True)
+            except OSError:
+                pass
+    return True
 
 
 def set_status_many(con, gids, status):

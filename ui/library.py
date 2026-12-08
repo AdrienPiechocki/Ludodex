@@ -1715,7 +1715,8 @@ class LibraryMixin:
         if not g:
             return
         dlg = Adw.AlertDialog(heading=tr("Delete “{name}”?", name=g["name"]),
-                              body=tr("It leaves the library; its sessions, notes and achievements stay in the retrospective and achievements."))
+                              body=tr("It is removed from Ludodex with its sessions, notes and achievements. "
+                                      "If it is still on a platform, the next import adds it back as a new game."))
         dlg.add_response("cancel", tr("Cancel"))
         dlg.add_response("delete", tr("Delete"))
         dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
