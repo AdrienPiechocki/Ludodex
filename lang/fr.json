@@ -443,6 +443,7 @@
   "Install": "Installer",
   "It leaves the library; its sessions, notes and achievements stay in the retrospective and achievements.": "Il quitte la bibliothèque ; ses sessions, notes et succès restent dans la rétrospective et les succès.",
   "Installation opened · the library updates on the next import": "Installation ouverte · la bibliothèque se met à jour à la prochaine importation",
+  "Heroic opened · install “{name}” from there": "Heroic ouvert · installez « {name} » depuis sa bibliothèque",
   "Couldn't open the installation": "Impossible d'ouvrir l'installation",
   "! couldn't open the installation: {e}": "! impossible d'ouvrir l'installation : {e}",
   "Uninstall": "Désinstaller",

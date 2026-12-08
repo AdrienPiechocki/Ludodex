@@ -61,3 +61,10 @@ def test_epic_uses_heroic_bundled_legendary(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, "HEROIC_BIN_DIRS", (str(binaire.parent),))
     cmd = launch.uninstall_command({"source": "heroic", "ext_id": "Fennec"})
     assert cmd == [f"LEGENDARY_CONFIG_PATH={leg}", str(binaire), "-y", "uninstall", "--skip-uninstaller", "Fennec"]
+
+
+def test_install_opens_heroic_window_not_the_broken_prompt(monkeypatch):
+    # Le « Oui » de `heroic://launch` (jeu absent) ne fait rien dans Heroic 2.22 :
+    # « Installer » ouvre la fenêtre de Heroic.
+    monkeypatch.setattr(launch, "uri_command", lambda uri: ["xdg-open", uri])
+    assert launch.install_command({"source": "heroic", "ext_id": "1207659209"}) == ["xdg-open", "heroic://"]

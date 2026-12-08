@@ -503,7 +503,12 @@ def install_command(g):
     if src == "flatpak":
         return platform.open_url_command(f"https://flathub.org/apps/{ext}/install")
     if src == "heroic":
-        return uri_command(heroic_uri(ext))
+        # Heroic 2.22 propose bien l'installation (`heroic://launch` d'un jeu absent),
+        # mais son « Oui » ne fait rien : l'interface enregistre `showInstallModal`
+        # sans que rien ne l'affiche. Son protocole n'a que `ping` et `launch` : on
+        # ouvre donc sa fenêtre (un second appel la ramène, même depuis la zone de
+        # notification) et l'utilisateur installe le jeu de là.
+        return uri_command(LAUNCHER_URIS["heroic"])
     if src == "lutris":
         uri = lutris_install_uri(ext)
         if uri is None:

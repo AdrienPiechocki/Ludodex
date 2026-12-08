@@ -1452,8 +1452,12 @@ class LibraryMixin:
         g = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         if not g:
             return
-        msg = (tr("Installation opened · the library updates on the next import") if P.install(g)
-               else tr("Couldn't open the installation"))
+        if not P.install(g):
+            msg = tr("Couldn't open the installation")
+        elif g["source"] == "heroic":  # Heroic n'ouvre que sa fenêtre : voir `install_command`
+            msg = tr("Heroic opened · install “{name}” from there", name=g["name"])
+        else:
+            msg = tr("Installation opened · the library updates on the next import")
         self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
 
     def _on_uninstall(self, gid, win):
