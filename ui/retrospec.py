@@ -125,17 +125,12 @@ class RetroMixin:
         return Gtk.MenuButton(label=tr("Export"), icon_name="document-save-symbolic", popover=pop,
                               tooltip_text=tr("Export this retrospective"))
 
-    def _export_retro(self, fmt):
-        """Exporte la période et le filtre affichés ; réseau inutile, dessin hors du fil principal."""
-        kind, game = self._retro_kind, self._retro_game or None
-        live_url = ""
+    def _export_retro(self, fmt, live_url=""):
+        """Exporte la période et le filtre affichés ; réseau inutile, dessin hors du fil principal.
+        « live » demande d'abord l'adresse et le jeton du Worker (`_ask_live_worker`)."""
         if fmt == "live":
-            live_url = LIVE.live_url(self.con)
-            if not LIVE.configured(self.con):
-                self.toasts.add_toast(Adw.Toast.new(tr("Set the Worker address and token in Settings → "
-                                                       "Retrospective first")))
-                return
-            fmt = "html"
+            return self._ask_live_worker()
+        kind, game = self._retro_kind, self._retro_game or None
         dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind)}.{fmt}")
 
         def chosen(d, res):
@@ -162,6 +157,44 @@ class RetroMixin:
                 GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg))) and False)
             threading.Thread(target=work, daemon=True).start()
         dlg.save(self, None, chosen)
+
+    def _ask_live_worker(self):
+        """Page Web « en direct » : adresse et jeton du Worker (retenus pour les publications suivantes,
+        à chaque début et fin de session), modèle de Worker téléchargeable, puis export et publication."""
+        url = Gtk.Entry(text=LIVE.live_url(self.con), hexpand=True, placeholder_text="https://….workers.dev")
+        token = Gtk.PasswordEntry(text=LIVE.keystore.read(LIVE.TOKEN), show_peek_icon=True,
+                                  placeholder_text="LIVE_TOKEN")
+        tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START, css_classes=["flat"])
+        tpl.connect("clicked", lambda *_: self._save_worker_template(
+            lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))))
+        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        for w in (url, token, tpl):
+            extra.append(w)
+        dlg = Adw.AlertDialog(heading=tr("Export as a live web page"),
+                              body=tr("The page shows the game being played and refreshes itself from a "
+                                      "Cloudflare Worker that Ludodex publishes to at each start and end of a "
+                                      "game session. Anyone with the Worker address can read what is published."))
+        dlg.set_extra_child(extra)
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("export", tr("Export"))
+        dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("export")
+        dlg.set_close_response("cancel")
+
+        def on_resp(_d, resp):
+            if resp != "export":
+                return
+            try:
+                LIVE.set_config(self.con, url.get_text(), token.get_text())
+            except ValueError:
+                return self.toasts.add_toast(Adw.Toast.new(tr("The Worker address must start with https://")))
+            if not LIVE.live_url(self.con):       # adresse effacée : plus aucune publication
+                return self.toasts.add_toast(Adw.Toast.new(tr("Live publishing turned off")))
+            if not LIVE.configured(self.con):
+                return self.toasts.add_toast(Adw.Toast.new(tr("Set the Worker address and token first")))
+            self._export_retro("html", live_url=LIVE.live_url(self.con))
+        dlg.connect("response", on_resp)
+        dlg.present(self)
 
     def _retro_kinds(self):
         """Périodes affichées, dans l'ordre : celles qui sont activées (toutes par défaut)."""

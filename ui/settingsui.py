@@ -143,29 +143,6 @@ class SettingsMixin:
 
         rscale.connect("value-changed", _on_scale)
         retro_group.add(rrow)
-        # Page Web « en direct » : Ludodex publie la rétrospective et le jeu en cours sur un Worker
-        # (share/workers/ludodex-worker.js), que relit la page exportée en « Web (live) ».
-        live_url_row = Adw.EntryRow(title=tr("Live web page: Worker address (https://…)"),
-                                    text=LIVE.live_url(self.con), show_apply_button=True)
-        live_tok_row = Adw.PasswordEntryRow(title=tr("Live web page: Worker LIVE_TOKEN"),
-                                            text=LIVE.keystore.read(LIVE.TOKEN),
-                                            show_apply_button=True)
-        live_url_row.connect("apply", self._on_live_settings)
-        live_tok_row.connect("apply", self._on_live_settings)
-        live_pub = Adw.ActionRow(title=tr("Publish now"),
-                                 subtitle=tr("Also done at each start and end of a game session. "
-                                             "Anyone with the Worker address can read what is published."))
-        live_btn = Gtk.Button(label=tr("Publish"), valign=Gtk.Align.CENTER)
-        live_btn.connect("clicked", self._on_live_publish)
-        live_pub.add_suffix(live_btn)
-        live_tpl = Adw.ActionRow(title=tr("Cloudflare Worker template"),
-                                 subtitle=tr("Deployment steps are at the top of the file"))
-        live_tpl_btn = Gtk.Button(label=tr("Download"), valign=Gtk.Align.CENTER)
-        live_tpl_btn.connect("clicked", lambda *_: self._save_worker_template(self._toast_settings))
-        live_tpl.add_suffix(live_tpl_btn)
-        for w in (live_url_row, live_tok_row, live_pub, live_tpl):
-            retro_group.add(w)
-        self._live_url_row, self._live_tok_row, self._live_btn = live_url_row, live_tok_row, live_btn
         page.add(retro_group)
         self._hide_short_scale = rscale  # références pour les tests
         self._hide_short_row = rrow
@@ -566,40 +543,7 @@ class SettingsMixin:
                 toast(tr("Saved: {path}", path=path))
             except OSError as e:
                 toast(tr("Failed: {e}", e=e))
-        dlg.save(self, None, chosen)    # la fenêtre : FileDialog refuse un Adw.Dialog (les réglages) comme parent
-
-    def _on_live_settings(self, *_row):
-        """Adresse et jeton du Worker de la rétrospective en direct (les deux lignes à la fois)."""
-        try:
-            LIVE.set_config(self.con, self._live_url_row.get_text(), self._live_tok_row.get_text())
-        except ValueError:
-            return self._toast_settings(tr("The Worker address must start with https://"))
-        self._toast_settings(tr("Live page settings saved"))
-
-    def _on_live_publish(self, btn):
-        """Publication immédiate, hors du fil GTK (connexion propre), avec le résultat en toast."""
-        self._on_live_settings()
-        if not LIVE.configured(self.con):
-            return self._toast_settings(tr("Set the Worker address and token first"))
-        btn.set_sensitive(False)
-
-        def work():
-            try:
-                con = P.db()
-                try:
-                    LIVE.push(con)
-                finally:
-                    con.close()
-                msg = tr("Published")
-            except Exception as e:
-                msg = tr("Failed: {e}", e=e)
-
-            def done():
-                btn.set_sensitive(True)
-                self._toast_settings(msg)
-                return False
-            GLib.idle_add(done)
-        threading.Thread(target=work, daemon=True).start()
+        dlg.save(self, None, chosen)    # la fenêtre : FileDialog refuse un Adw.Dialog comme parent
 
     def _on_steam_credentials(self, *_row):
         """Enregistre clé Web API + SteamID64 (chaque ligne confirme la sienne ;
