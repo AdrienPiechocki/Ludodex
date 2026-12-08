@@ -448,7 +448,7 @@ class AchievementsMixin:
         if kind == "source":
             return [tr("All sources"), tr("RetroAchievements"), tr("Steam"), "GOG",
                     tr("Custom achievements")]  # l'ordre suit ACH_GAME_SOURCES
-        return [tr("Name A→Z"), tr("Name Z→A"), tr("Completion")]  # l'ordre suit ACH_GAME_SORTS
+        return [tr("Name"), tr("Completion")]  # l'ordre suit ACH_GAME_SORTS
 
     def _refill_ach_menu(self, btn):
         """Reconstruit les lignes du menu au moment de l'ouvrir : la coche suit
