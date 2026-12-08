@@ -140,7 +140,7 @@ class AchievementsMixin:
                                                             ("All", "Unlocked", "Locked")])
         self.ach_filter_dd.connect("notify::selected", self._on_ach_tool_changed)
         self.ach_sort_dd = Gtk.DropDown.new_from_strings([
-            tr("Original order"), tr("Title A→Z"), tr("Title Z→A"), tr("Unlocked first"),
+            tr("Original order"), tr("Name"), tr("Unlocked first"),
             tr("Locked first")])
         self.ach_sort_dd.connect("notify::selected", self._on_ach_tool_changed)
         # Les Adw.ActionRow doivent vivre dans un Gtk.ListBox (posées dans un Gtk.Box
@@ -561,7 +561,9 @@ class AchievementsMixin:
         total = len(self._ach_state) + len(self._ra_state) + len(self._steam_state) \
             + len(self._gog_state)
         if total:
-            self.ach_subtitle.set_text(tr("{done}/{total} unlocked", done=done, total=total))
+            self.ach_subtitle.set_text(
+                f'{tr("{done}/{total} unlocked", done=done, total=total)}'
+                f" — {round(done / total * 100)} %")
             self.ach_subtitle.set_visible(True)
         self._render_ach_lists()
         self.ach_right.set_visible_child_name("detail")

@@ -599,7 +599,7 @@ def saved_state(con, gid):
 
 # ---------- tri et filtre des succès (partagé par les succès YAML et RetroAchievements) ----------
 ACHIEVEMENT_FILTERS = ("all", "unlocked", "locked")
-ACHIEVEMENT_SORTS = ("origin", "title-asc", "title-desc", "unlocked", "locked")
+ACHIEVEMENT_SORTS = ("origin", "title-asc", "unlocked", "locked")
 
 
 def _norm(s):
@@ -666,7 +666,7 @@ def _display_title(a, show_hidden=False):
     """Titre qui SERA AFFICHÉ : le libellé générique si le succès est masqué,
     sinon son vrai nom.
 
-    Le tri doit ranger sur ce que l'utilisateur voit — sinon « Title A→Z »
+    Le tri doit ranger sur ce que l'utilisateur voit — sinon le tri par nom
     disperse les succès cachés selon un nom secret, et contredit la recherche
     (`filter_achievements`), qui elle range déjà sous le libellé générique."""
     return tr("Hidden achievement") if is_masked(a, show_hidden) else _title(a)
@@ -681,9 +681,6 @@ def sort_achievements(rows, mode="origin", show_hidden=False):
     d'origine est conservé (prévisible, et identique à l'ordre du fichier YAML)."""
     if mode == "title-asc":
         return sorted(rows, key=lambda a: _norm(_display_title(a, show_hidden)))
-    if mode == "title-desc":
-        return sorted(rows, key=lambda a: _norm(_display_title(a, show_hidden)),
-                      reverse=True)
     if mode == "unlocked":
         return sorted(rows, key=lambda a: not is_unlocked(a))
     if mode == "locked":
