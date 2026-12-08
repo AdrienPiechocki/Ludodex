@@ -11,7 +11,7 @@ A GTK4 / libadwaita game library manager that imports your games (Steam, itch.io
 - 🔒 **Local first**: one SQLite file, no account, no telemetry. Network features (SteamGridDB, IGDB, HowLongToBeat, RetroAchievements, Steam, community YAML repo) are optional and explicit; API keys live in separate `0600` files, never in the database.
 - 🎲 **Pick** a game by mood, available time and status, with an animated roulette.
 - 🏆 **Custom achievements** from game logs (YAML rules: counts, sequences, distinct values, sums, meta-achievements), plus a **community repository** in [`achievements/`](achievements/) — contributions welcome.
-- 📊 **Retrospectives** (week / month / year) exportable to a **web page** (single file, all three periods), **PNG and PDF**; with an optional Cloudflare Worker that Ludodex publishes to, the web page shows the game being played and refreshes itself (address, token and downloadable template in Retrospective → Export → Web page).
+- 📊 **Retrospectives** (week / month / year) exportable to a **web page** (single file, all three periods), **PNG and PDF**; with an optional Cloudflare Worker that Ludodex publishes to, the web page shows the game being played and refreshes itself (address, token and downloadable template in Retrospective → Export → Web page; see [Cloudflare Worker](#cloudflare-worker-optional)).
 - 🗂 Imports **Steam, Heroic, Lutris, itch.io, Flatpak, RetroArch** and custom entries.
 
 > **AI disclosure.** Ludodex is developed with the help of an AI assistant (Claude, by Anthropic). A significant share of the code, tests and documentation was written or refactored with it — recent additions such as the rule engine, schema migrations, the HowLongToBeat / IGDB integrations, the community repository and the exports in particular. The author sets the direction, runs the app on a real library and decides what gets merged, and remains responsible for the result. Bug reports are welcome whatever the origin of the code, and the full history is in the commits. If that matters to you (some distribution channels have their own policy on AI-assisted software), you can judge from the source.
@@ -180,6 +180,60 @@ python3 picker.py note "Hollow Knight" "- [x] beat the final boss"
 python3 picker.py tracker attach "OpenMW" achievements/openmw/openmw-achievements.yaml ~/.local/share/openmw/openmw.log
 python3 picker.py tracker status "OpenMW"
 ```
+
+## Cloudflare Worker (optional)
+
+A single Worker serves both web exports: the **price proxy** of the wishlist web page and the **live**
+retrospective web page. Nothing to build, only to deploy; the free Cloudflare plan is enough.
+
+### 1. Get the template
+
+In Ludodex, **Wishlist → Export → Web page** or **Retrospective → Export → Web page**, then **Download the
+Worker template**. It is also in the repository: `share/workers/ludodex-worker.js`.
+
+### 2. Create the Worker (enough for the wishlist)
+
+1. https://dash.cloudflare.com (create an account if needed).
+2. **Workers & Pages → Create → Create Worker**, name it (e.g. `ludodex`), **Deploy**.
+3. **Edit code**, replace all the code with `ludodex-worker.js`, **Deploy**.
+4. Note its address: `https://ludodex.<your-account>.workers.dev`.
+
+In Ludodex, when exporting the wishlist web page, use as proxy:
+
+```
+https://ludodex.<your-account>.workers.dev/?url={url}
+```
+
+The Worker only relays Steam and GOG price addresses; it is not an open proxy.
+
+### 3. Add the live retrospective
+
+1. **Storage & Databases → KV → Create**, e.g. `ludodex-live`.
+2. In the Worker: **Settings → Bindings → Add → KV namespace**, variable name exactly **`LIVE`**, namespace
+   `ludodex-live`.
+3. Generate a long random token, e.g. `openssl rand -hex 32`.
+4. In the Worker: **Settings → Variables and Secrets → Add**, type **Secret**, name **`LIVE_TOKEN`**, value = the
+   token (then **Deploy** if asked).
+
+In Ludodex: **Retrospective → Export → Web page**, Worker address `https://ludodex.<your-account>.workers.dev`
+(without `/?url=`) and the same token. Ludodex publishes right away, then at each start and end of a game
+session.
+
+### 4. Check
+
+```
+# proxy: should return Steam JSON
+curl "https://ludodex.<your-account>.workers.dev/?url=https%3A%2F%2Fstore.steampowered.com%2Fapi%2Fappdetails%3Fappids%3D620%26cc%3DFR"
+
+# live: should return what Ludodex published (after a retrospective "Web page" export)
+curl "https://ludodex.<your-account>.workers.dev/live"
+```
+
+- `KV namespace LIVE not bound` → the binding of step 3.2 is missing or not named `LIVE`.
+- `Unauthorized` when publishing → the token in Ludodex differs from `LIVE_TOKEN`.
+
+⚠ Anyone who knows the Worker address can read what is published on `/live` (game being played, play
+times). Only the token holder can write to it.
 
 ## Data
 
