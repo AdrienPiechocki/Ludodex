@@ -31,7 +31,10 @@ game:
 #   LUDODEX LOGGER READY: hooked=<n> missing=<n>
 
 # Notes:
-# - TUNIC has 36 Steam achievements.
+# - TUNIC has 36 Steam achievements; the rest (areas, bosses, items, cards, relics, flasks,
+#   fairies, chests…) only use lines the mod already writes. Scene names, save keys and
+#   internal item names were taken from the TUNIC randomizer (silent-destroyer/tunic-randomizer)
+#   and have not been seen in a real log yet (UNTESTED).
 # - Chest, inventory, death and several boss flags are readable from the
 #   SaveFile key/value stores; the mod should emit transitions only.
 # - The exact SaveFile keys for manual pages, fairies, treasures, grass,
@@ -290,5 +293,401 @@ achievements:
   description: "Understood the margin of page 17."
   icon: "🎒"
   match: 'PAGE 17 MARGIN UNDERSTOOD'
+  case_insensitive: true
+  hidden: true
+
+
+# ==========================================================
+# EXPLORATION (scene names from the game; checked against the TUNIC randomizer's scene table)
+# ==========================================================
+
+- name: "East Forest"
+  id: east-forest
+  description: "Entered the East Forest."
+  icon: "🌲"
+  match: 'SCENE ENTERED: East\ Forest\ Redux\s*$'
+  case_insensitive: true
+
+- name: "Beneath the Well"
+  id: beneath-the-well
+  description: "Went down the well."
+  icon: "🕳️"
+  match: 'SCENE ENTERED: Sewer\s*$'
+  case_insensitive: true
+
+- name: "The Dark Tomb"
+  id: the-dark-tomb
+  description: "Entered the Dark Tomb."
+  icon: "⚰️"
+  match: 'SCENE ENTERED: Crypt\ Redux\s*$'
+  case_insensitive: true
+
+- name: "West Garden"
+  id: west-garden
+  description: "Entered the West Garden."
+  icon: "🌷"
+  match: 'SCENE ENTERED: Archipelagos\ Redux\s*$'
+  case_insensitive: true
+
+- name: "Ruined Atoll"
+  id: ruined-atoll
+  description: "Reached the Ruined Atoll."
+  icon: "🏝️"
+  match: 'SCENE ENTERED: Atoll\ Redux\s*$'
+  case_insensitive: true
+
+- name: "Frog's Domain"
+  id: frog-s-domain
+  description: "Entered the Frog's Domain."
+  icon: "🐸"
+  match: 'SCENE ENTERED: frog\ cave\ main\s*$'
+  case_insensitive: true
+
+- name: "The Grand Library"
+  id: the-grand-library
+  description: "Entered the Library."
+  icon: "📚"
+  match: 'SCENE ENTERED: Library\ Hall\s*$'
+  case_insensitive: true
+
+- name: "Eastern Vault Fortress"
+  id: eastern-vault-fortress
+  description: "Entered the Eastern Vault Fortress."
+  icon: "🏯"
+  match: 'SCENE ENTERED: Fortress\ Main\s*$'
+  case_insensitive: true
+
+- name: "The Quarry"
+  id: the-quarry
+  description: "Reached the Quarry."
+  icon: "⛏️"
+  match: 'SCENE ENTERED: Quarry\ Redux\s*$'
+  case_insensitive: true
+
+- name: "Monastery"
+  description: "Found the Monastery."
+  icon: "🛐"
+  match: 'SCENE ENTERED: Monastery\s*$'
+  case_insensitive: true
+
+- name: "Rooted Ziggurat"
+  id: rooted-ziggurat
+  description: "Entered the Rooted Ziggurat."
+  icon: "🔺"
+  match: 'SCENE ENTERED: ziggurat2020_1\s*$'
+  case_insensitive: true
+
+- name: "The Swamp"
+  id: the-swamp
+  description: "Waded into the Swamp."
+  icon: "🌫️"
+  match: 'SCENE ENTERED: Swamp\ Redux\ 2\s*$'
+  case_insensitive: true
+
+- name: "Cathedral"
+  id: cathedral
+  description: "Entered the Cathedral."
+  icon: "⛪"
+  match: 'SCENE ENTERED: Cathedral\ Redux\s*$'
+  case_insensitive: true
+
+- name: "The Far Shore"
+  id: the-far-shore
+  description: "Reached the Far Shore."
+  icon: "🌊"
+  match: 'SCENE ENTERED: Transit\s*$'
+  case_insensitive: true
+
+- name: "Old House"
+  description: "Entered the old house."
+  icon: "🏚️"
+  match: 'SCENE ENTERED: Overworld\ Interiors\s*$'
+  case_insensitive: true
+
+- name: "Secret Gathering Place"
+  description: "Found the secret gathering place."
+  icon: "🧚"
+  match: 'SCENE ENTERED: Waterfall\s*$'
+  case_insensitive: true
+
+- name: "Top of the Mountain"
+  description: "Reached the top of the mountain."
+  icon: "🏔️"
+  match: 'SCENE ENTERED: Mountaintop\s*$'
+  case_insensitive: true
+
+- name: "Glyph Tower"
+  description: "Climbed the Glyph Tower."
+  icon: "🗼"
+  match: 'SCENE ENTERED: g_elements\s*$'
+  case_insensitive: true
+
+- name: "Hero's Grave"
+  description: "Visited a hero's grave."
+  icon: "🪦"
+  match: 'SCENE ENTERED: RelicVoid\s*$'
+  case_insensitive: true
+
+- name: "The Heir"
+  description: "Faced the Heir."
+  icon: "🦊"
+  match: 'SCENE ENTERED: Spirit\ Arena\s*$'
+  case_insensitive: true
+
+- name: "Cartographer"
+  description: "Visited every major area of the island."
+  icon: "🗺️"
+  all_of: [east-forest, beneath-the-well, the-dark-tomb, west-garden, ruined-atoll, frog-s-domain, the-grand-library, eastern-vault-fortress, the-quarry, rooted-ziggurat, the-swamp, cathedral, the-far-shore]
+
+
+# ==========================================================
+# BOSSES (save flags)
+# ==========================================================
+
+- name: "Guard Captain"
+  id: guard-captain
+  description: "Defeated the Guard Captain in the East Forest."
+  icon: "🛡️"
+  match: 'FLAG SET: SV_Forest\ Boss\ Room_Skuladot\ redux\ Big\s*$'
+  case_insensitive: true
+
+- name: "Garden Knight"
+  id: garden-knight
+  description: "Defeated the Garden Knight."
+  icon: "🗡️"
+  match: 'FLAG SET: SV_Archipelagos\ Redux\ TUNIC\ Knight\ is\ Dead\s*$'
+  case_insensitive: true
+
+- name: "Siege Engine"
+  id: siege-engine
+  description: "Defeated the Siege Engine."
+  icon: "🕷️"
+  match: 'FLAG SET: SV_Fortress\ Arena_Spidertank\ Is\ Dead\s*$'
+  case_insensitive: true
+
+- name: "The Librarian"
+  id: the-librarian
+  description: "Defeated the Librarian."
+  icon: "📖"
+  match: 'FLAG SET: Librarian\ Dead\ Forever\s*$'
+  case_insensitive: true
+
+- name: "Boss Scavenger"
+  id: boss-scavenger
+  description: "Defeated the Boss Scavenger."
+  icon: "🦹"
+  match: 'FLAG SET: SV_ScavengerBossesDead\s*$'
+  case_insensitive: true
+
+- name: "Cathedral Gauntlet"
+  description: "Survived the Cathedral gauntlet."
+  icon: "🏟️"
+  match: 'FLAG SET: SV_Cathedral\ Arena\ Mockup_Waves\ Done\s*$'
+  case_insensitive: true
+
+- name: "Boss rush"
+  description: "Defeated the Guard Captain, the Garden Knight, the Siege Engine, the Librarian and the Boss Scavenger."
+  icon: "👑"
+  all_of: [guard-captain, garden-knight, siege-engine, the-librarian, boss-scavenger]
+
+
+# ==========================================================
+# ITEMS (internal item names)
+# ==========================================================
+
+- name: "Magic Wand"
+  description: "Found the magic wand."
+  icon: "🪄"
+  match: 'ITEM ACQUIRED: Techbow\s*$'
+  case_insensitive: true
+
+- name: "Magic Dagger"
+  description: "Found the magic dagger."
+  icon: "🔪"
+  match: 'ITEM ACQUIRED: Stundagger\s*$'
+  case_insensitive: true
+
+- name: "Magic Orb"
+  description: "Found the magic orb."
+  icon: "🔮"
+  match: 'ITEM ACQUIRED: Wand\s*$'
+  case_insensitive: true
+
+- name: "Light in the dark"
+  description: "Found the lantern."
+  icon: "🏮"
+  match: 'ITEM ACQUIRED: Lantern\s*$'
+  case_insensitive: true
+
+- name: "Shield up"
+  description: "Found a shield."
+  icon: "🛡️"
+  match: 'ITEM ACQUIRED: Shield\s*$'
+  case_insensitive: true
+
+- name: "Hourglass"
+  description: "Found the hourglass."
+  icon: "⏳"
+  match: 'ITEM ACQUIRED: SlowmoItem\s*$'
+  case_insensitive: true
+
+- name: "Dath Stone"
+  description: "Found the Dath Stone."
+  icon: "🪨"
+  match: 'ITEM ACQUIRED: Dath Stone\s*$'
+  case_insensitive: true
+
+- name: "Scavenger Mask"
+  description: "Found the Scavenger Mask."
+  icon: "🎭"
+  match: 'ITEM ACQUIRED: Mask\s*$'
+  case_insensitive: true
+
+- name: "Vault key"
+  description: "Found the Fortress vault key."
+  icon: "🗝️"
+  match: 'ITEM ACQUIRED: Vault Key \(Red\)\s*$'
+  case_insensitive: true
+
+- name: "Old House Key"
+  description: "Found the key to the old house."
+  icon: "🔑"
+  match: 'ITEM ACQUIRED: Key \(House\)\s*$'
+  case_insensitive: true
+
+- name: "Golden coin"
+  description: "Found a golden coin."
+  icon: "🪙"
+  match: 'ITEM ACQUIRED: Trinket Coin\s*$'
+  case_insensitive: true
+
+- name: "Potion flask"
+  description: "Got a new potion flask."
+  icon: "🧪"
+  match: 'ITEM ACQUIRED: Flask Container\s*$'
+  case_insensitive: true
+
+- name: "Torchbearer"
+  description: "Found the torch."
+  icon: "🔥"
+  match: 'ITEM ACQUIRED: Torch\s*$'
+  case_insensitive: true
+
+- name: "Card collector"
+  description: "Found 5 different trinket cards."
+  icon: "🃏"
+  distinct: 'ITEM ACQUIRED: (Trinket - .+?)\s*$'
+  count: 5
+  case_insensitive: true
+
+- name: "Full deck"
+  description: "Found all 15 trinket cards."
+  icon: "🎴"
+  distinct: 'ITEM ACQUIRED: (Trinket - .+?)\s*$'
+  count: 15
+  case_insensitive: true
+
+- name: "Hero's legacy"
+  description: "Recovered all six hero relics."
+  icon: "🏺"
+  distinct: 'ITEM ACQUIRED: (Relic - Hero .+?)\s*$'
+  count: 6
+  case_insensitive: true
+
+- name: "Well stocked"
+  description: "Had 5 potion flasks."
+  icon: "⚗️"
+  max: 'INVENTORY COUNT: Flask Container \| n=(\d+)'
+  count: 5
+  case_insensitive: true
+
+- name: "Seasoned"
+  description: "Raised a stat to level 5 with offerings."
+  icon: "📈"
+  max: 'INVENTORY COUNT: Level Up - \w+ \| n=(\d+)'
+  count: 5
+  case_insensitive: true
+
+
+# ==========================================================
+# MANUAL, FAIRIES, HEXAGONS, CHESTS
+# ==========================================================
+
+- name: "Prayer"
+  description: "Found the manual pages about the Prayer."
+  icon: "🙏"
+  match: 'MANUAL PAGE FOUND: 12\s*$'
+  case_insensitive: true
+
+- name: "Holy Cross"
+  description: "Found the manual pages about the Holy Cross."
+  icon: "✝️"
+  match: 'MANUAL PAGE FOUND: 21\s*$'
+  case_insensitive: true
+
+- name: "Icebolt"
+  description: "Found the manual pages about the Icebolt."
+  icon: "❄️"
+  match: 'MANUAL PAGE FOUND: 26\s*$'
+  case_insensitive: true
+
+- name: "Reading the manual"
+  description: "Found 10 of the 28 manual page pairs."
+  icon: "📄"
+  max: 'MANUAL PAGE FOUND: n=(\d+)/28'
+  count: 10
+  case_insensitive: true
+
+- name: "Instruction booklet"
+  description: "Found 20 of the 28 manual page pairs."
+  icon: "📘"
+  max: 'MANUAL PAGE FOUND: n=(\d+)/28'
+  count: 20
+  case_insensitive: true
+
+- name: "Fairy friend"
+  description: "Freed 10 fairies."
+  icon: "🧚"
+  distinct: 'FAIRY FREED: (\d+)'
+  count: 10
+  case_insensitive: true
+
+- name: "All the fairies"
+  description: "Freed all 20 fairies."
+  icon: "✨"
+  match: 'FLAG SET: SV_Fairy_00_All Fairies Found'
+  case_insensitive: true
+
+- name: "The three hexagons"
+  description: "Placed the red, green and blue hexagons."
+  icon: "🔷"
+  match: 'FLAG SET: Placed Hexagons ALL'
+  case_insensitive: true
+
+- name: "Treasure hunter"
+  description: "Opened 25 chests."
+  icon: "🧰"
+  distinct: 'CHEST OPENED: (.+?)\s*$'
+  count: 25
+  case_insensitive: true
+
+- name: "Looted"
+  description: "Opened 100 chests."
+  icon: "💎"
+  distinct: 'CHEST OPENED: (.+?)\s*$'
+  count: 100
+  case_insensitive: true
+
+- name: "Into the depths"
+  description: "Fell into Purgatory."
+  icon: "🌀"
+  match: 'SCENE ENTERED: Purgatory\s*$'
+  case_insensitive: true
+  hidden: true
+
+- name: "Betrayed"
+  description: "Learned the truth the hard way."
+  icon: "💔"
+  match: 'FLAG SET: Has Been Betrayed\s*$'
   case_insensitive: true
   hidden: true

@@ -520,7 +520,7 @@
   {
    "aliases": [],
    "author": "",
-   "count": 36,
+   "count": 94,
    "description": "",
    "extras": [
     {
@@ -528,13 +528,13 @@
      "sha256": "1938d19c85172b875bddaf2e179d2d0c2c2ffd0b9e85a145201a23daa7068aad"
     }
    ],
-   "hidden": 19,
+   "hidden": 21,
    "id": "tunic",
    "language": "",
    "log": "ludodex.log written by the BepInEx 6 IL2CPP mod",
    "mod": "LudodexLogger-Tunic.zip",
    "name": "TUNIC",
-   "sha256": "95b7cd731293c74b76b2d502fa3ae65b1d4869e61a61a7260d51d573696c087b",
+   "sha256": "c64b66388194610fc598d80d18568ea4f4a2644d2dfcf3ae356d106616a22d83",
    "url": "",
    "version": "",
    "yaml": "tunic/tunic-achievements.yaml"
