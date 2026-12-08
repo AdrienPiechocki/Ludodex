@@ -892,3 +892,42 @@ def sort_groups(groups, how="name", now=None):
     if how == "added":
         return sorted(groups, key=lambda g: (-g["added"], g["name"].casefold()))
     return sorted(groups, key=lambda g: g["name"].casefold())
+
+
+# ---------- export ----------
+def _md(text):
+    """Texte sûr dans une cellule de tableau Markdown : barres verticales et sauts de ligne neutralisés."""
+    return re.sub(r"\s+", " ", str(text)).replace("\\", "\\\\").replace("|", "\\|").strip()
+
+
+def wishlist_markdown(groups, now=None):
+    """Liste de souhaits au format Markdown : un tableau, une ligne par jeu, dans l'ordre de `groups`
+    (déjà filtrés et triés comme à l'écran). Chaque magasin est un lien vers sa fiche, avec son prix ;
+    un magasin où le jeu n'est pas souhaité (simple prix de comparaison) est marqué en italique."""
+    t = now or time.time()
+    date = time.strftime("%d/%m/%Y" if get_lang() == "fr" else "%Y-%m-%d", time.localtime(t))
+    lines = [f"# {tr('Wishlist')}", "",
+             tr("{n} game(s)", n=len(groups)) + f" — {date}", ""]
+    if not groups:
+        return "\n".join(lines)
+    lines += [f"| {tr('Game')} | {tr('Stores')} | {tr('Best price')} | {tr('Demo')} |",
+              "|---|---|---|---|"]
+    for g in groups:
+        stores = []
+        for e in g["entries"]:
+            label = _md(STORE_LABEL.get(e["source"], e["source"]))
+            if e["url"]:
+                label = f"[{label}](<{e['url']}>)"
+            price = price_label(e)
+            if price:
+                label += " " + _md(price) + (f" (−{e['discount']} %)" if e["discount"] > 0 else "")
+            stores.append(label if e["listed"] else f"*{label}*")
+        best = g["best"]
+        best_txt = _md(format_price(best["price"], best["currency"])) if best else ""
+        if best and best["discount"] > 0:
+            best_txt += f" (−{best['discount']} %)"
+        demo = group_demo(g)
+        name = _md(g["name"]) + (f" ({_md(tr('In your library'))})" if g["owned"] else "")
+        demo_txt = f"[{_md(tr('Demo'))}](<{demo}>)" if demo else ""
+        lines.append(f"| {name} | {'<br>'.join(stores)} | {best_txt} | {demo_txt} |")
+    return "\n".join(lines) + "\n"

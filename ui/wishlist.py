@@ -45,9 +45,12 @@ class WishlistMixin:
         itch = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"],
                           tooltip_text=tr("itch.io collection"))
         itch.connect("clicked", self._on_wl_itch)
+        export = Gtk.Button(icon_name="document-save-symbolic", css_classes=["flat"],
+                            tooltip_text=tr("Export the list as Markdown"))
+        export.connect("clicked", self._on_wl_export)
         # recherche centrée et de largeur bornée ; filtres et boutons dessous, centrés eux aussi
         tools = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        for w in (self.wl_sort_dd, self.wl_store_dd, self._build_wl_tags_button(), self.wl_demo_btn, self.wl_spinner, sync, itch):
+        for w in (self.wl_sort_dd, self.wl_store_dd, self._build_wl_tags_button(), self.wl_demo_btn, self.wl_spinner, sync, itch, export):
             tools.append(w)
         bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                       margin_top=8, margin_bottom=6, margin_start=12, margin_end=12)
@@ -154,6 +157,31 @@ class WishlistMixin:
         # « 844 jeux », ou « 120 sur 844 jeux » quand un filtre est actif
         self.wl_count.set_label(tr("{n} game(s)", n=len(groups)) if len(shown) == len(groups) else
                                 tr("{shown} of {total} game(s)", shown=len(shown), total=len(groups)))
+
+    def _wl_shown(self):
+        """Jeux affichés, dans l'ordre de l'écran : mêmes filtres et même tri que la liste."""
+        shown = P.filter_groups(P.wishlist_groups(self.con), self.wl_search.get_text(), self.wl_tags,
+                                self.wl_demo_only, self.wl_store)
+        return P.sort_groups(shown, self.wl_sort)
+
+    def _on_wl_export(self, _b):
+        """Exporte en Markdown les jeux affichés (filtres et tri compris)."""
+        text = P.wishlist_markdown(self._wl_shown())
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Wishlist').lower()}.md")
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                msg = tr("Exported: {path}", path=path)
+            except OSError as e:
+                msg = tr("Failed: {e}", e=e)
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
+        dlg.save(self, None, chosen)
 
     def _wl_row(self, g, cur):
         win = P.strictly_best(g)

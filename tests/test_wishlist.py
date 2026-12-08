@@ -428,3 +428,20 @@ def test_store_filter_ignores_comparison_prices(con):
     assert [g["name"] for g in W.filter_groups(gs, store="gog")] == ["B"]
     assert [g["name"] for g in W.filter_groups(gs, store="steam")] == ["A"]
     assert len(W.filter_groups(gs)) == 2
+
+
+def test_markdown_export_lists_stores_prices_and_escapes(con):
+    W._save(con, "steam", "1", "A | B", "https://store.steampowered.com/app/1", price=1999, cur="EUR",
+            discount=20, demo="https://store.steampowered.com/demo")
+    W._save(con, "gog", "2", "A | B", "https://www.gog.com/a", price=2499, cur="EUR", listed=0)
+    W._save(con, "itch", "3", "Zeta")
+    md = W.wishlist_markdown(W.sort_groups(W.wishlist_groups(con), "name"), now=0)
+    rows = [l for l in md.splitlines() if l.startswith("| ") and "---" not in l][1:]
+    assert len(rows) == 2 and rows[0].startswith("| A \\| B |") and rows[1].startswith("| Zeta |")
+    assert "[Steam](<https://store.steampowered.com/app/1>)" in rows[0] and "(−20 %)" in rows[0]
+    assert "*[GOG](<https://www.gog.com/a>)" in rows[0]          # simple prix de comparaison : en italique
+    assert "(<https://store.steampowered.com/demo>)" in rows[0]
+
+
+def test_markdown_export_empty():
+    assert "|" not in W.wishlist_markdown([], now=0)
