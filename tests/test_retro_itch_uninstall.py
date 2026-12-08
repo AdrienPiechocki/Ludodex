@@ -129,3 +129,18 @@ def test_itch_butler_prefers_chosen_version(tmp_path, monkeypatch):
     db, _log = _itch_setup(tmp_path, monkeypatch)
     (db.parent.parent / "broth" / "butler" / ".chosen-version").write_text("9.0.0\n")
     assert launch.itch_butler(db).endswith("9.0.0/butler")
+
+
+def test_itch_install_by_game_page(tmp_path, monkeypatch):
+    # Cave retiré : l'installation retrouve l'id du jeu par sa page, dans le cache de butler.
+    db, _log = _itch_setup(tmp_path, monkeypatch)
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE games (id INTEGER PRIMARY KEY, url TEXT)")
+    con.execute("INSERT INTO games VALUES (3268593, 'https://william-rous.itch.io/type-help')")
+    con.commit()
+    con.close()
+    monkeypatch.setattr(launch, "uri_command", lambda uri: ["xdg-open", uri])
+    g = {"source": "itch", "ext_id": "cave-parti", "store_url": "https://william-rous.itch.io/type-help"}
+    assert launch.install_command(g) == ["xdg-open", "itch://install?game_id=3268593"]
+    assert launch.install_command({**g, "store_url": "https://x.itch.io/inconnu"}) is None
+    assert launch.install_command({**g, "store_url": ""}) is None

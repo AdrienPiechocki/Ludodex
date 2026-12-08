@@ -1275,7 +1275,7 @@ class LibraryMixin:
         subtitle = Gtk.Label(label=self._lib_subtitle(gid, g["status"]), wrap=True, css_classes=["dim-label"])
         # « Installer » remplace le « Lancer » inactif, mais SEULEMENT là où la source
         # sait installer : ailleurs, un bouton muet ne servirait à rien. C'est
-        # `install_command` qui tranche, pour Steam, Lutris et Flatpak.
+        # `install_command` qui tranche, pour Steam, Lutris, Flatpak, Heroic et itch.
         installer = not g["installed"] and P.install_command(g) is not None
         play = Gtk.Button(label=tr("Install") if installer else tr("Play"), halign=Gtk.Align.CENTER,
                           sensitive=installer or bool(g["installed"]),

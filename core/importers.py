@@ -76,7 +76,13 @@ def import_flatpak(con):
 
 
 def import_itch(con):
-    """Un 'cave' = un jeu installé dans l'app itch ; lancement via itch://caves/<id>/launch."""
+    """Un 'cave' = un jeu installé dans l'app itch ; lancement via itch://caves/<id>/launch.
+
+    Puis la bibliothèque : les jeux possédés (`download_keys`, classés « game »),
+    non installés, sous l'ext_id `game:<id itch>` — `itch://install?game_id=` les
+    installe. Une même fiche traverse les états sans se dédoubler : un cave nouveau
+    reprend la fiche `game:<id>` du jeu, ou celle d'un cave disparu (désinstallé
+    puis réinstallé) qui a la même page — statut, sessions et notes compris."""
     dbs = [p for p in ITCH_DBS if p.exists()]
     if not dbs:
         return 0
@@ -84,20 +90,45 @@ def import_itch(con):
     n = 0
     for path in dbs:
         src = _ro(path)
+        tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         cols = {r["name"] for r in src.execute("PRAGMA table_info(caves)")}
         gcols = {r["name"] for r in src.execute("PRAGMA table_info(games)")}
-        sel = "c.id AS cid, COALESCE(g.title, 'itch #' || c.game_id) AS title, " + \
+        sel = "c.id AS cid, c.game_id AS game_id, COALESCE(g.title, 'itch #' || c.game_id) AS title, " + \
               ("c.seconds_run" if "seconds_run" in cols else "0") + " AS secs, " + \
               ("c.last_touched_at" if "last_touched_at" in cols else "NULL") + " AS touched, " + \
               ("g.url" if "url" in gcols else "NULL") + " AS url"
-        for r in src.execute(f"SELECT {sel} FROM caves c LEFT JOIN games g ON g.id = c.game_id"):
+        caves = src.execute(f"SELECT {sel} FROM caves c LEFT JOIN games g ON g.id = c.game_id").fetchall()
+        vivants = {str(r["cid"]) for r in caves}
+        for r in caves:
             # ancien format (chemin de l'exécutable) -> id de cave, en gardant statut/tags
             con.execute("""UPDATE games SET ext_id=? WHERE source='itch' AND name=? AND ext_id LIKE '/%'
                            AND NOT EXISTS (SELECT 1 FROM games WHERE source='itch' AND ext_id=?)""",
                         (r["cid"], r["title"], r["cid"]))
+            if not con.execute("SELECT 1 FROM games WHERE source='itch' AND ext_id=?", (str(r["cid"]),)).fetchone():
+                # fiche du même jeu : possédé (`game:<id>`) ou cave disparu de même page
+                for old in con.execute("SELECT id, ext_id FROM games WHERE source='itch' AND "
+                                       "(ext_id=? OR (store_url != '' AND store_url=?)) ORDER BY ext_id LIKE 'game:%'",
+                                       (f"game:{r['game_id']}", r["url"] or "")).fetchall():
+                    if old["ext_id"] not in vivants:
+                        con.execute("UPDATE games SET ext_id=? WHERE id=?", (str(r["cid"]), old["id"]))
+                        break
             upsert(con, "itch", r["cid"], r["title"], int(r["secs"] or 0) // 60, _ts(r["touched"]))
             if r["url"]:  # page du jeu : sert à récupérer les mots clés
                 con.execute("UPDATE games SET store_url=? WHERE source='itch' AND ext_id=?", (r["url"], str(r["cid"])))
+            n += 1
+        if "download_keys" not in tables or not {"url", "classification"} <= gcols:
+            continue
+        for r in src.execute("""SELECT DISTINCT g.id, g.title, g.url FROM download_keys k
+                                JOIN games g ON g.id = k.game_id
+                                WHERE g.classification = 'game' AND g.title IS NOT NULL"""):
+            ext = f"game:{r['id']}"
+            # déjà là sous un cave (installé, ou désinstallé avec sa fiche) : rien à ajouter
+            if con.execute("SELECT 1 FROM games WHERE source='itch' AND ext_id != ? AND store_url != '' "
+                           "AND store_url=?", (ext, r["url"] or "")).fetchone():
+                continue
+            upsert_owned(con, "itch", ext, r["title"])
+            if r["url"]:
+                con.execute("UPDATE games SET store_url=? WHERE source='itch' AND ext_id=?", (r["url"], ext))
             n += 1
     return n
 

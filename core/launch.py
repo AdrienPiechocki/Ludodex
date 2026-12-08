@@ -486,12 +486,45 @@ def lutris_installer_count(slug, timeout=4):
         return None
 
 
+def itch_game_id(g):
+    """Identifiant itch.io du jeu, ou None — ce qu'attend `itch://install?game_id=`.
+
+    Un jeu possédé jamais installé le porte dans son `ext_id` (`game:<id>`). Sinon
+    `ext_id` est l'id d'un cave, qui disparaît de `butler.db` avec la désinstallation ;
+    la page du jeu (`store_url`, posée à l'importation) reste, et la table `games` de
+    butler — un cache des jeux vus, que le retrait ne vide pas — la relie à son id."""
+    try:
+        ext, url = str(g["ext_id"]), g["store_url"]
+    except (IndexError, KeyError, TypeError):
+        return None
+    if ext.startswith("game:"):     # possédé, jamais installé : l'id est dans l'ext_id
+        return int(ext[5:]) if ext[5:].isdigit() else None
+    if not url:
+        return None
+    for db in ITCH_DBS:
+        if not db.exists():
+            continue
+        try:
+            src = _ro(db)
+            try:
+                r = src.execute("SELECT id FROM games WHERE url=?", (url,)).fetchone()
+            finally:
+                src.close()
+        except sqlite3.Error:
+            continue
+        if r:
+            return int(r[0])
+    return None
+
+
 def install_command(g):
     """Commande installant le jeu, ou None : sa source ne sait pas installer.
 
     LE point de décision : l'interface n'affiche « Installer » que si cette fonction
     renvoie un argv, donc jamais de bouton muet. Steam passe par son appid (`steam_appid_of`,
-    seule source de la règle « c'est un appid »), Flatpak par sa page Flathub (navigateur) et Lutris par le slug relu plus haut.
+    seule source de la règle « c'est un appid »), Flatpak par sa page Flathub (navigateur), Lutris par le slug
+    relu plus haut et itch par `itch://install?game_id=` — le lien que l'app itch elle-même traite
+    en mettant le jeu en file d'installation (son id : `itch_game_id`).
     Une ROM ne se « télécharge » pas."""
     try:
         src, ext = g["source"], g["ext_id"]
@@ -509,6 +542,9 @@ def install_command(g):
         # ouvre donc sa fenêtre (un second appel la ramène, même depuis la zone de
         # notification) et l'utilisateur installe le jeu de là.
         return uri_command(LAUNCHER_URIS["heroic"])
+    if src == "itch":
+        gid = itch_game_id(g)
+        return uri_command(f"itch://install?game_id={gid}") if gid else None
     if src == "lutris":
         uri = lutris_install_uri(ext)
         if uri is None:
