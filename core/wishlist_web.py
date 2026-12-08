@@ -2,8 +2,9 @@
 
 La page embarque les jeux et leurs prix au moment de l'export, se filtre et se trie sans réseau, et sait
 actualiser les prix Steam et GOG depuis le navigateur. Ces magasins n'autorisent pas les requêtes venues
-d'une autre page (CORS) : l'actualisation passe par un proxy dont l'adresse est fournie à l'export ou saisie
-dans la page. Epic (session nécessaire) et itch.io (page entière à lire) gardent les prix de l'export.
+d'une autre page (CORS) : l'actualisation passe par un proxy, choisi à l'export par celui qui partage la page
+(sans proxy, la page n'offre pas d'actualisation). Epic (session nécessaire) et itch.io (page entière à lire)
+gardent les prix de l'export.
 """
 import json
 import time
@@ -13,12 +14,10 @@ from .wishlist import STORE_LABEL, group_demo, group_image, release_label
 
 # Libellés traduits au moment de l'export : la page n'a pas accès au module i18n.
 _LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "Date added", "All stores",
-           "Refresh prices", "Proxy address", "Country", "Free", "Free to play", "Pay what you want",
+           "Refresh prices", "Country", "Free", "Free to play", "Pay what you want",
            "In your library", "Demo", "not in your wishlist there", "No link",
            "Prices from {date}", "Prices refreshed on {date}", "Refreshing… {done}/{total}",
-           "Refresh failed: {e}", "A proxy is needed to refresh prices (stores block other websites)",
-           "{n} game(s)", "{shown} of {total} game(s)",
-           "A proxy relays the requests to Steam and GOG; {url} in its address is replaced by the store address.")
+           "Refresh failed: {e}", "{n} game(s)", "{shown} of {total} game(s)")
 
 COUNTRIES = ("FR", "BE", "DE", "ES", "IT", "NL", "CH", "GB", "US", "CA")
 
@@ -64,7 +63,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>__TITLE__</title>
+<title>Ludodex — __TITLE__</title>
 <style>
   :root { color-scheme: light dark; --bg: #fafafa; --fg: #1d1d20; --card: #fff; --dim: #6b6b72;
           --line: #e3e3e6; --accent: #3584e4; --good: #26a269; --sale: #c01c28; }
@@ -76,7 +75,8 @@ _TEMPLATE = r"""<!DOCTYPE html>
   body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
   header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
            padding: 12px 16px; }
-  h1 { margin: 0 0 8px; font-size: 1.4em; }
+  .kicker { margin: 0; color: var(--dim); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin: 0 0 8px; font-size: 1.6em; }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
                           border-radius: 6px; padding: 5px 8px; }
@@ -84,8 +84,6 @@ _TEMPLATE = r"""<!DOCTYPE html>
   button { cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
   .status { color: var(--dim); font-size: .85em; margin-top: 6px; }
-  details { margin-top: 6px; font-size: .85em; color: var(--dim); }
-  details input { width: min(480px, 100%); }
   main { max-width: 960px; margin: 0 auto; padding: 12px 16px 32px; }
   .game { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line);
           border-radius: 10px; padding: 8px; margin-bottom: 8px; }
@@ -108,6 +106,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <header>
+  <p class="kicker">Ludodex</p>
   <h1 id="title"></h1>
   <div class="tools">
     <input type="search" id="q">
@@ -116,10 +115,6 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <select id="country"></select>
     <button id="refresh"></button>
   </div>
-  <details id="proxybox"><summary></summary>
-    <p id="proxyhelp"></p>
-    <input id="proxy" placeholder="https://example.workers.dev/?url={url}">
-  </details>
   <div class="status" id="status"></div>
 </header>
 <main id="list"></main>
@@ -175,7 +170,7 @@ function bestOf(entries) {
 
 const SORTS = [["name", "Name"], ["price", "Price"], ["discount", "Discount"], ["added", "Date added"]];
 function fillControls() {
-  document.title = t("Wishlist");
+  document.title = "Ludodex — " + t("Wishlist");
   $("title").textContent = t("Wishlist");
   $("q").placeholder = t("Search games…");
   $("sort").title = t("Sort");
@@ -189,15 +184,12 @@ function fillControls() {
     $("country").add(new Option(c, c));
   $("country").value = country;
   $("refresh").textContent = t("Refresh prices");
-  $("proxybox").querySelector("summary").textContent = t("Proxy address");
-  $("proxyhelp").textContent = t("A proxy is needed to refresh prices (stores block other websites)") +
-    " " + t("A proxy relays the requests to Steam and GOG; {url} in its address is replaced by the store address.");
-  $("proxy").value = store("proxy") || D.proxy;
+  // sans proxy fourni à l'export, les magasins refusent les requêtes de la page : rien à actualiser
+  $("refresh").hidden = $("country").hidden = !D.proxy;
   $("q").oninput = render;
   $("sort").onchange = () => { store("sort", $("sort").value); render(); };
   $("store").onchange = render;
   $("country").onchange = () => { country = $("country").value; store("country", country); loadCache(); render(); };
-  $("proxy").onchange = () => store("proxy", $("proxy").value.trim());
   $("refresh").onclick = refresh;
 }
 
@@ -263,7 +255,7 @@ function status(text) { $("status").textContent = text; }
 
 // « {url} » dans l'adresse du proxy : remplacé par l'adresse encodée ; sinon l'adresse est ajoutée telle quelle.
 function viaProxy(url) {
-  const p = $("proxy").value.trim();
+  const p = D.proxy.trim();
   if (!p) return url;
   return p.includes("{url}") ? p.replace("{url}", encodeURIComponent(url)) : p + url;
 }
@@ -328,10 +320,8 @@ async function refresh() {
   });
   btn.disabled = false;
   if (!ok) {
-    $("proxybox").open = true;
     render();
-    status((lastErr ? t("Refresh failed: {e}", { e: lastErr.message }) + " — " : "") +
-           t("A proxy is needed to refresh prices (stores block other websites)"));
+    status(t("Refresh failed: {e}", { e: lastErr ? lastErr.message : "?" }));
     return;
   }
   cache = Object.assign(cache, fresh);
