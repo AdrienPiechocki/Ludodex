@@ -14,7 +14,7 @@
 // Déploiement (gratuit) : https://dash.cloudflare.com → Workers & Pages → Create → Worker, coller ce fichier,
 // Deploy. Pour la rétrospective en plus : Storage & Databases → KV → créer un espace ; dans le Worker,
 // Settings → Bindings → KV namespace, nom de variable LIVE ; Settings → Variables and Secrets → secret
-// LIVE_TOKEN (une longue chaîne aléatoire, à recopier dans Ludodex : Rétrospective → Exporter → Web (en direct)).
+// LIVE_TOKEN (une longue chaîne aléatoire, à recopier dans Ludodex : Rétrospective → Exporter → Page Web).
 const ALLOWED = [
   /^https:\/\/store\.steampowered\.com\/api\/appdetails\?/,
   /^https:\/\/api\.gog\.com\/products\/\d+\/prices\?/,
