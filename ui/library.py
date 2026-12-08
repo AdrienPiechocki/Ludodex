@@ -1132,10 +1132,9 @@ class LibraryMixin:
                      lambda b: self._fetch_ach_game(gid, win, b))
         # Un seul bouton destructeur à l'emplacement, jamais les deux. La source
         # qui sait RETIRER LES FICHIERS l'emporte : « Désinstaller », c'est
-        # `uninstall_command` qui tranche, pour Steam, Flatpak, Lutris et Heroic. Partout
-        # ailleurs — jeu déjà retiré du disque, mais aussi ajouté à la main (custom)
-        # ou installé sans désinstallation possible (RetroArch, itch) — la même
-        # poubelle porte « Supprimer », qui ne retire que la FICHE.
+        # `uninstall_command` qui tranche, pour Steam, Flatpak, Lutris, Heroic, itch et
+        # RetroArch. Partout ailleurs — jeu déjà retiré du disque, mais aussi ajouté à
+        # la main (custom) — la même poubelle porte « Supprimer », qui ne retire que la FICHE.
         if g["installed"] and P.uninstall_command(g) is not None:
             icon("user-trash-symbolic", tr("Uninstall"), lambda *_: self._on_uninstall(gid, win), destructive=True)
         else:
@@ -1466,8 +1465,10 @@ class LibraryMixin:
         g = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         if not g:
             return
-        dlg = Adw.AlertDialog(heading=tr("Uninstall “{name}”?", name=g["name"]),
-                              body=tr("Its files leave your computer. The game stays in Ludodex until the next import."))
+        body = (tr("Its ROM is deleted from your disk and removed from RetroArch's playlists. "
+                   "The game stays in Ludodex until the next import.") if g["source"] == "retroarch"
+                else tr("Its files leave your computer. The game stays in Ludodex until the next import."))
+        dlg = Adw.AlertDialog(heading=tr("Uninstall “{name}”?", name=g["name"]), body=body)
         dlg.add_response("cancel", tr("Cancel"))
         dlg.add_response("uninstall", tr("Uninstall"))
         dlg.set_response_appearance("uninstall", Adw.ResponseAppearance.DESTRUCTIVE)

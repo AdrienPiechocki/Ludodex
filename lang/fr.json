@@ -448,6 +448,7 @@
   "Uninstall": "Désinstaller",
   "Uninstall “{name}”?": "Désinstaller « {name} » ?",
   "Its files leave your computer. The game stays in Ludodex until the next import.": "Ses fichiers quittent votre ordinateur. Le jeu reste dans Ludodex jusqu'à la prochaine importation.",
+  "Its ROM is deleted from your disk and removed from RetroArch's playlists. The game stays in Ludodex until the next import.": "Sa ROM est effacée du disque et retirée des playlists de RetroArch. Le jeu reste dans Ludodex jusqu'à la prochaine importation.",
   "Uninstallation opened · the library updates on the next import": "Désinstallation ouverte · la bibliothèque se met à jour à la prochaine importation",
   "Couldn't open the uninstallation": "Impossible d'ouvrir la désinstallation",
   "! couldn't open the uninstall: {e}": "! impossible d'ouvrir la désinstallation : {e}",

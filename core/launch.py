@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from i18n import tr
 from . import platform
-from .db import LUTRIS_DBS, ITCH_DBS, _ro
+from .db import LUTRIS_DBS, ITCH_DBS, RETRO_DIRS, _ro
 from .platform import uri_command, split_command, join_command
 from .steam import steam_appid_of, champ_acf
 from .stats import span_minutes
@@ -744,6 +744,167 @@ LUTRIS_UNINSTALL = (
 )
 
 
+# Ce que fait l'application itch pour désinstaller : elle demande à SON démon butler
+# (`Uninstall.Perform`), qui lance l'éventuel désinstalleur, efface le dossier du cave
+# et retire celui-ci de `butler.db`. On démarre une instance butlerd sur la même base
+# (l'app en fait autant, SQLite partagé), on s'authentifie avec le secret qu'elle
+# annonce, puis on appelle la méthode. Une requête que butler NOUS adresserait reçoit
+# une erreur plutôt qu'un silence qui le bloquerait. Sortie non nulle en cas d'échec.
+ITCH_UNINSTALL = (
+    "import json, os, socket, subprocess, sys\n"
+    "b, db, cave = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+    "p = subprocess.Popen([b, '--json', '--dbpath', db, 'daemon', '--destiny-pid', str(os.getpid())],\n"
+    "                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)\n"
+    "try:\n"
+    "    for line in p.stdout:\n"
+    "        m = json.loads(line)\n"
+    "        if m.get('type') == 'butlerd/listen-notification':\n"
+    "            break\n"
+    "    else:\n"
+    "        sys.exit(1)\n"
+    "    h, port = m['tcp']['address'].rsplit(':', 1)\n"
+    "    s = socket.create_connection((h, int(port)), timeout=3600)\n"
+    "    f = s.makefile('rw', encoding='utf-8')\n"
+    "    def call(i, meth, params):\n"
+    "        f.write(json.dumps({'jsonrpc': '2.0', 'id': i, 'method': meth, 'params': params}) + '\\n')\n"
+    "        f.flush()\n"
+    "        while True:\n"
+    "            line = f.readline()\n"
+    "            if not line:\n"
+    "                sys.exit(1)\n"
+    "            r = json.loads(line)\n"
+    "            if 'method' in r and 'id' in r:\n"
+    "                f.write(json.dumps({'jsonrpc': '2.0', 'id': r['id'],\n"
+    "                                    'error': {'code': -32601, 'message': 'unsupported'}}) + '\\n')\n"
+    "                f.flush()\n"
+    "            elif r.get('id') == i:\n"
+    "                if 'error' in r:\n"
+    "                    sys.exit(1)\n"
+    "                return r['result']\n"
+    "    call(1, 'Meta.Authenticate', {'secret': m['secret']})\n"
+    "    call(2, 'Uninstall.Perform', {'caveId': cave})\n"
+    "finally:\n"
+    "    p.terminate()\n"
+)
+
+
+def _version_key(name):
+    return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", name))
+
+
+def itch_butler(db):
+    """Binaire butler que l'app itch a téléchargé à côté de sa base `db`, ou None.
+
+    `<itch>/db/butler.db` → `<itch>/broth/butler/versions/<v>/butler` : la version que
+    l'app a choisie (`.chosen-version`), sinon la plus récente."""
+    vers = pathlib.Path(db).parent.parent / "broth" / "butler" / "versions"
+    try:
+        chosen = (vers.parent / ".chosen-version").read_text().strip()
+    except OSError:
+        chosen = ""
+    cands = ([vers / chosen] if chosen else []) + \
+        sorted((d for d in vers.glob("*") if d.is_dir()), key=lambda d: _version_key(d.name), reverse=True)
+    for d in cands:
+        if os.access(d / "butler", os.X_OK):
+            return str(d / "butler")
+    return None
+
+
+def itch_cave_db(cave):
+    """`butler.db` où figure le cave `cave`, ou None (jeu déjà retiré chez itch)."""
+    for db in ITCH_DBS:
+        if not db.exists():
+            continue
+        try:
+            src = _ro(db)
+            try:
+                if src.execute("SELECT 1 FROM caves WHERE id=?", (str(cave),)).fetchone():
+                    return db
+            finally:
+                src.close()
+        except sqlite3.Error:
+            continue
+    return None
+
+
+# Retrait d'un jeu RetroArch : son contenu (la ROM, l'archive si le chemin pointe DANS
+# une archive `a.zip#b.sfc`, et les pistes qu'un `.cue`/`.gdi`/`.m3u` référence — sans
+# quoi un jeu CD laisserait ses `.bin` derrière), puis ses entrées dans toutes les
+# playlists, historique et favoris compris. Jamais un dossier : que des fichiers
+# réguliers. Fichiers d'abord : un échec laisse les playlists intactes.
+RETROARCH_UNINSTALL = (
+    "import json, os, re, sys\n"
+    "pl, content = sys.argv[1], sys.argv[2]\n"
+    "def refs(p):\n"
+    "    d, ext = os.path.dirname(p), os.path.splitext(p)[1].lower()\n"
+    "    try:\n"
+    "        lines = open(p, encoding='utf-8', errors='ignore').read().splitlines()\n"
+    "    except OSError:\n"
+    "        return []\n"
+    "    out = []\n"
+    "    for l in lines:\n"
+    "        l = l.strip()\n"
+    "        if ext == '.cue':\n"
+    "            m = re.match(r'FILE\\s+(?:\"(.+)\"|(\\S+))', l, re.I)\n"
+    "            n = m and (m.group(1) or m.group(2))\n"
+    "        elif ext == '.gdi':\n"
+    "            m = re.match(r'\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+(?:\"(.+)\"|(\\S+))', l)\n"
+    "            n = m and (m.group(1) or m.group(2))\n"
+    "        elif ext == '.m3u':\n"
+    "            n = l if l and not l.startswith('#') else None\n"
+    "        else:\n"
+    "            n = None\n"
+    "        if n:\n"
+    "            out.append(os.path.join(d, n))\n"
+    "    return out\n"
+    "todo, files = [content.split('#')[0]], []\n"
+    "while todo:\n"
+    "    p = os.path.realpath(todo.pop())\n"
+    "    if p not in files and os.path.isfile(p):\n"
+    "        files.append(p)\n"
+    "        todo.extend(refs(p))\n"
+    "for p in files:\n"
+    "    os.remove(p)\n"
+    "for n in sorted(os.listdir(pl)):\n"
+    "    if not n.endswith('.lpl'):\n"
+    "        continue\n"
+    "    f = os.path.join(pl, n)\n"
+    "    try:\n"
+    "        d = json.load(open(f, encoding='utf-8'))\n"
+    "    except (OSError, ValueError):\n"
+    "        continue\n"
+    "    items = d.get('items') or []\n"
+    "    garde = [i for i in items if i.get('path') != content]\n"
+    "    if len(garde) == len(items):\n"
+    "        continue\n"
+    "    d['items'] = garde\n"
+    "    tmp = f + '.ludodex'\n"
+    "    with open(tmp, 'w', encoding='utf-8') as h:\n"
+    "        json.dump(d, h, indent=2, ensure_ascii=False)\n"
+    "    os.replace(tmp, f)\n"
+)
+
+
+def retroarch_playlists(ext):
+    """(dossier des playlists, contenu) d'un jeu RetroArch, ou None : `ext_id` illisible,
+    ou contenu déjà absent du disque."""
+    try:
+        d = json.loads(ext)
+        flat, content = d["f"], d["content"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not content or not os.path.isfile(content.split("#")[0]):
+        return None
+    for f, base in RETRO_DIRS:
+        if f == flat and (base / "playlists").is_dir():
+            return base / "playlists", content
+    return None
+
+
+def _host_python():
+    return "python3" if (shutil.which("python3") or which_bin("python3")) else None
+
+
 def uninstall_command(g):
     """Commande désinstallant le jeu, ou None : sa source ne sait pas désinstaller.
 
@@ -761,9 +922,11 @@ def uninstall_command(g):
       `Game.uninstall` sait retirer les fichiers et le marqueur `installed`, rappelée
       dans un python qui l'importe (voir `LUTRIS_UNINSTALL`).
 
-    RetroArch est écarté parce que `ext_id` est le chemin d'une ROM : ce fichier
-    appartient à l'utilisateur, pas à Ludodex. itch n'a chez nous aucune commande
-    de retrait documentée.
+    - **itch** — par le démon butler de l'app (`Uninstall.Perform`), comme elle le fait :
+      voir `ITCH_UNINSTALL`. L'app ouverte ne le voit qu'à son prochain rafraîchissement.
+    - **RetroArch** — la ROM (et les pistes d'un jeu CD) est effacée, ses entrées
+      retirées des playlists : voir `RETROARCH_UNINSTALL`. Ici, c'est un fichier de
+      l'utilisateur qui part — la confirmation de l'interface le dit.
     - **Heroic** — un jeu Epic par `legendary uninstall` (le binaire du PATH ou celui
       qu'embarque Heroic, avec SA config : voir `legendary_install_dir`) ; un jeu GOG
       comme le fait Heroic, faute de commande dans `gogdl` (voir `HEROIC_GOG_UNINSTALL`),
@@ -802,8 +965,17 @@ def uninstall_command(g):
             # pas de désinstalleur Windows, que Heroic saute aussi sous Linux.
             return [f"LEGENDARY_CONFIG_PATH={d}", leg, "-y", "uninstall", "--skip-uninstaller", str(ext)] if leg else None
         f = heroic_gog_installed(ext)
-        if f is not None and (shutil.which("python3") or which_bin("python3")):
+        if f is not None and _host_python():
             return ["python3", "-c", HEROIC_GOG_UNINSTALL, str(f), str(ext)]
+    if src == "itch":
+        db = itch_cave_db(ext)
+        b = itch_butler(db) if db is not None else None
+        if b and _host_python():
+            return ["python3", "-c", ITCH_UNINSTALL, b, str(db), str(ext)]
+    if src == "retroarch":
+        r = retroarch_playlists(ext)
+        if r is not None and _host_python():
+            return ["python3", "-c", RETROARCH_UNINSTALL, str(r[0]), r[1]]
     return None
 
 
