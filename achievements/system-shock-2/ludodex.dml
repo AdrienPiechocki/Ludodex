@@ -1,0 +1,23 @@
+DML1
+
+// LudodexLogger for System Shock 2 (NewDark 2.4x, squirrel.osm)
+// Adds the LudodexLogger script to the player and LudodexKill to every monster.
+#script "squirrel"
+
+CreateArch "MetaProperty" "Ludodex_Logger"
+{
+}
++ObjProp "Ludodex_Logger" "Scripts"
+{
+	"Script 0" LudodexLogger
+}
++MetaProp "player" "Ludodex_Logger"
+
+CreateArch "MetaProperty" "Ludodex_Kill"
+{
+}
++ObjProp "Ludodex_Kill" "Scripts"
+{
+	"Script 0" LudodexKill
+}
++MetaProp "Monsters" "Ludodex_Kill"

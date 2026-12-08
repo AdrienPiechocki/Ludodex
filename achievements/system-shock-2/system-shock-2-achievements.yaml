@@ -1,0 +1,360 @@
+game:
+  name: "System Shock 2"
+  aliases: ["System Shock™ 2", "System Shock 2 (NewDark)", "SS2"]
+  steam_appid: 238210
+  version: "1.0.0"
+  language: en
+  description: "UNTESTED: a Squirrel script (NewDark) added to the player and the monsters by a dbmod writes LUDODEX lines into the game's own log file."
+  mod: "ludodex.nut"
+  log: "SS2.log next to SS2.exe (rewritten at each launch)"
+  snapshot: true
+  log_paths:
+    - "{game}/[Ss][Ss]2.[Ll][Oo][Gg]"
+    - "{game}/**/[Ss][Ss]2.[Ll][Oo][Gg]"
+
+# System Shock 2 achievements for Ludodex.
+#
+# ⚠️ UNTESTED. Written for the GOG release with NewDark 2.4x (squirrel.osm in OSM/), from the
+# game's maps, the gamesys archetypes and the NewDark script documentation; never run in game.
+#
+# Installation (see README.md): copy ludodex.dml into "dbmods" and ludodex.nut into
+# "sq_scripts", both next to SS2.exe. The script logs, through the engine's log file:
+#   LUDODEX MAP START | map=medsci1 | kills=12 | logger=1.0.0
+#   LUDODEX STATE map=medsci1 | str=3 | end=2 | psi=1 | agi=2 | cyb=3 | conventional=2 | … | hack=2 | …
+#         | psimax=0 | nanites=150 | logs=12 | emails=5 | notes=0 | videos=1 | traits=pharmo,tank
+#   LUDODEX KILL hybrids | arch=Pipe Hybrid | map=medsci1 | group_total=8 | kills=12
+#   LUDODEX PLAYER DIED | map=medsci1
+# STATE is logged whenever it changes (every 2 s at most) and reflects the current save.
+# Kill totals are campaign quest variables (ldx_*), so they follow your saves; groups are the
+# gamesys archetypes Hybrids / Annelids / Robots / Cyborgs / Monkeys ("other" otherwise).
+
+achievements:
+
+  # --- the Von Braun and the Rickenbacker (first time on each deck) ---
+
+  - name: "Enlisted"
+    id: station
+    description: "Sign up with the UNN at the Citadel station."
+    icon: '🎖️'
+    match: 'LUDODEX (MAP START \| map=station\b|STATE map=station\b)'
+
+  - name: "Medical/Science"
+    id: medsci
+    description: "Wake up on the Medical deck of the Von Braun."
+    icon: '🏥'
+    match: 'LUDODEX (MAP START \| map=medsci1\b|STATE map=medsci1\b)'
+
+  - name: "Engineering"
+    id: engineering
+    description: "Reach the Engineering deck."
+    icon: '⚙️'
+    match: 'LUDODEX (MAP START \| map=eng1\b|STATE map=eng1\b)'
+
+  - name: "Hydroponics"
+    id: hydroponics
+    description: "Reach Hydroponics."
+    icon: '🌱'
+    match: 'LUDODEX (MAP START \| map=hydro1\b|STATE map=hydro1\b)'
+
+  - name: "Operations"
+    id: operations
+    description: "Reach the Operations deck."
+    icon: '🖥️'
+    match: 'LUDODEX (MAP START \| map=ops1\b|STATE map=ops1\b)'
+
+  - name: "Recreation"
+    id: recreation
+    description: "Reach the Recreation deck."
+    icon: '🎰'
+    match: 'LUDODEX (MAP START \| map=rec1\b|STATE map=rec1\b)'
+
+  - name: "Command"
+    id: command
+    description: "Reach the Command deck."
+    icon: '🛰️'
+    match: 'LUDODEX (MAP START \| map=command1\b|STATE map=command1\b)'
+
+  - name: "The Rickenbacker"
+    id: rickenbacker
+    description: "Board the UNN Rickenbacker."
+    icon: '🚀'
+    match: 'LUDODEX (MAP START \| map=rick1\b|STATE map=rick1\b)'
+
+  - name: "Body of the Many"
+    id: body-of-the-many
+    description: "Enter the Body of the Many."
+    icon: '🫀'
+    match: 'LUDODEX (MAP START \| map=many\b|STATE map=many\b)'
+
+  - name: "Where am I?"
+    id: where-am-i
+    description: "Face SHODAN in her own world."
+    icon: '🌐'
+    match: 'LUDODEX (MAP START \| map=shodan\b|STATE map=shodan\b)'
+
+  - name: "Brain of the Many"
+    id: many-brain
+    description: "Destroy the brain of the Many."
+    icon: '🧠'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*many[^|]*\|'
+    hidden: true
+
+  - name: "Look at you, hacker"
+    id: shodan-down
+    description: "Defeat SHODAN."
+    icon: '💀'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*shodan[^|]*\|'
+    hidden: true
+
+  # --- combat (campaign totals) ---
+
+  - name: "First blood"
+    id: kills-1
+    description: "Kill 1 creature."
+    icon: '🔧'
+    max: 'LUDODEX KILL .*\| kills=(\d+)\s*$'
+    count: 1
+
+  - name: "Exterminator"
+    id: kills-100
+    description: "Kill 100 creatures."
+    icon: '🔫'
+    max: 'LUDODEX KILL .*\| kills=(\d+)\s*$'
+    count: 100
+
+  - name: "Purge the ship"
+    id: kills-500
+    description: "Kill 500 creatures."
+    icon: '☢️'
+    max: 'LUDODEX KILL .*\| kills=(\d+)\s*$'
+    count: 500
+
+  - name: "Hybrid hunter"
+    id: kill-hybrids
+    description: "Kill 100 hybrids."
+    icon: '🧟'
+    max: 'LUDODEX KILL hybrids \|.*\| group_total=(\d+) \|'
+    count: 100
+
+  - name: "Pest control"
+    id: kill-annelids
+    description: "Kill 100 annelids (worms, grubs, arachnids, swarms…)."
+    icon: '🐛'
+    max: 'LUDODEX KILL annelids \|.*\| group_total=(\d+) \|'
+    count: 100
+
+  - name: "Scrap metal"
+    id: kill-robots
+    description: "Destroy 50 robots."
+    icon: '🤖'
+    max: 'LUDODEX KILL robots \|.*\| group_total=(\d+) \|'
+    count: 50
+
+  - name: "Midwives and assassins"
+    id: kill-cyborgs
+    description: "Kill 25 cyborgs."
+    icon: '🦾'
+    max: 'LUDODEX KILL cyborgs \|.*\| group_total=(\d+) \|'
+    count: 25
+
+  - name: "Psi monkeys"
+    id: kill-monkeys
+    description: "Kill 20 monkeys."
+    icon: '🐒'
+    max: 'LUDODEX KILL monkeys \|.*\| group_total=(\d+) \|'
+    count: 20
+
+  - name: "Rumble"
+    id: kill-rumbler
+    description: "Kill a rumbler."
+    icon: '🦍'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*(rumbler)[^|]*\|'
+
+  - name: "Midwife"
+    id: kill-midwife
+    description: "Kill a cyborg midwife."
+    icon: '👩‍⚕️'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*(midwife)[^|]*\|'
+
+  - name: "Ninja"
+    id: kill-assassin
+    description: "Kill a cyborg assassin."
+    icon: '🥷'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*(assassin)[^|]*\|'
+
+  - name: "Arachnophobia"
+    id: kill-spider
+    description: "Kill an arachnid."
+    icon: '🕷️'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*(spider)[^|]*\|'
+
+  - name: "Protocol breach"
+    id: kill-protobot
+    description: "Destroy a protocol droid."
+    icon: '📟'
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*(protobot|proto)[^|]*\|'
+
+  - name: "Quantum bio-reconstruction"
+    id: died
+    description: "Die on the Von Braun."
+    icon: '⚰️'
+    match: 'LUDODEX PLAYER DIED'
+
+  # --- your character (current save) ---
+
+  - name: "Strong as an ox"
+    id: str-6
+    description: "Raise STR to 6."
+    icon: '💪'
+    match: 'LUDODEX STATE .*\| str=([6-9]|\d\d) \|'
+
+  - name: "Iron lungs"
+    id: end-6
+    description: "Raise END to 6."
+    icon: '🫁'
+    match: 'LUDODEX STATE .*\| end=([6-9]|\d\d) \|'
+
+  - name: "Mind over matter"
+    id: psi-6
+    description: "Raise PSI to 6."
+    icon: '🔮'
+    match: 'LUDODEX STATE .*\| psi=([6-9]|\d\d) \|'
+
+  - name: "Nimble"
+    id: agi-6
+    description: "Raise AGI to 6."
+    icon: '🤸'
+    match: 'LUDODEX STATE .*\| agi=([6-9]|\d\d) \|'
+
+  - name: "Cyber affinity"
+    id: cyb-6
+    description: "Raise CYB to 6."
+    icon: '💾'
+    match: 'LUDODEX STATE .*\| cyb=([6-9]|\d\d) \|'
+
+  - name: "Gunsmith"
+    id: conventional-6
+    description: "Reach level 6 in Conventional."
+    icon: '🔫'
+    match: 'LUDODEX STATE .*\| conventional=([6-9]|\d\d) \|'
+
+  - name: "Laser focus"
+    id: energy-6
+    description: "Reach level 6 in Energy."
+    icon: '⚡'
+    match: 'LUDODEX STATE .*\| energy=([6-9]|\d\d) \|'
+
+  - name: "Big guns"
+    id: heavy-6
+    description: "Reach level 6 in Heavy."
+    icon: '💣'
+    match: 'LUDODEX STATE .*\| heavy=([6-9]|\d\d) \|'
+
+  - name: "Exotic"
+    id: annelid-6
+    description: "Reach level 6 in Annelid."
+    icon: '🧬'
+    match: 'LUDODEX STATE .*\| annelid=([6-9]|\d\d) \|'
+
+  - name: "Hacker"
+    id: hack-6
+    description: "Reach level 6 in Hack."
+    icon: '💻'
+    match: 'LUDODEX STATE .*\| hack=([6-9]|\d\d) \|'
+
+  - name: "Fix it"
+    id: repair-6
+    description: "Reach level 6 in Repair."
+    icon: '🔧'
+    match: 'LUDODEX STATE .*\| repair=([6-9]|\d\d) \|'
+
+  - name: "Tinkerer"
+    id: modify-6
+    description: "Reach level 6 in Modify."
+    icon: '🛠️'
+    match: 'LUDODEX STATE .*\| modify=([6-9]|\d\d) \|'
+
+  - name: "Well kept"
+    id: maintain-6
+    description: "Reach level 6 in Maintain."
+    icon: '🧰'
+    match: 'LUDODEX STATE .*\| maintain=([6-9]|\d\d) \|'
+
+  - name: "Researcher"
+    id: research-6
+    description: "Reach level 6 in Research."
+    icon: '🔬'
+    match: 'LUDODEX STATE .*\| research=([6-9]|\d\d) \|'
+
+  - name: "Psi reservoir"
+    id: psi-100
+    description: "Have 100 maximum psi points."
+    icon: '🧘'
+    max: 'LUDODEX STATE .*\| psimax=(\d+) \|'
+    count: 100
+
+  - name: "O/S upgrade"
+    id: trait
+    description: "Install an O/S upgrade."
+    icon: '🧩'
+    match: 'LUDODEX STATE .*\| traits=\w'
+
+  - name: "Fully upgraded"
+    id: traits-4
+    description: "Install four O/S upgrades."
+    icon: '🖲️'
+    match: 'LUDODEX STATE .*\| traits=\w+(,\w+){3}'
+
+  - name: "Nanite hoard"
+    id: nanites-1000
+    description: "Carry 1000 nanites."
+    icon: '🪙'
+    max: 'LUDODEX STATE .*\| nanites=(\d+) \|'
+    count: 1000
+
+  - name: "Nanite tycoon"
+    id: nanites-5000
+    description: "Carry 5000 nanites."
+    icon: '💰'
+    max: 'LUDODEX STATE .*\| nanites=(\d+) \|'
+    count: 5000
+
+  # --- logs (current save) ---
+
+  - name: "Eavesdropper"
+    id: logs-10
+    description: "Collect 10 audio logs."
+    icon: '📼'
+    max: 'LUDODEX STATE .*\| logs=(\d+) \|'
+    count: 10
+
+  - name: "Crew stories"
+    id: logs-50
+    description: "Collect 50 audio logs."
+    icon: '🎧'
+    max: 'LUDODEX STATE .*\| logs=(\d+) \|'
+    count: 50
+
+  - name: "The whole story"
+    id: logs-150
+    description: "Collect 150 audio logs."
+    icon: '📚'
+    max: 'LUDODEX STATE .*\| logs=(\d+) \|'
+    count: 150
+
+  - name: "You've got mail"
+    id: emails-25
+    description: "Receive 25 e-mails."
+    icon: '📧'
+    max: 'LUDODEX STATE .*\| emails=(\d+) \|'
+    count: 25
+
+  - name: "Every deck"
+    description: "Set foot on every deck of the Von Braun and on the Rickenbacker."
+    icon: '🗺️'
+    all_of: [medsci, engineering, hydroponics, operations, recreation, command, rickenbacker]
+
+  - name: "Specialist"
+    description: "Reach level 6 in Hack, Repair and Research."
+    icon: '🎓'
+    all_of: [hack-6, repair-6, research-6]

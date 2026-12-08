@@ -343,6 +343,37 @@
   },
   {
    "aliases": [
+    "System Shock™ 2",
+    "System Shock 2 (NewDark)",
+    "SS2"
+   ],
+   "author": "",
+   "count": 51,
+   "description": "UNTESTED: a Squirrel script (NewDark) added to the player and the monsters by a dbmod writes LUDODEX lines into the game's own log file.",
+   "extras": [
+    {
+     "path": "system-shock-2/ludodex.dml",
+     "sha256": "ac2c161340bd7b7ad3ecb2ce47c360de71327ad620398a0d8cac0dab07be7761"
+    },
+    {
+     "path": "system-shock-2/ludodex.nut",
+     "sha256": "a6e42961ac56350fdf310dff6a3e058e2680dfe9dfb646f312722417d0b10963"
+    }
+   ],
+   "hidden": 2,
+   "id": "system-shock-2",
+   "language": "en",
+   "log": "SS2.log next to SS2.exe (rewritten at each launch)",
+   "mod": "ludodex.nut",
+   "name": "System Shock 2",
+   "sha256": "c1478b42d80d9e6e0a203d1a0ffcc8f92f111594ba4c30adb25c28fa86246f25",
+   "steam_appid": 238210,
+   "url": "",
+   "version": "1.0.0",
+   "yaml": "system-shock-2/system-shock-2-achievements.yaml"
+  },
+  {
+   "aliases": [
     "ToME",
     "ToME4",
     "Tales of Maj'Eyal: Ashes of Urh'Rok"
