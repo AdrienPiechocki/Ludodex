@@ -79,6 +79,8 @@ flowboxchild:selected { box-shadow: 0 0 0 3px @accent_bg_color; border-radius: 1
    Voir ui/achievements.py : la classe doit être posée par `add_css_class`,
    GTK4 ne peint pas une barre à laquelle on a effacé sa classe `horizontal`. */
 .ach-bar { min-height: 6px; }
+.ach-icon { border-radius: 6px; }
+.ach-icon-locked { filter: grayscale(1); opacity: 0.55; }
 
 /* Carrousel de tirage (page « Choisir ») : UNE seule règle — tout est flou sauf
    la case centrale. Pendant le défilement la bande bouge, donc rien n'est au

@@ -16,6 +16,8 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 
 import picker as P
 from core import community
+from overlay.data import icon_url as ACH_ICON_URL          # URL Steam / GOG, ou badge RetroAchievements
+from overlay.rewind import cached_icon as ACH_ICON_CACHE   # cache d'icônes partagé avec l'overlay
 from i18n import tr
 
 _TROPHY = "🏆"
@@ -57,6 +59,7 @@ class AchievementsMixin:
         self.ach_game_id = None       # jeu sélectionné dans la liste de gauche
         self._ach_filling = False     # reconstruction de la liste : on ignore la sélection
         self._ach_entries = {}        # gid → {ach_id → état} (lu par les tests / rafraîchissement)
+        self._ach_icon_tex = {}       # fichier d'icône officielle → texture déjà décodée
         self._ach_rows = {}           # nom du succès → état (ligne construite)
         self._ach_group = None        # Gtk.ListBox courante (contient les Adw.ActionRow)
         self.ach_filter = "all"       # tri/filtre appliqués au volet droit (persistants)
@@ -717,8 +720,7 @@ class AchievementsMixin:
         row = Adw.ActionRow(title=tr("Hidden achievement") if mask
                             else GLib.markup_escape_text(a["title"]))
         row.set_activatable(False)
-        row.add_prefix(Gtk.Label(label="❔" if mask else ("🏆" if done else "🔒"),
-                                 css_classes=["accent"] if (done and not mask) else ["dim-label"]))
+        row.add_prefix(self._ach_official_icon(a, done, mask))
         if a["description"] and not mask:
             row.set_subtitle(GLib.markup_escape_text(a["description"]))
         if not mask:  # ni date ni points sous le masque : ils trahiraient le succès
@@ -730,6 +732,44 @@ class AchievementsMixin:
                 row.add_suffix(Gtk.Label(label=tr("{points} pts", points=a["points"]),
                                          css_classes=["dim-label"]))
         return row
+
+    ACH_ICON_PX = 32
+
+    def _ach_official_icon(self, a, done, mask):
+        """Icône officielle (Steam, GOG : URL ; RetroAchievements : badge), grisée tant que le succès est
+        verrouillé. Téléchargée une seule fois en arrière-plan dans le cache partagé avec l'overlay ; en
+        attendant, ou sans icône, l'emoji d'avant tient la place. Jamais pour un succès masqué : l'icône
+        trahirait le spoiler."""
+        slot = Gtk.Box(valign=Gtk.Align.CENTER, width_request=self.ACH_ICON_PX, height_request=self.ACH_ICON_PX)
+        emoji = Gtk.Label(label="❔" if mask else ("🏆" if done else "🔒"), hexpand=True,
+                          css_classes=["accent"] if (done and not mask) else ["dim-label"])
+        slot.append(emoji)
+        url = "" if mask else ACH_ICON_URL(a.get("badge") or a.get("icon") or "")
+        if not url:
+            return slot
+
+        def show(path):
+            tex = self._ach_icon_tex.get(path)
+            if tex is None:
+                try:
+                    tex = self._ach_icon_tex[path] = Gdk.Texture.new_from_filename(str(path))
+                except GLib.Error:
+                    return False
+            img = Gtk.Image.new_from_paintable(tex)
+            img.set_pixel_size(self.ACH_ICON_PX)
+            img.add_css_class("ach-icon")
+            if not done:
+                img.add_css_class("ach-icon-locked")
+            child = slot.get_first_child()
+            if child is not None:
+                slot.remove(child)
+            slot.append(img)
+            return False
+
+        path = ACH_ICON_CACHE(url, lambda p: GLib.idle_add(show, p))
+        if path is not None:
+            show(path)
+        return slot
 
     def _resync_game(self, gid):
         """Bouton 🔄 unique : relit le log local ET synchronise les sources
