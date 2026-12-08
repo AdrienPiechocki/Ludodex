@@ -137,6 +137,19 @@ def test_resolve_log_picks_existing_candidate(tmp_path, monkeypatch):
     assert community.resolve_log(y, g).name == "never.log"
 
 
+def test_resolve_log_fallback_prefers_existing_folder(tmp_path, monkeypatch):
+    """Log pas encore écrit : le candidat dont le dossier existe (mod installé) l'emporte."""
+    gamedir = tmp_path / "PapersPlease"
+    (gamedir / "game" / "BepInEx").mkdir(parents=True)
+    y = tmp_path / "g.yaml"
+    y.write_text('game:\n  name: G\n  log_paths:\n    - "{game}/BepInEx/ludodex.log"\n'
+                 '    - "{game}/game/BepInEx/ludodex.log"\n'
+                 'achievements:\n  - name: A\n    match: "x"\n', encoding="utf-8")
+    monkeypatch.setattr(community, "game_dirs", lambda g: [gamedir])
+    g = {"source": "heroic", "ext_id": "1"}
+    assert community.resolve_log(y, g) == gamedir / "game" / "BepInEx" / "ludodex.log"
+
+
 def test_pack_game_prefers_the_game_of_the_pack():
     """Pack choisi pour un autre jeu que celui sélectionné : les chemins suivent le jeu du pack."""
     import sqlite3

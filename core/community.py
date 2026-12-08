@@ -317,12 +317,15 @@ def log_paths_of(yaml_path):
 
 def resolve_log(yaml_path, g):
     """Chemin du log à attacher pour ce jeu, ou None si le YAML ne permet pas de le trouver."""
-    fallback = None
+    fallback = None                      # fichier pas encore écrit (jeu jamais lancé, mod neuf)
     for cand in log_paths_of(yaml_path):
         for kind, paths in _expand(cand, g):
             for p in paths:
                 if p.is_file():
                     return p
-            if kind == "path" and fallback is None and paths:
-                fallback = paths[0]      # fichier pas encore écrit (jeu jamais lancé, mod neuf)
+            if kind == "path" and paths:
+                p = paths[0]
+                # un candidat dont le dossier existe (BepInEx déjà installé) passe devant
+                if fallback is None or (p.parent.is_dir() and not fallback.parent.is_dir()):
+                    fallback = p
     return fallback
