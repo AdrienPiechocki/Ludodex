@@ -8,6 +8,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 import picker as P
+from core import wishlist_web as W
 from i18n import tr
 
 SORTS = [("name", "Name"), ("discount", "Discount"), ("price", "Price"), ("added", "Date added"), ("release", "Release date")]
@@ -45,9 +46,7 @@ class WishlistMixin:
         itch = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"],
                           tooltip_text=tr("itch.io collection"))
         itch.connect("clicked", self._on_wl_itch)
-        export = Gtk.Button(icon_name="document-save-symbolic", css_classes=["flat"],
-                            tooltip_text=tr("Export the list as Markdown"))
-        export.connect("clicked", self._on_wl_export)
+        export = self._build_wl_export_button()
         # recherche centrée et de largeur bornée ; filtres et boutons dessous, centrés eux aussi
         tools = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
         for w in (self.wl_sort_dd, self.wl_store_dd, self._build_wl_tags_button(), self.wl_demo_btn, self.wl_spinner, sync, itch, export):
@@ -164,10 +163,51 @@ class WishlistMixin:
                                 self.wl_demo_only, self.wl_store)
         return P.sort_groups(shown, self.wl_sort)
 
-    def _on_wl_export(self, _b):
+    def _build_wl_export_button(self):
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=4, margin_bottom=4,
+                      margin_start=4, margin_end=4)
+        for label, cb in ((tr("Markdown"), self._on_wl_export_md), (tr("Web page"), self._on_wl_export_web)):
+            b = Gtk.Button(label=label, css_classes=["flat"])
+            b.connect("clicked", lambda _b, f=cb: (pop.popdown(), f()))
+            box.append(b)
+        pop.set_child(box)
+        return Gtk.MenuButton(icon_name="document-save-symbolic", popover=pop, css_classes=["flat"],
+                              tooltip_text=tr("Export the list"))
+
+    def _on_wl_export_md(self):
         """Exporte en Markdown les jeux affichés (filtres et tri compris)."""
-        text = P.wishlist_markdown(self._wl_shown())
-        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Wishlist').lower()}.md")
+        self._wl_save_file(P.wishlist_markdown(self._wl_shown()), "md")
+
+    def _on_wl_export_web(self):
+        """Page Web autonome des jeux affichés. Le proxy (facultatif) sert au bouton « Actualiser les prix » de
+        la page : Steam et GOG refusent les requêtes d'une autre page Web. Il est retenu pour la fois suivante."""
+        entry = Gtk.Entry(text=P.get_setting(self.con, "wishlist_web_proxy"), hexpand=True,
+                          placeholder_text="https://….workers.dev/?url={url}")
+        dlg = Adw.AlertDialog(heading=tr("Export as a web page"),
+                              body=tr("To refresh Steam and GOG prices, the page needs a proxy (stores block "
+                                      "other websites). Optional: leave empty to export the current prices "
+                                      "only. A ready-made proxy is in tools/ludodex-worker.js."))
+        dlg.set_extra_child(entry)
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("export", tr("Export"))
+        dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("export")
+        dlg.set_close_response("cancel")
+
+        def on_resp(_d, resp):
+            if resp != "export":
+                return
+            proxy = entry.get_text().strip()
+            P.set_setting(self.con, "wishlist_web_proxy", proxy)
+            html = W.wishlist_html(self._wl_shown(), country=P.country(self.con),
+                                   currency=P.currency(self.con), proxy=proxy)
+            self._wl_save_file(html, "html")
+        dlg.connect("response", on_resp)
+        dlg.present(self)
+
+    def _wl_save_file(self, text, ext):
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Wishlist').lower()}.{ext}")
 
         def chosen(d, res):
             try:

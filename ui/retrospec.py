@@ -10,6 +10,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 import picker as P
 from core import export as E
+from core import live as LIVE
 from i18n import available, get_lang, tr
 
 # Camembert : palette fixe par rang (6 max), gris pour « Autres ».
@@ -109,7 +110,8 @@ class RetroMixin:
         return self.retro_page
 
     # ---------- export : Web (HTML + CSS), PNG, PDF ----------
-    _EXPORT_FORMATS = (("html", "Web (HTML + CSS)"), ("png", "PNG"), ("pdf", "PDF"))
+    # « live » : page Web qui se met à jour (jeu en cours, dernière rétrospective publiée, cf. core/live.py)
+    _EXPORT_FORMATS = (("html", "Web (HTML)"), ("live", "Web (live)"), ("png", "PNG"), ("pdf", "PDF"))
 
     def _build_export_button(self):
         pop = Gtk.Popover()
@@ -126,6 +128,14 @@ class RetroMixin:
     def _export_retro(self, fmt):
         """Exporte la période et le filtre affichés ; réseau inutile, dessin hors du fil principal."""
         kind, game = self._retro_kind, self._retro_game or None
+        live_url = ""
+        if fmt == "live":
+            live_url = LIVE.live_url(self.con)
+            if not LIVE.configured(self.con):
+                self.toasts.add_toast(Adw.Toast.new(tr("Set the Worker address and token in Settings → "
+                                                       "Retrospective first")))
+                return
+            fmt = "html"
         dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind)}.{fmt}")
 
         def chosen(d, res):
@@ -138,9 +148,15 @@ class RetroMixin:
             def work():
                 try:
                     con = P.db()
-                    files = E.export(con, kind, fmt, path, game=game)
-                    con.close()
+                    # HTML : un seul fichier, CSS intégré
+                    files = E.export(con, kind, fmt, path, game=game, inline=True, live_url=live_url)
                     msg = tr("Exported: {path}", path=files[0])
+                    if live_url:                 # la page relit tout de suite des données à jour
+                        try:
+                            LIVE.push(con)
+                        except Exception as e:
+                            msg += " — " + tr("publishing failed: {e}", e=e)
+                    con.close()
                 except Exception as e:
                     msg = tr("Failed: {e}", e=e)
                 GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg))) and False)

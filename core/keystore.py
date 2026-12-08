@@ -11,7 +11,8 @@ Les bases créées par les versions précédentes gardaient ces clés dans la ta
 import os
 
 # nom du réglage historique -> fichier
-FILES = {"steam_api_key": "steam.key", "ra_key": "ra.key", "gog_refresh": "gog.key"}
+FILES = {"steam_api_key": "steam.key", "ra_key": "ra.key", "gog_refresh": "gog.key",
+         "live_token": "live.key"}      # jeton d'écriture du Worker (core/live.py)
 
 
 def _dir():

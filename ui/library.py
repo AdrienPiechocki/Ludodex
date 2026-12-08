@@ -14,6 +14,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gtk
 import cairo
 
 import picker as P
+from core import live as LIVE
 from core import covers as _covers
 from core import hltb as H
 from i18n import available, get_lang, tr
@@ -142,6 +143,7 @@ class LibraryMixin:
         self.session_bar.append(self.session_fin)
         self.session_sid = None
         self._maj_session_bar()  # session héritée d'une exécution précédente : visible
+        LIVE.notify(self.con)    # page « en direct » : la période a pu changer depuis la dernière publication
 
         # « Sélection » : mode multi-choix des tuiles → barre en bas de la liste,
         # au-dessus de « Jeu en cours », avec le compte en toutes lettres

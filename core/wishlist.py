@@ -475,19 +475,26 @@ def set_itch_collection(con, text):
 
 
 class _ItchCells(HTMLParser):
-    """Jeux d'une page de collection : (adresse, titre) des liens de titre ; `next` si une page suit."""
+    """Jeux d'une page de collection : [adresse, titre, genre, prix, remise] ; `next` si une page suit.
+
+    Le prix (« $5.99 ») et la remise (« -20% ») sont les étiquettes de la cellule ; un jeu sans étiquette de
+    prix est gratuit ou à prix libre."""
 
     def __init__(self):
         super().__init__()
-        self.games, self.next, self._cur, self._genre = [], False, None, False
+        self.games, self.next, self._cur = [], False, None
+        self._field = None               # index de la donnée en cours de lecture (2 genre, 3 prix, 4 remise)
         self.images, self._thumb = {}, None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "link" and a.get("rel") == "next":
             self.next = True
-        if tag == "div" and "game_genre" in (a.get("class") or "").split() and self.games:
-            self._genre = True           # le genre se rattache au dernier titre lu (l'ordre varie selon la vue)
+        cls = (a.get("class") or "").split()
+        if tag == "div" and self.games:  # genre, prix, remise : rattachés au dernier titre lu (l'ordre varie)
+            for name, idx in (("game_genre", 2), ("price_value", 3), ("sale_tag", 4)):
+                if name in cls:
+                    self._field = idx
         if tag == "a" and a.get("href") and "thumb_link" in (a.get("class") or "").split():
             self._thumb = a["href"]       # la vignette porte l'adresse du jeu : l'image s'y rattache sans ambiguïté
         if tag == "img" and self._thumb:
@@ -500,24 +507,54 @@ class _ItchCells(HTMLParser):
     def handle_data(self, data):
         if self._cur is not None:
             self._cur[1] += data
-        elif self._genre:
-            self.games[-1][2] += data
+        elif self._field is not None:
+            self.games[-1][self._field] += data
 
     def handle_endtag(self, tag):
         if tag == "div":
-            self._genre = False
+            self._field = None
         if tag == "a" and self._thumb:
             self._thumb = None
         if tag == "a" and self._cur:
-            self.games.append([self._cur[0], " ".join(self._cur[1].split()), ""])
+            self.games.append([self._cur[0], " ".join(self._cur[1].split()), "", "", ""])
             self._cur = None
 
 
 def parse_itch_collection(html):
     p = _ItchCells()
     p.feed(html)
-    return [(u, t, " ".join(g.split()), p.images.get(u, "")) for u, t, g in p.games
-            if u.startswith("https://") and ".itch.io/" in u and t], p.next
+    return [(u, t, " ".join(g.split()), p.images.get(u, ""), pr.strip(), sale.strip())
+            for u, t, g, pr, sale in p.games if u.startswith("https://") and ".itch.io/" in u and t], p.next
+
+
+_ITCH_CURRENCIES = {"$": "USD", "€": "EUR", "£": "GBP"}
+
+
+def parse_itch_price(text):
+    """(centimes, devise) d'une étiquette de prix itch.io (« $5.99 », « $10 », « €4,99 ») ; None si illisible."""
+    m = re.search(r"[\d.,]+", text or "")
+    cur = next((c for sym, c in _ITCH_CURRENCIES.items() if sym in (text or "")), "")
+    if not m or not cur:
+        return None
+    num = m[0].rstrip(".,")
+    if re.search(r"[.,]\d{2}$", num):
+        cents = int(re.sub(r"\D", "", num))
+    else:
+        cents = int(re.sub(r"\D", "", num) or 0) * 100
+    return cents, cur
+
+
+def itch_price(price_text, sale_text, cur):
+    """(prix, prix normal, remise, devise) à enregistrer pour un jeu itch.io. Sans étiquette de prix, le jeu
+    est à prix libre (« Pay what you want ») : compté à 0, dans la devise courante pour être comparé."""
+    parsed = parse_itch_price(price_text) if price_text else None
+    if parsed is None:
+        return (-1, -1, 0, "") if price_text else (0, 0, 0, cur)
+    cents, pcur = parsed
+    m = re.search(r"(\d+)\s*%", sale_text or "")
+    disc = int(m[1]) if m and 0 < int(m[1]) < 100 else 0
+    regular = round(cents * 100 / (100 - disc)) if disc else cents
+    return cents, regular, disc, pcur
 
 
 _MONTHS = {m: i for i, m in enumerate(("January", "February", "March", "April", "May", "June", "July", "August",
@@ -575,18 +612,22 @@ def sync_itch(con, fetch=None):
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise WishlistError(tr("Wishlist: unreachable ({e})", e=e)) from e
         found, more = parse_itch_collection(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
-        new = {u: (t, g, im) for u, t, g, im in found if u not in seen}
+        new = {u: (t, g, im, pr, sa) for u, t, g, im, pr, sa in found if u not in seen}
         if not new:
             break
         seen.update(new)
         games.update(new)
-        for u, t, g, im in found:         # une même vue peut répéter un jeu : on garde genre et image trouvés
-            if u in games and (g or im):
-                games[u] = (games[u][0], g or games[u][1], im or games[u][2])
+        for u, t, g, im, pr, sa in found:  # une même vue peut répéter un jeu : on garde ce qui a été trouvé
+            if u in games and (g or im or pr or sa):
+                o = games[u]
+                games[u] = (o[0], g or o[1], im or o[2], pr or o[3], sa or o[4])
         if not more:
             break
-    for u, (t, g, im) in games.items():
-        _save(con, "itch", u, unescape(t), u, 0, -1, -1, 0, "", tags=clean_tags([unescape(g)] if g else []),
+    cur = currency(con)
+    for u, (t, g, im, pr, sa) in games.items():
+        price, regular, disc, pcur = itch_price(unescape(pr), unescape(sa), cur)
+        _save(con, "itch", u, unescape(t), u, 0, price, regular, disc, pcur,
+              tags=clean_tags([unescape(g)] if g else []),
               image=im if im.startswith("https://") else "")
     _prune(con, "itch", set(games))
     con.commit()
@@ -730,7 +771,7 @@ def norm_name(name):
 
 def price_label(e):
     """Texte du bouton d'un magasin : prix (ou « Free to play » chez Steam), puis la sortie prévue s'il y a lieu."""
-    free = tr("Free to play") if e["source"] == "steam" else None
+    free = {"steam": tr("Free to play"), "itch": tr("Pay what you want")}.get(e["source"])
     return " · ".join(t for t in (format_price(e["price"], e["currency"], free), release_label(e)) if t)
 
 

@@ -11,7 +11,7 @@ A GTK4 / libadwaita game library manager that imports your games (Steam, itch.io
 - 🔒 **Local first**: one SQLite file, no account, no telemetry. Network features (SteamGridDB, IGDB, HowLongToBeat, RetroAchievements, Steam, community YAML repo) are optional and explicit; API keys live in separate `0600` files, never in the database.
 - 🎲 **Pick** a game by mood, available time and status, with an animated roulette.
 - 🏆 **Custom achievements** from game logs (YAML rules: counts, sequences, distinct values, sums, meta-achievements), plus a **community repository** in [`achievements/`](achievements/) — contributions welcome.
-- 📊 **Retrospectives** (week / month / year) exportable to **HTML + CSS, PNG and PDF**.
+- 📊 **Retrospectives** (week / month / year) exportable to **HTML (single file), PNG and PDF**; the **live** web export shows the game being played and refreshes itself from a Cloudflare Worker that Ludodex publishes to (`tools/ludodex-worker.js`, Settings → Retrospective).
 - 🗂 Imports **Steam, Heroic, Lutris, itch.io, Flatpak, RetroArch** and custom entries.
 
 > **AI disclosure.** Ludodex is developed with the help of an AI assistant (Claude, by Anthropic). A significant share of the code, tests and documentation was written or refactored with it — recent additions such as the rule engine, schema migrations, the HowLongToBeat / IGDB integrations, the community repository and the exports in particular. The author sets the direction, runs the app on a real library and decides what gets merged, and remains responsible for the result. Bug reports are welcome whatever the origin of the code, and the full history is in the commits. If that matters to you (some distribution channels have their own policy on AI-assisted software), you can judge from the source.
@@ -208,7 +208,8 @@ ui/           GTK4 interface: main, theme, pickview, library, retrospec,
               notes, markdown, achievements, settingsui
 lang/         translations (en = base, fr)
 achievements/ community YAML files, one folder per game + index.json (SHA-256)
-tools/        build_index.py (regenerates achievements/index.json; CI checks it)
+tools/        build_index.py (regenerates achievements/index.json; CI checks it),
+              ludodex-worker.js (Cloudflare Worker: price proxy for the web wishlist, live retrospective)
 tests/        pytest suite (migrations, rules, covers, hltb, community, export)
 share/        application logo: master PNG, hicolor sizes
 local.ludodex.desktop  Linux launcher (installed to ~/.local/share/applications)

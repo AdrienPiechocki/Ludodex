@@ -159,6 +159,8 @@ def close_open_sessions(con, now=None):
             con.execute("UPDATE games SET status='en_cours' "
                         "WHERE id=? AND status IN ('backlog','pause')", (r["game_id"],))
     con.commit()
+    if rows:
+        _notify_live(con)
     return len(rows)
 
 
@@ -178,7 +180,14 @@ def close_session(con, sid, now=None):
         con.execute("UPDATE games SET status='en_cours' "
                     "WHERE id=? AND status IN ('backlog','pause')", (row["game_id"],))
     con.commit()
+    _notify_live(con)
     return True
+
+
+def _notify_live(con):
+    """Rétrospective « en direct » (core/live.py) : republiée à chaque début ou fin de session."""
+    from . import live
+    live.notify(con)
 
 
 def _watch_game(proc, sid, on_exit, debut):
@@ -419,6 +428,7 @@ def launch(con, g, on_exit=None, on_fail=None):
     cur = con.execute("INSERT OR IGNORE INTO sessions (game_id, started, ended, minutes) VALUES (?, ?, 0, 0)",
                       (g["id"], now))
     con.commit()
+    _notify_live(con)
     if on_exit is not None:   # lancement depuis l'application (pas la CLI) : l'overlay accompagne la session
         overlay.start(con, g["id"], proc.pid)
     if on_exit is not None and cur.rowcount:  # INSERT ignoré = rien d'ouvert à suivre

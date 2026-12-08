@@ -165,7 +165,8 @@ def test_itch_genre_attached_to_game():
     page = ('<a class="game_title" href="https://d.itch.io/a">A</a><div class="game_cell"><div class="game_genre">Strategy</div></div>'
             '<a class="title game_link" href="https://d.itch.io/b">B</a><div class="game_genre">Action</div>')
     games, _ = W.parse_itch_collection(page)
-    assert games == [("https://d.itch.io/a", "A", "Strategy", ""), ("https://d.itch.io/b", "B", "Action", "")]
+    assert games == [("https://d.itch.io/a", "A", "Strategy", "", "", ""),
+                     ("https://d.itch.io/b", "B", "Action", "", "", "")]
 
 
 def test_itch_thumbnail_attached_by_url():
@@ -445,3 +446,54 @@ def test_markdown_export_lists_stores_prices_and_escapes(con):
 
 def test_markdown_export_empty():
     assert "|" not in W.wishlist_markdown([], now=0)
+
+
+def test_itch_price_tags_read_from_cells():
+    page = ('<div class="game_title"><a class="title game_link" href="https://d.itch.io/a">A</a>'
+            '<div title="Pay $5 or more" class="price_tag meta_tag"><div class="price_value">$5.99</div></div>'
+            '<div class="sale_tag">-20%</div></div>'
+            '<div class="game_title"><a class="title game_link" href="https://d.itch.io/b">B</a></div>')
+    games, _ = W.parse_itch_collection(page)
+    assert [(g[4], g[5]) for g in games] == [("$5.99", "-20%"), ("", "")]
+
+
+def test_itch_price_parsing():
+    assert W.parse_itch_price("$5.99") == (599, "USD")
+    assert W.parse_itch_price("$10") == (1000, "USD")
+    assert W.parse_itch_price("€4,99") == (499, "EUR")
+    assert W.parse_itch_price("$1,000") == (100000, "USD")
+    assert W.itch_price("", "", "EUR") == (0, 0, 0, "EUR")                  # sans étiquette : prix libre
+    assert W.itch_price("$8", "-50%", "EUR") == (800, 1600, 50, "USD")
+    assert W.itch_price("???", "", "EUR") == (-1, -1, 0, "")               # illisible : prix inconnu
+
+
+def test_itch_sync_counts_pay_what_you_want(con):
+    W.set_itch_collection(con, "5000")
+    page = ('<a class="title game_link" href="https://d.itch.io/free">Free</a>'
+            '<div class="game_title"><a class="title game_link" href="https://d.itch.io/paid">Paid</a>'
+            '<div class="price_value">$3</div></div>')
+    W.sync_itch(con, fetch=lambda url, h=None: page if url.endswith("/x") else "")
+    rows = {r["name"]: r for r in con.execute("SELECT * FROM wishlist")}
+    assert (rows["Free"]["price"], rows["Free"]["currency"]) == (0, "EUR")
+    assert (rows["Paid"]["price"], rows["Paid"]["currency"]) == (300, "USD")
+    assert W.price_label(dict(rows["Free"])) == W.tr("Pay what you want")
+    (free,) = [g for g in W.wishlist_groups(con) if g["name"] == "Free"]
+    assert free["best"]["price"] == 0                                       # compté dans le tri par prix
+
+
+def test_web_export_embeds_data_safely(con):
+    import json, re
+    from core import wishlist_web as WW
+    W._save(con, "steam", "620", "Evil </script><script>alert(1)</script>", "https://store.steampowered.com/app/620/",
+            price=969, regular=969, cur="EUR")
+    W._save(con, "gog", "n:evil", "Evil </script><script>alert(1)</script>", "", price=500, cur="EUR", listed=0)
+    W._save(con, "itch", "https://d.itch.io/f", "Free", "https://d.itch.io/f", price=0, regular=0, cur="EUR")
+    html = WW.wishlist_html(W.sort_groups(W.wishlist_groups(con)), now=0, proxy="https://p.dev/?url={url}")
+    assert html.count("</script>") == 2                          # le nom du jeu ne referme pas la balise
+    data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
+    assert data["proxy"] == "https://p.dev/?url={url}" and data["currency"] == "EUR"
+    evil, free = data["games"]
+    assert evil["name"].startswith("Evil </script>")
+    ids = {e["source"]: e["id"] for e in evil["entries"]}
+    assert ids == {"steam": "620", "gog": ""}                   # seul un identifiant numérique s'actualise
+    assert free["entries"][0]["id"] == "" and free["entries"][0]["price"] == 0
