@@ -144,7 +144,7 @@ class SettingsMixin:
         rscale.connect("value-changed", _on_scale)
         retro_group.add(rrow)
         # Page Web « en direct » : Ludodex publie la rétrospective et le jeu en cours sur un Worker
-        # (tools/ludodex-worker.js), que relit la page exportée en « Web (live) ».
+        # (share/workers/ludodex-worker.js), que relit la page exportée en « Web (live) ».
         live_url_row = Adw.EntryRow(title=tr("Live web page: Worker address (https://…)"),
                                     text=LIVE.live_url(self.con), show_apply_button=True)
         live_tok_row = Adw.PasswordEntryRow(title=tr("Live web page: Worker LIVE_TOKEN"),
@@ -158,7 +158,12 @@ class SettingsMixin:
         live_btn = Gtk.Button(label=tr("Publish"), valign=Gtk.Align.CENTER)
         live_btn.connect("clicked", self._on_live_publish)
         live_pub.add_suffix(live_btn)
-        for w in (live_url_row, live_tok_row, live_pub):
+        live_tpl = Adw.ActionRow(title=tr("Cloudflare Worker template"),
+                                 subtitle=tr("Deployment steps are at the top of the file"))
+        live_tpl_btn = Gtk.Button(label=tr("Download"), valign=Gtk.Align.CENTER)
+        live_tpl_btn.connect("clicked", lambda *_: self._save_worker_template(self._toast_settings))
+        live_tpl.add_suffix(live_tpl_btn)
+        for w in (live_url_row, live_tok_row, live_pub, live_tpl):
             retro_group.add(w)
         self._live_url_row, self._live_tok_row, self._live_btn = live_url_row, live_tok_row, live_btn
         page.add(retro_group)
@@ -541,6 +546,27 @@ class SettingsMixin:
                 w.set_sensitive(on)
         if hasattr(self, "_refresh_achievements"):
             self._refresh_achievements()
+
+    def _save_worker_template(self, toast):
+        """Enregistre le modèle de Worker Cloudflare (proxy des prix + page en direct) où l'on veut.
+        `toast` affiche le résultat là où le bouton a été cliqué (fenêtre ou dialogue de réglages)."""
+        src = LIVE.worker_template()
+        if src is None:
+            return toast(tr("Worker template not found"))
+        dlg = Gtk.FileDialog(title=tr("Save the Worker template"), initial_name=src.name)
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            try:
+                with open(path, "wb") as f:
+                    f.write(src.read_bytes())
+                toast(tr("Saved: {path}", path=path))
+            except OSError as e:
+                toast(tr("Failed: {e}", e=e))
+        dlg.save(self, None, chosen)    # la fenêtre : FileDialog refuse un Adw.Dialog (les réglages) comme parent
 
     def _on_live_settings(self, *_row):
         """Adresse et jeton du Worker de la rétrospective en direct (les deux lignes à la fois)."""

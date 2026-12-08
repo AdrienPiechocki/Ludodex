@@ -424,7 +424,7 @@ def render_body(d):
 def render_html(d, css_href=None, live_url=""):
     """Page HTML complète ; `css_href` = lien vers la feuille de style, sinon le CSS est intégré.
 
-    `live_url` (adresse du Worker, cf. tools/ludodex-worker.js) : la page affiche le jeu en cours et,
+    `live_url` (adresse du Worker, cf. share/workers/ludodex-worker.js) : la page affiche le jeu en cours et,
     sans filtre de jeu, remplace son contenu par la dernière rétrospective publiée par Ludodex."""
     style = (f'<link rel="stylesheet" href="{_e(css_href)}">' if css_href else f"<style>\n{CSS}</style>")
     live = _live_script(d, live_url) if live_url else ""

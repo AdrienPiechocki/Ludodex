@@ -608,7 +608,7 @@
   "Markdown": "Markdown",
   "Web page": "Page Web",
   "Export as a web page": "Exporter en page Web",
-  "To refresh Steam and GOG prices, the page needs a proxy (stores block other websites). Optional: leave empty to export the current prices only. A ready-made proxy is in tools/ludodex-worker.js.": "Pour actualiser les prix Steam et GOG, la page a besoin d'un proxy (les magasins bloquent les autres sites). Facultatif : laisse vide pour n'exporter que les prix actuels. Un proxy prêt à déployer se trouve dans tools/ludodex-worker.js.",
+  "To refresh Steam and GOG prices, the page needs a proxy (stores block other websites). Optional: leave empty to export the current prices only. A ready-made Cloudflare Worker can be downloaded below.": "Pour actualiser les prix Steam et GOG, la page a besoin d'un proxy (les magasins bloquent les autres sites). Facultatif : laisse vide pour n'exporter que les prix actuels. Un Worker Cloudflare prêt à déployer peut être téléchargé ci-dessous.",
   "Refresh prices": "Actualiser les prix",
   "Proxy address": "Adresse du proxy",
   "Country": "Pays",
@@ -763,5 +763,12 @@
   "Set the Worker address and token in Settings → Retrospective first": "Renseigne d'abord l'adresse et le jeton du Worker dans Réglages → Rétrospective",
   "publishing failed: {e}": "échec de la publication : {e}",
   "Web (live)": "Web (en direct)",
-  "Web (HTML)": "Web (HTML)"
+  "Web (HTML)": "Web (HTML)",
+  "Cloudflare Worker template": "Modèle de Worker Cloudflare",
+  "Deployment steps are at the top of the file": "Les étapes de déploiement sont en tête du fichier",
+  "Download": "Télécharger",
+  "Worker template not found": "Modèle de Worker introuvable",
+  "Save the Worker template": "Enregistrer le modèle de Worker",
+  "Saved: {path}": "Enregistré : {path}",
+  "Download the Worker template": "Télécharger le modèle de Worker"
 }

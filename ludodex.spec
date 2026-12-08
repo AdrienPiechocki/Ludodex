@@ -25,6 +25,7 @@ Notes :
 datas = [
     ("lang", "lang"),
     ("share/icons", "share/icons"),
+    ("share/workers", "share/workers"),      # modèle de Worker Cloudflare, téléchargeable depuis l'application
 ]
 
 # Version de Gtk à collecter (cf. note en tête de fichier) et jeux d'icônes /

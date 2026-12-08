@@ -187,8 +187,15 @@ class WishlistMixin:
         dlg = Adw.AlertDialog(heading=tr("Export as a web page"),
                               body=tr("To refresh Steam and GOG prices, the page needs a proxy (stores block "
                                       "other websites). Optional: leave empty to export the current prices "
-                                      "only. A ready-made proxy is in tools/ludodex-worker.js."))
-        dlg.set_extra_child(entry)
+                                      "only. A ready-made Cloudflare Worker can be downloaded below."))
+        tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START,
+                         css_classes=["flat"])
+        tpl.connect("clicked", lambda *_: self._save_worker_template(
+            lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))))
+        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        extra.append(entry)
+        extra.append(tpl)
+        dlg.set_extra_child(extra)
         dlg.add_response("cancel", tr("Cancel"))
         dlg.add_response("export", tr("Export"))
         dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)

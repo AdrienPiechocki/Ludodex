@@ -3,7 +3,7 @@
 Une page de rétrospective exportée avec l'adresse du Worker (`export(..., live_url=…)`) relit
 régulièrement ce que Ludodex y a publié : le jeu en cours et la rétrospective de chaque période.
 Les sessions ne vivent que dans la base locale, d'où ce sens unique : Ludodex écrit (jeton secret),
-la page lit (sans jeton). Cf. tools/ludodex-worker.js.
+la page lit (sans jeton). Cf. share/workers/ludodex-worker.js (`worker_template`).
 
 La publication a lieu quand une session s'ouvre ou se ferme (`notify`), regroupée sur quelques
 secondes : lancer un jeu ferme la session précédente puis ouvre la nouvelle, un seul envoi suffit.
@@ -26,6 +26,19 @@ TIMEOUT_SEC = 15
 _lock = threading.Lock()
 _timer = None
 last_error = ""                   # dernière erreur d'envoi ('' si le dernier envoi a réussi)
+
+
+def worker_template():
+    """Chemin du modèle de Worker Cloudflare (share/workers/ludodex-worker.js) : dans le bundle gelé
+    (PyInstaller), sinon à côté du code (dépôt, Flatpak). None s'il est introuvable."""
+    import pathlib, sys
+    here = pathlib.Path(__file__).resolve().parent.parent
+    for base in (getattr(sys, "_MEIPASS", None), here):
+        if base:
+            f = pathlib.Path(base) / "share" / "workers" / "ludodex-worker.js"
+            if f.is_file():
+                return f
+    return None
 
 
 def live_url(con):

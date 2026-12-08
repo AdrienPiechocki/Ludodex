@@ -70,3 +70,10 @@ def test_live_page_script_and_static_page(con):
     page = export.render_html(d, live_url="https://w.example/")
     assert '"url": "https://w.example/live"' in page and '"kind": "week"' in page
     assert page.count("<script>") == 1 and export.render_body(d) in page
+
+
+def test_worker_template_is_shipped():
+    f = live.worker_template()
+    assert f is not None and f.name == "ludodex-worker.js"
+    text = f.read_text(encoding="utf-8")
+    assert "LIVE_TOKEN" in text and "/?url=" in text          # proxy des prix + page en direct
