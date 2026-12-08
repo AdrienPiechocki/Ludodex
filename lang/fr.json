@@ -261,6 +261,7 @@
   "{n} game(s) unhidden": "{n} jeu(x) démasqué(s)",
   "Already hidden": "Déjà masqué",
   "Already unhidden": "Déjà démasqué",
+  "Undo": "Annuler",
   "{n} game(s) set to “{status}”": "{n} jeu(x) passé(s) à « {status} »",
   "Already set to this status": "Déjà à ce statut",
   "restrict the draw to collection(s) (name; repeatable, or comma-separated)": "limiter le tirage à une ou plusieurs collections (nom ; répétable, ou séparé par des virgules)",

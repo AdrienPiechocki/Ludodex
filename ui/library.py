@@ -6,7 +6,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
+gi.require_version("Graphene", "1.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gtk, Pango
 
 import cairo
 
@@ -63,9 +64,9 @@ class LibraryMixin:
                                                   tooltip_text=tr("Show not installed games"),
                                                   active=self.show_not_installed)
         self.not_installed_chk.connect("toggled", self._on_show_not_installed)
-        # Mode sélection : cocher plusieurs tuiles pour les pousser dans une
-        # collection d'un geste — la bascule est dans la barre, la barre du bas
-        # porte le compte et l'ajout.
+        # Mode sélection : cocher plusieurs tuiles (clic, ou rectangle tracé à la
+        # souris) pour agir sur elles d'un geste — la bascule est dans la barre,
+        # la barre du bas porte le compte et les actions.
         self.select_btn = Gtk.ToggleButton(icon_name="edit-select-all-symbolic",
                                            tooltip_text=tr("Select games"))
         self.select_btn.connect("toggled", self._on_select_mode)
@@ -77,6 +78,9 @@ class LibraryMixin:
                   self.select_btn, self.add_btn):
             lib_bar.append(w)
 
+        # Hors mode sélection, le clic ouvre la fiche. En mode sélection, le FlowBox
+        # ne voit plus aucun clic : c'est le geste de l'Overlay (`_on_band_*`) qui
+        # traite clics (simple = cette tuile seule, Ctrl bascule, Maj plage) et rectangle au glisser.
         self.lib_flow = Gtk.FlowBox(valign=Gtk.Align.START, homogeneous=True, selection_mode=Gtk.SelectionMode.NONE,
                                     activate_on_single_click=True, min_children_per_line=2, max_children_per_line=12,
                                     column_spacing=14, row_spacing=14,
@@ -85,17 +89,30 @@ class LibraryMixin:
         self.lib_flow.set_sort_func(self._sort_func)
         self.lib_flow.connect("child-activated", self._on_tile_activated)
         self.lib_flow.connect("selected-children-changed", lambda *_: self._update_sel_bar())
-        # Mémoire de clic : le FlowBox, en MULTIPLE, coche au clic mais ne décoche
-        # JAMAIS. L'état « la tuile était déjà cochée » n'existe qu'entre l'appui et
-        # le relâchement — une capture le voit avant le traitement interne du
-        # FlowBox ; l'activation clavier (Entrée), elle, la voit toujours à None et
-        # ne désélectionne rien.
-        self._pressed_sel = None
-        cap = Gtk.GestureClick(button=1)
-        cap.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        cap.connect("pressed", self._on_lib_capture)
-        self.lib_flow.add_controller(cap)
-        self.lib_scroll = Gtk.ScrolledWindow(child=self.lib_flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        # Échap / Ctrl+A : sur la FENÊTRE, pas la grille — en mode sélection les clics
+        # ne passent plus par le FlowBox, qui n'a donc jamais le focus clavier. En
+        # phase BUBBLE, un champ de saisie (recherche) ou un dialogue garde la main.
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._on_lib_key)
+        self.add_controller(keys)
+        # Le rectangle : un calque au-dessus de la grille, transparent aux clics. Le
+        # calque couvre toute la vue (la grille, en START, s'arrête à sa dernière
+        # rangée) : le rectangle peut partir du vide sous les tuiles. Le geste est
+        # en CAPTURE, pour passer avant le FlowBox ; hors mode sélection il se retire.
+        self._band = None            # état du glisser en cours, voir `_on_band_begin`
+        self._sel_anchor = None      # dernière tuile cliquée : origine d'un Maj+clic
+        self._last_click = None      # (tuile, instant) du dernier clic simple : double-clic
+        self.band_area = Gtk.DrawingArea(can_target=False)
+        self.band_area.set_draw_func(self._draw_band)
+        self.lib_overlay = Gtk.Overlay(child=self.lib_flow)
+        self.lib_overlay.add_overlay(self.band_area)
+        drag = Gtk.GestureDrag(button=1)
+        drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        drag.connect("drag-begin", self._on_band_begin)
+        drag.connect("drag-update", self._on_band_update)
+        drag.connect("drag-end", self._on_band_end)
+        self.lib_overlay.add_controller(drag)
+        self.lib_scroll = Gtk.ScrolledWindow(child=self.lib_overlay, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.lib_empty = Adw.StatusPage(icon_name="view-grid-symbolic", vexpand=True)
         self.lib_stack = Gtk.Stack()
         self.lib_stack.add_named(self.lib_scroll, "grid")
@@ -256,6 +273,7 @@ class LibraryMixin:
 
     def _apply_filter(self, *_):
         self.lib_flow.invalidate_filter()
+        self._update_sel_bar()  # une tuile sélectionnée que le filtre cache sort du compte
         if any(self._match(c) for c in self._tiles):
             self.lib_stack.set_visible_child_name("grid")
             return
@@ -674,21 +692,29 @@ class LibraryMixin:
                 child.add_css_class("col-off") if off else child.remove_css_class("col-off")
             child = child.get_next_sibling()
 
-    # ---------- sélection : plusieurs jeux poussés dans une collection ----------
+    # ---------- sélection : mode à bascule, clic et rectangle ----------
     def _on_select_mode(self, btn):
-        """La bascule pilote le mode de la grille : en sélection, le clic coche
-        (l'activation des tuiles est neutralisée) ; à la sortie, tout se
+        """La bascule pilote le mode de la grille : en sélection, clic et rectangle
+        cochent (l'ouverture des fiches est neutralisée) ; à la sortie, tout se
         désélectionne et la barre du bas disparaît."""
         on = btn.get_active()
         self.lib_flow.set_selection_mode(Gtk.SelectionMode.MULTIPLE if on else Gtk.SelectionMode.NONE)
+        self._sel_anchor = None
         if on:
             self._rebuild_sel_pop()
         else:
             self.lib_flow.unselect_all()
         self._update_sel_bar()
 
+    def _sel_children(self):
+        """Tuiles sélectionnées ET visibles : une recherche ou un filtre qui cache une
+        tuile sélectionnée la sort des actions — on n'agit jamais sur ce qu'on ne voit pas."""
+        if not self.select_btn.get_active():
+            return []
+        return [c for c in self.lib_flow.get_selected_children() if c.get_child_visible()]
+
     def _update_sel_bar(self):
-        sel = self.lib_flow.get_selected_children() if self.select_btn.get_active() else []
+        sel = self._sel_children()
         n = len(sel)
         self.sel_lbl.set_text(tr("{n} game(s) selected", n=n))
         self.sel_bar.set_visible(n > 0)
@@ -697,33 +723,176 @@ class LibraryMixin:
             self.sel_hide_btn.set_label(tr("Unhide") if all(c._game["hidden"] for c in sel)
                                          else tr("Hide"))
 
-    def _on_lib_capture(self, _gesture, _n_press, x, y):
-        """Clic souris : retenir la tuile visée si elle était déjà cochée au moment
-        de l'appui — seul moment où cette vérité est observable."""
-        self._pressed_sel = None
-        if not self.select_btn.get_active():
-            return
-        child = self.lib_flow.get_first_child()
-        while child is not None:
-            a = child.get_allocation()
-            if a.x <= x < a.x + a.width and a.y <= y < a.y + a.height:
-                if child in self.lib_flow.get_selected_children():
-                    self._pressed_sel = child
-                return
-            child = child.get_next_sibling()
+    def _on_lib_key(self, _ctrl, keyval, _keycode, state):
+        """Mode sélection, bibliothèque affichée, aucun dialogue ouvert : Échap
+        quitte le mode, Ctrl+A coche toutes les tuiles visibles."""
+        if not self.select_btn.get_active() or self.stack.get_visible_child_name() != "lib":
+            return False
+        if getattr(self, "get_visible_dialog", None) and self.get_visible_dialog() is not None:
+            return False
+        if keyval == Gdk.KEY_Escape:
+            self.select_btn.set_active(False)
+            return True
+        if state & Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_a, Gdk.KEY_A):
+            self._set_selection({c for c, *_r in self._tile_rects()})
+            return True
+        return False
 
     def _on_tile_activated(self, _f, child):
-        """Mode sélection : le clic coche (le FlowBox) et décoche (nous) — jamais
-        il n'ouvre la fiche."""
-        if self.select_btn.get_active():
-            if child is self._pressed_sel:      # déjà cochée à l'appui : on bascule
-                self.lib_flow.unselect_child(child)
-            self._pressed_sel = None
+        """Clic (hors mode sélection) ou Entrée : la fiche du jeu. En mode
+        sélection, Entrée coche la tuile (le FlowBox) sans ouvrir la fiche."""
+        if not self.select_btn.get_active():
+            self._open_game(child._game["id"])
+
+    def _tile_rects(self):
+        """(tuile, x, y, largeur, hauteur) des tuiles visibles, en coordonnées du calque."""
+        out = []
+        child = self.lib_flow.get_first_child()
+        while child is not None:
+            if child.get_child_visible() and child.get_mapped():
+                ok, r = child.compute_bounds(self.lib_overlay)
+                if ok:
+                    out.append((child, r.get_x(), r.get_y(), r.get_width(), r.get_height()))
+            child = child.get_next_sibling()
+        return out
+
+    def _tile_at(self, x, y):
+        return next((c for c, tx, ty, w, h in self._tile_rects()
+                     if tx <= x < tx + w and ty <= y < ty + h), None)
+
+    def _on_band_begin(self, gesture, x, y):
+        """Appui en mode sélection : le geste prend la main (le FlowBox ne voit
+        rien). Sans glisser, c'est un clic, traité au relâché ; au-delà du seuil,
+        le rectangle naît. Hors mode sélection, le geste se retire."""
+        self._band = None
+        if not self.select_btn.get_active():
+            gesture.set_state(Gtk.EventSequenceState.DENIED)
             return
-        self._open_game(child._game["id"])
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        st = gesture.get_current_event_state()
+        vadj = self.lib_scroll.get_vadjustment()
+        self._band = {"x0": x, "y0": y, "x": x, "vy": y - vadj.get_value(),
+                      "ctrl": bool(st & Gdk.ModifierType.CONTROL_MASK),
+                      "shift": bool(st & Gdk.ModifierType.SHIFT_MASK),
+                      "base": set(self.lib_flow.get_selected_children()),
+                      "time": gesture.get_current_event_time(),
+                      "drawn": False, "timer": 0}
+
+    def _band_y(self):
+        """Ordonnée courante du pointeur en coordonnées du calque : gardée en
+        coordonnées de la VUE, elle suit le défilement automatique sans mouvement."""
+        return self._band["vy"] + self.lib_scroll.get_vadjustment().get_value()
+
+    def _on_band_update(self, _gesture, dx, dy):
+        b = self._band
+        if b is None:
+            return
+        if not b["drawn"]:
+            if abs(dx) < 6 and abs(dy) < 6:
+                return
+            b["drawn"] = True
+            b["timer"] = GLib.timeout_add(30, self._band_autoscroll)
+        b["x"] = b["x0"] + dx
+        b["vy"] = b["y0"] + dy - self.lib_scroll.get_vadjustment().get_value()
+        self._band_apply()
+
+    def _band_autoscroll(self):
+        """Pointeur près d'un bord (ou au-delà) : la vue défile, le rectangle suit."""
+        b = self._band
+        if b is None:
+            return False
+        vadj = self.lib_scroll.get_vadjustment()
+        page, marge = vadj.get_page_size(), 40
+        pas = (b["vy"] - marge) / 3 if b["vy"] < marge else \
+            (b["vy"] - (page - marge)) / 3 if b["vy"] > page - marge else 0
+        if pas:
+            v0 = vadj.get_value()
+            vadj.set_value(min(max(v0 + pas, vadj.get_lower()), vadj.get_upper() - page))
+            if vadj.get_value() != v0:
+                self._band_apply()
+        return True
+
+    def _band_rect(self):
+        b = self._band
+        y = self._band_y()
+        return min(b["x0"], b["x"]), min(b["y0"], y), abs(b["x"] - b["x0"]), abs(y - b["y0"])
+
+    def _set_selection(self, voulu):
+        actuel = set(self.lib_flow.get_selected_children())
+        for c in actuel - voulu:
+            self.lib_flow.unselect_child(c)
+        for c in voulu - actuel:
+            self.lib_flow.select_child(c)
+
+    def _band_apply(self):
+        """Comme dans un explorateur : le rectangle seul REMPLACE la sélection par
+        les tuiles qu'il touche ; avec Maj elles s'y ajoutent, avec Ctrl elles y basculent."""
+        b = self._band
+        rx, ry, rw, rh = self._band_rect()
+        dedans = {c for c, x, y, w, h in self._tile_rects()
+                  if x < rx + rw and rx < x + w and y < ry + rh and ry < y + h}
+        self._set_selection(b["base"] ^ dedans if b["ctrl"] else
+                            b["base"] | dedans if b["shift"] else dedans)
+        self.band_area.queue_draw()
+
+    def _on_band_end(self, _gesture, _dx, _dy):
+        b, self._band = self._band, None
+        # seul un clic SIMPLE prépare un double-clic : un rectangle ou un clic
+        # modifié entre les deux l'annule
+        prev, self._last_click = self._last_click, None
+        if b is None:
+            return
+        if b["timer"]:
+            GLib.source_remove(b["timer"])
+        self.band_area.queue_draw()
+        if b["drawn"]:
+            return
+        # Un clic, comme dans un explorateur : Ctrl+clic bascule la tuile visée ;
+        # Maj+clic coche toute la plage depuis la dernière tuile cliquée (dans
+        # l'ordre affiché) ; un clic simple sélectionne la tuile seule, et dans le
+        # vide il vide la sélection — le mode, lui, reste ouvert.
+        child = self._tile_at(b["x0"], b["y0"])
+        if b["ctrl"]:
+            if child is not None:
+                (self.lib_flow.unselect_child if child in b["base"] else self.lib_flow.select_child)(child)
+                self._sel_anchor = child
+            return
+        if b["shift"] and child is not None:
+            anchor = self._sel_anchor
+            vis = [c for c, *_r in self._tile_rects()]
+            if anchor is not None and anchor in vis:
+                i, j = sorted((vis.index(anchor), vis.index(child)))
+                self._set_selection(b["base"] | set(vis[i:j + 1]))
+            else:
+                self.lib_flow.select_child(child)
+                self._sel_anchor = child
+            return
+        # Double-clic sur une tuile (deux clics simples sur la même, dans le délai
+        # du bureau) : la fiche du jeu s'ouvre, le mode et la sélection restent.
+        # Le geste de glisser ne compte pas les clics : on mesure nous-mêmes.
+        delai = Gtk.Settings.get_default().get_property("gtk-double-click-time")
+        if child is not None and prev and prev[0] is child and 0 <= b["time"] - prev[1] <= delai:
+            self._open_game(child._game["id"])  # _last_click reste vide : un triple clic n'ouvre pas deux fois
+            return
+        self._last_click = (child, b["time"])
+        self._set_selection({child} if child is not None else set())
+        self._sel_anchor = child
+
+    def _draw_band(self, area, cr, _w, _h):
+        if not (self._band and self._band["drawn"]):
+            return
+        sm = Adw.StyleManager.get_default()
+        c = sm.get_accent_color_rgba() if hasattr(sm, "get_accent_color_rgba") else Gdk.RGBA(red=.21, green=.52, blue=.89)
+        x, y, w, h = self._band_rect()
+        cr.rectangle(x + .5, y + .5, w, h)
+        cr.set_source_rgba(c.red, c.green, c.blue, .18)
+        cr.fill_preserve()
+        cr.set_source_rgba(c.red, c.green, c.blue, .8)
+        cr.set_line_width(1)
+        cr.stroke()
 
     def _sel_gids(self):
-        return [c._game["id"] for c in self.lib_flow.get_selected_children()]
+        return [c._game["id"] for c in self._sel_children()]
 
     def _rebuild_sel_pop(self):
         """Le popover « Collections » : une COCHE par collection MANUELLE (les
@@ -821,17 +990,30 @@ class LibraryMixin:
         « Démasquer » quand toute la sélection est déjà masquée (libellé tenu par
         `_update_sel_bar`). Masquer retire les tuiles de la grille : les masqués ne
         reviennent que si le réglage « afficher les masqués » est ouvert."""
-        sel = self.lib_flow.get_selected_children()
+        sel = self._sel_children()
         masquage = not all(c._game["hidden"] for c in sel)
-        n = P.set_hidden_many(self.con, [c._game["id"] for c in sel], 1 if masquage else 0)
+        # ceux qui changent VRAIMENT d'état : seuls eux reviennent en arrière à « Annuler »
+        changes = [c._game["id"] for c in sel if bool(c._game["hidden"]) != masquage]
+        n = P.set_hidden_many(self.con, changes, 1 if masquage else 0)
         if n:
             msg = tr("{n} game(s) hidden", n=n) if masquage else tr("{n} game(s) unhidden", n=n)
         else:
             msg = tr("Already hidden") if masquage else tr("Already unhidden")
-        self.toasts.add_toast(Adw.Toast.new(msg))
+        toast = Adw.Toast.new(msg)
+        if n:
+            toast.set_button_label(tr("Undo"))
+            toast.connect("button-clicked", lambda _t: self._undo_hide(changes, masquage))
+        self.toasts.add_toast(toast)
         self.select_btn.set_active(False)   # action faite : la sélection se termine
         self._build_lib()
         self._refresh_collections()         # les comptes de la barre latérale suivent
+
+    def _undo_hide(self, gids, masquage):
+        """« Annuler » du toast : les jeux que le masquage (ou démasquage) a
+        réellement changés reprennent leur état d'avant."""
+        P.set_hidden_many(self.con, gids, 0 if masquage else 1)
+        self._build_lib()
+        self._refresh_collections()
 
     def _prompt_collection(self, title, initial, on_ok):
         win = Adw.Dialog(content_width=380, title=title)
