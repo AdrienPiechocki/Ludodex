@@ -19,7 +19,7 @@ from your copy of the game.
 python3 ludodex_arx_patch.py "/path/to/Arx Fatalis"     # the folder with data.pak / data2.pak
 ```
 
-It writes ~135 patched scripts into `~/.local/share/arx/graph/` (use `--user-dir` for another
+It writes ~175 patched scripts into `~/.local/share/arx/graph/` (use `--user-dir` for another
 Arx Libertatis user folder, e.g. a Flatpak one). Arx Libertatis loads them instead of the
 packed ones. Then, in Ludodex: *Set up a tracker → Community → Arx Fatalis → Use*.
 
@@ -41,3 +41,9 @@ variable into `arx.log`. The player script does the same when a game is loaded a
 5 minutes, a few story variables trigger it when they change, and so does the end of the game
 (`#ldx_end`). Because the variables live in your saves, each dump restates everything reached so
 far.
+
+Since 1.1.0 the patch also watches ~40 side variables (getting drunk, eating garlic, poisoning
+the goblin lord's water, helping Kultar, who you killed…), and the player script keeps three
+counters of its own: `#ldx_level` (levels gained), `#ldx_runes` (runes learnt) and `#ldx_gold`
+(gold carried). Levels and runes are counted from the moment the patch is installed. After
+updating the pack, run the script again.

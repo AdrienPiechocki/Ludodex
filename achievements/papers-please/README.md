@@ -1,7 +1,13 @@
 # Papers, Please — LudodexLogger-PP
 
-Logs the game's own achievements (13) to `BepInEx/ludodex.log`. Linux native (GOG) build;
-the Windows build works the same way with the Windows BepInEx.
+Logs to `BepInEx/ludodex.log`: the game's own achievements (13), and since 2.0 the story —
+every ending, the scripted characters (Jorji, Elisa and Sergiu, Simon Wens, the watch, EZIC…)
+with what you did with them, night events (son's birthday, niece, EZIC rewards…), attacks,
+the time bomb, day summaries, your family's state and the game's all-time stats.
+Linux native (GOG) build; the Windows build works the same way with the Windows BepInEx.
+
+> ⚠️ Untested in play: 2.0 loads and hooks the game, but no story line has been seen in a
+> real log yet. Traveler, event and ending ids come from the game's `Loc.csv`.
 
 ## Install
 1. Unzip **BepInEx 6 bleeding edge, Unity.IL2CPP, linux-x64**

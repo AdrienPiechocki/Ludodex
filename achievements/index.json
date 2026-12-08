@@ -6,24 +6,24 @@
     "Arx Fatalis (Arx Libertatis)"
    ],
    "author": "",
-   "count": 25,
+   "count": 54,
    "description": "UNTESTED: for Arx Libertatis. A patch script makes the game's own quest scripts dump their state into arx.log; no game file is shipped.",
    "extras": [
     {
      "path": "arx-fatalis/ludodex_arx_patch.py",
-     "sha256": "ba6b37d0b73d6e8a91f5b791fe54c1d25d01846f64efde40e848a48096954090"
+     "sha256": "a7ee783372bd17fd69291411f1d487d072e51625c54f4942ce148554b914fdd1"
     }
    ],
-   "hidden": 8,
+   "hidden": 16,
    "id": "arx-fatalis",
    "language": "en",
    "log": "~/.local/share/arx/arx.log (Arx Libertatis, rewritten at each launch)",
    "mod": "ludodex_arx_patch.py",
    "name": "Arx Fatalis",
-   "sha256": "bd0db26abe620742903aa625371f7e63c0eaced7dc62b9de7c60cfb335954b5f",
+   "sha256": "3c188a435ca179cf01314d778d21cd7b754a87a41ad5b265ff6493c99aa9b3f9",
    "steam_appid": 1700,
    "url": "",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "yaml": "arx-fatalis/arx-fatalis-achievements.yaml"
   },
   {
@@ -119,16 +119,21 @@
     "swkotor"
    ],
    "author": "",
-   "count": 51,
-   "description": "UNTESTED: reads the cinematics swkotor.ini records as unlocked. No mod needed. The bit layout of [Movies Shown] is an educated guess.",
-   "extras": [],
-   "hidden": 19,
+   "count": 156,
+   "description": "UNTESTED: ludodex_kotor.py turns your saves (quest journal, party, pazaak cards, character) and the cinematics of swkotor.ini into ludodex-kotor.log. Without it, only the cinematics can be read, from swkotor.ini.",
+   "extras": [
+    {
+     "path": "kotor/ludodex_kotor.py",
+     "sha256": "15912f18cb1b35e56e54af40540a26182052e36e4302a7d3b7e126c887dd4a55"
+    }
+   ],
+   "hidden": 26,
    "id": "kotor",
    "language": "",
-   "log": "swkotor.ini, in the game folder",
-   "mod": "",
+   "log": "ludodex-kotor.log in the game folder (written by ludodex_kotor.py) — or swkotor.ini for the cinematics only",
+   "mod": "ludodex_kotor.py",
    "name": "STAR WARS™ Knights of the Old Republic™",
-   "sha256": "9d723d639689b843671a31db6f8df8146dee406d9a8702452e2b92be396d7453",
+   "sha256": "08d82d0624e66776c682e07ec4d16c56414387497aa044fab237d3e3187acbc5",
    "steam_appid": 32370,
    "url": "",
    "version": "",
@@ -231,21 +236,21 @@
     "Papers Please"
    ],
    "author": "",
-   "count": 14,
-   "description": "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod. Logs the game's own achievements, including those earned before the mod was installed.",
+   "count": 75,
+   "description": "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod (2.0). Logs the game's own achievements (including those earned before the mod was installed), every ending, the scripted characters and what you did with them, night events, family and day summaries.",
    "extras": [
     {
      "path": "papers-please/LudodexLogger-PP.zip",
-     "sha256": "13fc9d67b227330abceeffb628c654cdcc6d7fbbe1d0b16a1a3b99d12f72bd79"
+     "sha256": "e6067e9e4eb2a7e86c566a9501a4ad57ab92a4da4da03705c8f8a7767aa42e7e"
     }
    ],
-   "hidden": 5,
+   "hidden": 25,
    "id": "papers-please",
    "language": "",
    "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 6 mod)",
    "mod": "LudodexLogger-PP.zip",
    "name": "Papers, Please",
-   "sha256": "dbf62d559782a23899522e974a8bbfe306fafcc5a90799ea05574bb9bd79ecf7",
+   "sha256": "b30b4b18b9a8e38becd7c646d31022c94ca3cd6152c38a2f4f2123f29ece580c",
    "steam_appid": 239030,
    "url": "",
    "version": "",
@@ -421,7 +426,7 @@
     "Thief™ II: The Metal Age"
    ],
    "author": "",
-   "count": 30,
+   "count": 51,
    "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
    "extras": [
     {
@@ -430,7 +435,7 @@
     },
     {
      "path": "thief-2/ludodex.nut",
-     "sha256": "3dd28f810d0b1b15db6de6c985c20bb5a1b743edc788b14d4bb61c39ae02c038"
+     "sha256": "716305ecc423cf1a9d3a4e179a24f583c750400e165a1f5268a3957a4ab46d32"
     }
    ],
    "hidden": 5,
@@ -439,10 +444,10 @@
    "log": "Thief2.log next to Thief2.exe (rewritten at each launch)",
    "mod": "ludodex.nut",
    "name": "Thief 2: The Metal Age",
-   "sha256": "e36713b9a9c26333f04643b546ca917c9bbbf9da7cec3e7fbbd50fc0ee62b785",
+   "sha256": "b944645a6b43cab631777159585004714b66d02c2074d615ed4bebe2d3b9edaa",
    "steam_appid": 211740,
    "url": "",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "yaml": "thief-2/thief-2-achievements.yaml"
   },
   {
@@ -452,7 +457,7 @@
     "Thief Gold (NewDark)"
    ],
    "author": "",
-   "count": 31,
+   "count": 48,
    "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
    "extras": [
     {
@@ -461,7 +466,7 @@
     },
     {
      "path": "thief-gold/ludodex.nut",
-     "sha256": "3dd28f810d0b1b15db6de6c985c20bb5a1b743edc788b14d4bb61c39ae02c038"
+     "sha256": "716305ecc423cf1a9d3a4e179a24f583c750400e165a1f5268a3957a4ab46d32"
     }
    ],
    "hidden": 5,
@@ -470,10 +475,10 @@
    "log": "Thief.log next to THIEF.EXE (rewritten at each launch)",
    "mod": "ludodex.nut",
    "name": "Thief Gold",
-   "sha256": "914da1a6b76209116662039e645dd8da2afd9925fb46815e2143eaf455dcd453",
+   "sha256": "138c8eaccf404a4537f87efb75ea611ec0fb394fa83745df4e21fc8db1881d0f",
    "steam_appid": 211600,
    "url": "",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "yaml": "thief-gold/thief-gold-achievements.yaml"
   },
   {
@@ -503,16 +508,21 @@
     "UNDERTALE"
    ],
    "author": "",
-   "count": 20,
-   "description": "UNTESTED: reads undertale.ini, where the game remembers what you did across every playthrough. No mod needed.",
-   "extras": [],
-   "hidden": 8,
+   "count": 77,
+   "description": "UNTESTED: reads undertale.ini (the game's memory across playthroughs) and, with the ludodex_undertale.py save reader, the flags of your save (side quests, dates, spared monsters…).",
+   "extras": [
+    {
+     "path": "undertale/ludodex_undertale.py",
+     "sha256": "a1b7f540d2d31b450e90a62f2a7a29389d80575d72764c3de9147978abefd4f3"
+    }
+   ],
+   "hidden": 15,
    "id": "undertale",
    "language": "",
-   "log": "~/.config/UNDERTALE/undertale.ini (Linux) — %LOCALAPPDATA%\\UNDERTALE\\undertale.ini on Windows",
-   "mod": "",
+   "log": "~/.config/UNDERTALE/ludodex-undertale.log, written by ludodex_undertale.py (Steam launch option: python3 ludodex_undertale.py %command%). Without it, undertale.ini alone.",
+   "mod": "ludodex_undertale.py",
    "name": "Undertale",
-   "sha256": "c787d225b176428be808f28068d3e77f7f47302a457453324f8f17a925c815de",
+   "sha256": "5690946fbbc75d620746730d3ff9e8aeaefc5b08a959868af828b5589452fc59",
    "steam_appid": 391540,
    "url": "",
    "version": "",

@@ -2,7 +2,7 @@ game:
   name: "Thief Gold"
   aliases: ["Thief™ Gold", "Thief: The Dark Project", "Thief Gold (NewDark)"]
   steam_appid: 211600
-  version: "1.0.0"
+  version: "1.1.0"
   language: en
   description: "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file."
   mod: "ludodex.nut"
@@ -20,8 +20,10 @@ game:
 # Installation (see README.md): copy ludodex.dml into the "dbmods" folder and ludodex.nut
 # into the "sq_scripts" folder, both next to THIEF.EXE (create them if needed).
 # The script logs, through the engine's log file:
-#   LUDODEX MISSION START | miss=2 | diff=0 | logger=1.0.0      (diff: 0 Normal, 1 Hard, 2 Expert)
-#   LUDODEX GOAL 1 COMPLETE | miss=2 | diff=0
+#   LUDODEX MISSION START | miss=2 | diff=0 | logger=1.1.0      (diff: 0 Normal, 1 Hard, 2 Expert)
+#   LUDODEX GOAL 1 COMPLETE | miss=2 | diff=0 | kind=optional      (required / optional / bonus)
+#   LUDODEX USED water | arch=waterarr | n=1 | total=12 | miss=2 | diff=0   (campaign total per kind of tool:
+#     a stack of Garrett's inventory went down — fired, thrown, drunk, or dropped)
 #   LUDODEX MISSION COMPLETE | miss=2 | diff=0 | loot=1250 | kills=0 | ko=3 | bodies=0 | innocents=0 | secrets=1/4 | pockets=2 | backstabs=0 | time=…
 #   LUDODEX CAMPAIGN | miss=2 | missions=2 | expert=0 | loot=1600 | kills=0 | ko=5 | pockets=3 | secrets=1
 #   LUDODEX MISSION FAILED | …   LUDODEX PLAYER DIED | …   LUDODEX MISSION END | …
@@ -237,3 +239,117 @@ achievements:
     icon: '❌'
     match: 'LUDODEX MISSION FAILED'
     hidden: true
+
+  # --- tools & objectives (logger 1.1.0: USED lines, goal kinds) ---
+
+  - name: "Above and beyond"
+    id: optional-goal
+    description: "Complete an optional objective."
+    icon: '➕'
+    match: 'LUDODEX GOAL \d+ COMPLETE \|.*\| kind=optional'
+
+  - name: "Bonus"
+    id: bonus-goal
+    description: "Complete a bonus objective."
+    icon: '🌟'
+    match: 'LUDODEX GOAL \d+ COMPLETE \|.*\| kind=bonus'
+
+  - name: "Lights out"
+    id: water-10
+    description: "Use 10 water arrows."
+    icon: '💧'
+    max: 'LUDODEX USED water \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Darkness is my friend"
+    id: water-50
+    description: "Use 50 water arrows."
+    icon: '🌑'
+    max: 'LUDODEX USED water \|.* total=(\d+) \|'
+    count: 50
+
+  - name: "Fire at will"
+    id: fire-10
+    description: "Use 10 fire arrows."
+    icon: '🔥'
+    max: 'LUDODEX USED fire \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Soft steps"
+    id: moss-10
+    description: "Use 10 moss arrows."
+    icon: '🌿'
+    max: 'LUDODEX USED moss \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Climber"
+    id: rope-10
+    description: "Use 10 rope arrows."
+    icon: '🪢'
+    max: 'LUDODEX USED rope \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Sleep tight"
+    id: gas-5
+    description: "Use 5 gas arrows."
+    icon: '💨'
+    max: 'LUDODEX USED gas \|.* total=(\d+) \|'
+    count: 5
+
+  - name: "Over there!"
+    id: noise-5
+    description: "Use 5 noisemaker arrows."
+    icon: '📢'
+    max: 'LUDODEX USED noise \|.* total=(\d+) \|'
+    count: 5
+
+  - name: "Quiver"
+    id: broadhead-100
+    description: "Fire 100 broadhead arrows."
+    icon: '🏹'
+    max: 'LUDODEX USED broadhead \|.* total=(\d+) \|'
+    count: 100
+
+  - name: "Blinding"
+    id: flash-10
+    description: "Use 10 flash bombs."
+    icon: '💥'
+    max: 'LUDODEX USED flash \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Sapper"
+    id: mine-5
+    description: "Use 5 mines."
+    icon: '💣'
+    max: 'LUDODEX USED mine \|.* total=(\d+) \|'
+    count: 5
+
+  - name: "Medic"
+    id: heal-10
+    description: "Drink 10 healing potions."
+    icon: '🧪'
+    max: 'LUDODEX USED heal \|.* total=(\d+) \|'
+    count: 10
+
+  - name: "Deep breath"
+    id: breath
+    description: "Drink a breath potion."
+    icon: '🫧'
+    match: 'LUDODEX USED breath \|'
+
+  - name: "Quick feet"
+    id: speed
+    description: "Drink a speed potion."
+    icon: '🏃'
+    match: 'LUDODEX USED speed \|'
+
+  - name: "Blessed"
+    id: holywater
+    description: "Use holy water."
+    icon: '✝️'
+    match: 'LUDODEX USED holywater \|'
+
+  - name: "Well equipped"
+    description: "Reach the first milestone of every kind of arrow and the flash bombs."
+    icon: '🧰'
+    all_of: [water-10, fire-10, moss-10, rope-10, gas-5, noise-5, flash-10]

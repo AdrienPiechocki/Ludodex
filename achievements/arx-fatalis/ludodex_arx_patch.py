@@ -8,7 +8,8 @@ loads instead of the packed ones. Nothing of the game is shipped with this scrip
 Each `QUEST [key]` command in a script also sets the global `#ldxq_<key>` to 1 and dumps the
 global variables (SHOWGLOBALS) into arx.log, which Ludodex reads; so do a few story variables
 when they change and the end of the game (`#ldx_end`). The player script also dumps them when
-a game is loaded and every 5 minutes.
+a game is loaded and every 5 minutes, and keeps a few counters of its own: `#ldx_level` (levels
+gained), `#ldx_runes` (runes learnt) and `#ldx_gold` (gold carried).
 
     python3 ludodex_arx_patch.py "<folder with data.pak>" [--user-dir ~/.local/share/arx]
     python3 ludodex_arx_patch.py --remove [--user-dir …]
@@ -21,6 +22,7 @@ import sys
 
 PAK_KEY = (b"AVQF3FCKE50GRIAYXJP2AMEYO5QGA0JGIIH2NHBTVOA1VOGGU5H3GSSIARKPRQPQKKYEOIAQG1XRX0J4F5OEAEFI4DD3LL"
            b"45VJTVOA1VOGGUKE50GRIAYX")
+VERSION = "1.1.0"
 MARKER = "// LUDODEX PATCH"
 PLAYER = "graph/obj3d/interactive/player/player.asl"
 
@@ -145,8 +147,15 @@ QUEST_RX = re.compile(rb"(?i)\bquest\s+\[([a-z0-9_]+)\]")
 END_RX = re.compile(rb"(?i)(?<![a-z0-9_/])endgame\b")
 # story globals worth a dump as soon as they change
 WATCH = ("iserbius_dead", "krahoz_free", "alia_free", "treasure_gob_found", "statue_destroyed",
-         "assassin_killed", "dragon_egg", "weapon_enchanted", "superweapon", "helped_kultar")
-WATCH_RX = re.compile(rb"(?i)\bset\s+#(" + "|".join(WATCH).encode() + rb")\s+-?\d+")
+         "assassin_killed", "dragon_egg", "weapon_enchanted", "superweapon", "helped_kultar",
+         # 1.1.0: side events and fates, some of them short-lived (garlic, drunk, amulet)
+         "drunk", "garlic_eaten", "lordpoisoned", "poison_bacao", "troll_amulet", "amulet_identified",
+         "king_dead", "alotar_dead", "ortiern_dead", "tafiok_dead", "rinco_dead", "calpale_dead",
+         "guitar_player_dead", "zalnashh_dead", "snake_dead", "alia_dead", "gob_jail_dead",
+         "kingdom_enemy", "dissident_enemy", "carlo_in_jail", "shield_elder_retrieved", "mirrors",
+         "secret_passage_temple", "gingle_played", "player_knows_ylsides", "falan_key")
+WATCH_RX = re.compile(rb"(?i)\b(?:set|inc|dec)\s+#(" + "|".join(WATCH).encode() + rb")\s+-?\d+(?![\w.])")
+RUNE_RX = re.compile(rb"(?i)\brune\s+-a\s+~\xa3rune_name~")
 
 
 def patch_script(text):
@@ -156,18 +165,28 @@ def patch_script(text):
         key = m.group(1).decode("ascii").lower()
         return b"{ " + m.group(0) + f" SET #ldxq_{key} 1 SHOWGLOBALS }}".encode("ascii")
     text = QUEST_RX.sub(quest, text)
-    text = WATCH_RX.sub(lambda m: b"{ " + m.group(0) + b" SHOWGLOBALS }", text)
+    def watch(m):
+        # a command run later by a timer on the same line (TIMERx 1 60 SET #a 0) stays untouched
+        line = text[text.rfind(b"\n", 0, m.start()) + 1:m.start()]
+        if re.search(rb"(?i)\btimer", line):
+            return m.group(0)
+        return b"{ " + m.group(0) + b" SHOWGLOBALS }"
+    text = WATCH_RX.sub(watch, text)
+    text = RUNE_RX.sub(lambda m: b"{ " + m.group(0) + b" INC #ldx_runes 1 SHOWGLOBALS }", text)
     return END_RX.sub(lambda m: b"{ SET #ldx_end 1 SHOWGLOBALS " + m.group(0) + b" }", text)
 
 
 def needs_patch(text):
-    return bool(QUEST_RX.search(text) or WATCH_RX.search(text) or END_RX.search(text))
+    return bool(QUEST_RX.search(text) or WATCH_RX.search(text) or END_RX.search(text) or RUNE_RX.search(text))
 
 
 def patch_player(text):
-    hook = b"\r\nON LDXTICK {\r\n SHOWGLOBALS\r\n ACCEPT\r\n}\r\n"
+    text = patch_script(text)
+    hook = b"\r\nON LDXTICK {\r\n SET #ldx_gold ^player_gold\r\n SHOWGLOBALS\r\n ACCEPT\r\n}\r\n"
     text = re.sub(rb"(?i)(ON\s+GAME_READY\s*\{)",
-                  b'\\1\r\n TIMERldx 0 300 SENDEVENT LDXTICK PLAYER ""\r\n SHOWGLOBALS', text, count=1)
+                  b'\\1\r\n TIMERldx 0 300 SENDEVENT LDXTICK PLAYER ""\r\n SET #ldx_gold ^player_gold\r\n SHOWGLOBALS',
+                  text, count=1)
+    text = re.sub(rb"(?i)(ON\s+LEVEL_UP\s*\{)", b"\\1\r\n INC #ldx_level 1\r\n SHOWGLOBALS", text, count=1)
     return text + hook
 
 
@@ -209,7 +228,7 @@ def main():
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(MARKER.encode() + b"\r\n" + new)
         written += 1
-    print(f"{written} script(s) written to {user / 'graph'}; arx.log: {user / 'arx.log'}")
+    print(f"LudodexLogger {VERSION}: {written} script(s) written to {user / 'graph'}; arx.log: {user / 'arx.log'}")
     return 0
 
 

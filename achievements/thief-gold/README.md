@@ -8,7 +8,7 @@ achievements. No game file is replaced: a dbmod adds the script to the player.
 
 ## Requirements
 
-- Thief Gold with NewDark (the GOG and Steam releases ship it; `squirrel.osm` must be next to `THIEF.EXE`)
+- Thief Gold with NewDark (the GOG and Steam releases ship it; `squirrel.osm` must be next to `THIEF.EXE` or in its `OSM` folder)
 
 ## Installation
 
@@ -21,6 +21,13 @@ In the folder that contains `THIEF.EXE` (e.g. `~/Jeux/Heroic/Thief/Thief Gold/ (
 
 Fan missions work too (the script is attached to the player), but the mission achievements
 only make sense for the original campaign.
+
+## 1.1.0
+
+- Tools: a campaign counter per kind of tool (water/fire/moss/rope/gas/noisemaker/broadhead arrows,
+  flash bombs, mines, potions…), raised when a stack in Garrett's inventory goes down — so
+  *dropping* an arrow counts as using it.
+- Objectives: completed goals are tagged required / optional / bonus.
 
 ## Uninstall
 

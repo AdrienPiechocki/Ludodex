@@ -69,8 +69,68 @@ class LudodexLogger extends SqRootScript
 		return s;
 	}
 
+	// Tools: each kind of consumable has a campaign counter (ldx_used_<kind>), raised when the
+	// stack of that archetype in Garrett's inventory goes down (fired, thrown, drunk… or dropped).
+	static KINDS = [
+		["mine", "mine"], ["water", "water"], ["fire", "fire"], ["firarr", "fire"], ["moss", "moss"],
+		["earth", "moss"], ["rope", "rope"], ["vine", "vine"], ["gas", "gas"], ["noise", "noise"],
+		["broad", "broadhead"], ["flash", "flash"], ["holyh2o", "holywater"], ["holywater", "holywater"],
+		["holy water", "holywater"], ["heal", "heal"], ["airpotion", "breath"], ["breath", "breath"],
+		["speed", "speed"], ["invis", "invisible"], ["slowfall", "slowfall"], ["slow fall", "slowfall"],
+		["feather", "slowfall"], ["scout", "scout"]
+	];
+	inv = null;
+
+	function Kind(name)
+	{
+		local n = name.tolower();
+		foreach (k in KINDS)
+			if (n.find(k[0]) != null)
+				return k[1];
+		return null;
+	}
+
+	function Inventory()
+	{
+		local out = {};
+		foreach (l in Link.GetAll("Contains", self))
+		{
+			local o = LinkDest(l);
+			local name = Object.GetName(Object.Archetype(o));
+			if (name == null || name == "")
+				continue;
+			local n = Property.Possessed(o, "StackCount") ? Property.Get(o, "StackCount") : 1;
+			if (n == null || n < 1)
+				n = 1;
+			out[name] <- (name in out ? out[name] : 0) + n;
+		}
+		return out;
+	}
+
+	function CheckInventory()
+	{
+		local now = Inventory();
+		if (inv != null)
+		{
+			foreach (name, n in inv)
+			{
+				local after = name in now ? now[name] : 0;
+				if (after >= n)
+					continue;
+				local k = Kind(name);
+				if (k == null)
+					continue;
+				local q = "ldx_used_" + k;
+				Quest.Set(q, Q(q) + (n - after), eQuestDataType.kQuestDataCampaign);
+				Say(format("USED %s | arch=%s | n=%d | total=%d | %s", k, name, n - after, Q(q), Tag()));
+			}
+		}
+		inv = now;
+	}
+
 	function Check()
 	{
+		try { CheckInventory(); } catch (e) { Say("ERROR inventory " + e); inv = {}; }
 		local goals = GoalsSeen();
 		if (!IsDataSet("goals") || GetData("goals") != goals)
 		{
@@ -78,7 +138,10 @@ class LudodexLogger extends SqRootScript
 			for (local i = 0; i < goals.len(); i++)
 			{
 				if (goals[i] == '1' && (i >= old.len() || old[i] != '1'))
-					Say(format("GOAL %d COMPLETE | %s", i, Tag()));
+				{
+					local kind = Q(format("GOAL_BONUS_%d", i)) ? "bonus" : (Q(format("GOAL_OPTIONAL_%d", i)) ? "optional" : "required");
+					Say(format("GOAL %d COMPLETE | %s | kind=%s", i, Tag(), kind));
+				}
 			}
 			SetData("goals", goals);
 		}
@@ -119,7 +182,7 @@ class LudodexLogger extends SqRootScript
 	function OnSim()
 	{
 		if (message().starting)
-			Say(format("MISSION START | %s | logger=1.0.0", Tag()));
+			Say(format("MISSION START | %s | logger=1.1.0", Tag()));
 		else
 			Say(format("MISSION END | %s | %s", Tag(), Stats()));
 	}

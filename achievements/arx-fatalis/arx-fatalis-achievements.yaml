@@ -2,7 +2,7 @@ game:
   name: "Arx Fatalis"
   aliases: ["Arx Libertatis", "Arx Fatalis (Arx Libertatis)"]
   steam_appid: 1700
-  version: "1.0.0"
+  version: "1.1.0"
   language: en
   description: "UNTESTED: for Arx Libertatis. A patch script makes the game's own quest scripts dump their state into arx.log; no game file is shipped."
   mod: "ludodex_arx_patch.py"
@@ -30,6 +30,12 @@ game:
 #   #ldx_end = 1
 # The globals live in your saves, so every dump restates everything reached so far: loading
 # a save is enough to bring the achievements back, whatever happened to the log.
+#
+# 1.1.0 (re-run the patch script): also dumps when ~40 side variables change (#drunk,
+# #garlic_eaten, #lordpoisoned, #king_dead, #helped_kultar…), patches the quest entries of
+# the player script, and keeps counters of its own: #ldx_level (levels gained since the
+# patch), #ldx_runes (runes learnt since the patch) and #ldx_gold (gold carried, copied from
+# ^player_gold at each dump).
 
 achievements:
 
@@ -215,3 +221,226 @@ achievements:
     icon: '🏅'
     all_of: [greu-gift, shany, key-bank, olivier, florence]
     case_insensitive: true
+
+  # --- more quests from the quest book ---
+
+  - name: "A message for Pog"
+    id: fallen-rocks
+    description: "Be sent to Pog, king of the trolls, about the fallen rocks."
+    icon: '🪨'
+    match: '^#ldxq_system_quest_log_fallen_rocks = 1\s*$'
+    case_insensitive: true
+
+  - name: "Ritual sacrifices"
+    id: rituals
+    description: "Start investigating the ritual sacrifices for Lunshire."
+    icon: '🗡️'
+    match: '^#ldxq_system_quest_log_rituals = 1\s*$'
+    case_insensitive: true
+
+  - name: "Falan's key"
+    id: falan-key
+    description: "Get Falan Orbiplanax's key from Felnor."
+    icon: '🗝️'
+    match: '^#falan_key = 1\s*$'
+    case_insensitive: true
+
+  - name: "A dragon's egg"
+    id: dragon-egg-quest
+    description: "Learn that the ultimate weapon needs a dragon's egg."
+    icon: '🥚'
+    match: '^#ldxq_system_quest_log_dragon_egg = 1\s*$'
+    case_insensitive: true
+
+  - name: "How many scales?"
+    id: dragon-scale
+    description: "Face the ice dragon's riddle."
+    icon: '🐉'
+    match: '^#ldxq_system_quest_log_dragon_scale = 1\s*$'
+    case_insensitive: true
+
+  - name: "Prisoners of the Ylsides"
+    id: save-kingdom
+    description: "Set out to free the people of Arx held by the Ylsides."
+    icon: '🏰'
+    match: '^#ldxq_system_quest_log_save_kingdom = 1\s*$'
+    case_insensitive: true
+
+  - name: "Secret passage"
+    id: temple-passage
+    description: "Find the secret passage into the Temple of Akbaa."
+    icon: '🚪'
+    match: '^#secret_passage_temple = 1\s*$'
+    case_insensitive: true
+
+  - name: "The Shield returns"
+    id: shield-returned
+    description: "Give the Shield of the Ancients to Alia."
+    icon: '🛡️'
+    match: '^#shield_elder_retrieved = 2\s*$'
+    case_insensitive: true
+
+  - name: "Freedom for Alia"
+    id: alia-free
+    description: "Free Alia."
+    icon: '🔓'
+    match: '^#alia_free = [12]\s*$'
+    case_insensitive: true
+
+  - name: "Brothers in chains"
+    id: kultar
+    description: "Help Kultar, your fellow prisoner in the goblin jail."
+    icon: '🤝'
+    match: '^#helped_kultar = [12]\s*$'
+    case_insensitive: true
+
+  # --- character (counters kept by the patch, 1.1.0) ---
+
+  - name: "Level up!"
+    id: level-1
+    description: "Gain your first level."
+    icon: '⬆️'
+    any: ['^#ldx_level = [1-9]', '^#ldxq_system_tutorial_level_01 = 1\s*$']
+    case_insensitive: true
+
+  - name: "Seasoned adventurer"
+    id: level-5
+    description: "Gain 5 levels."
+    icon: '⭐'
+    max: '^#ldx_level = (\d+)'
+    count: 5
+    case_insensitive: true
+
+  - name: "Hero of Arx"
+    id: level-10
+    description: "Gain 10 levels."
+    icon: '🌟'
+    max: '^#ldx_level = (\d+)'
+    count: 10
+    case_insensitive: true
+
+  - name: "Runemaster"
+    id: runes-10
+    description: "Learn 10 runes."
+    icon: '🔮'
+    max: '^#ldx_runes = (\d+)'
+    count: 10
+    case_insensitive: true
+
+  - name: "Archmage"
+    id: runes-18
+    description: "Learn 18 runes."
+    icon: '🪄'
+    max: '^#ldx_runes = (\d+)'
+    count: 18
+    case_insensitive: true
+
+  - name: "Coin purse"
+    id: gold-1000
+    description: "Carry 1,000 gold."
+    icon: '🪙'
+    max: '^#ldx_gold = (\d+)'
+    count: 1000
+    case_insensitive: true
+
+  - name: "Merchant prince"
+    id: gold-10000
+    description: "Carry 10,000 gold."
+    icon: '💰'
+    max: '^#ldx_gold = (\d+)'
+    count: 10000
+    case_insensitive: true
+
+  # --- odd things to do in Arx ---
+
+  - name: "Under the table"
+    id: drunk
+    description: "Drink enough wine to get properly drunk."
+    icon: '🍷'
+    match: '^#drunk = [3-9]'
+    case_insensitive: true
+
+  - name: "Garlic breath"
+    id: garlic
+    description: "Eat a garlic."
+    icon: '🧄'
+    match: '^#garlic_eaten = 1\s*$'
+    case_insensitive: true
+
+  - name: "Something in the water"
+    id: lord-poisoned
+    description: "Poison the goblin lord's water with a fern."
+    icon: '🌿'
+    match: '^#lordpoisoned = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Watering hole"
+    id: watering-poisoned
+    description: "Poison a watering place with a fern."
+    icon: '💧'
+    match: '^#poison_bacao = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Troll charm"
+    id: troll-amulet
+    description: "Wear the troll amulet."
+    icon: '📿'
+    match: '^#troll_amulet = 1\s*$'
+    case_insensitive: true
+
+  - name: "Fooled!"
+    id: fake-amulet
+    description: "Find out that the amulet you bought is a fake."
+    icon: '🤡'
+    match: '^#amulet_identified = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Turnkey"
+    id: jailer
+    description: "Take down the goblin jailer during your escape."
+    icon: '🔑'
+    match: '^#gob_jail_dead = 1\s*$'
+    case_insensitive: true
+
+  - name: "Not a music lover"
+    id: minstrel
+    description: "Silence the minstrel for good."
+    icon: '🎸'
+    match: '^#guitar_player_dead = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Regicide"
+    id: king-dead
+    description: "Kill the king of Arx."
+    icon: '👑'
+    match: '^#king_dead = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Goblin king no more"
+    id: alotar-dead
+    description: "Kill Alotar, the goblin king."
+    icon: '👺'
+    match: '^#alotar_dead = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Snake charmer"
+    id: zalnashh-dead
+    description: "Kill Zalnashh, queen of the snake women."
+    icon: '🐍'
+    match: '^#zalnashh_dead = 1\s*$'
+    case_insensitive: true
+    hidden: true
+
+  - name: "Outlaw"
+    id: kingdom-enemy
+    description: "Become an enemy of the kingdom of Arx."
+    icon: '🏴'
+    match: '^#kingdom_enemy = 1\s*$'
+    case_insensitive: true
+    hidden: true

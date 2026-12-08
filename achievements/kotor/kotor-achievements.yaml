@@ -2,25 +2,38 @@ game:
   name: "STAR WARS™ Knights of the Old Republic™"
   aliases: ["KOTOR", "Knights of the Old Republic", "swkotor"]
   steam_appid: 32370
-  description: "UNTESTED: reads the cinematics swkotor.ini records as unlocked. No mod needed. The bit layout of [Movies Shown] is an educated guess."
-  log: "swkotor.ini, in the game folder"
+  description: "UNTESTED: ludodex_kotor.py turns your saves (quest journal, party, pazaak cards, character) and the cinematics of swkotor.ini into ludodex-kotor.log. Without it, only the cinematics can be read, from swkotor.ini."
+  mod: "ludodex_kotor.py"
+  log: "ludodex-kotor.log in the game folder (written by ludodex_kotor.py) — or swkotor.ini for the cinematics only"
   snapshot: true
   log_paths:
+    - "{game}/ludodex-kotor.log"
     - "{game}/swkotor.ini"
 
-# Star Wars: Knights of the Old Republic achievements for Ludodex — no mod required.
+# Star Wars: Knights of the Old Republic achievements for Ludodex.
 #
-# ⚠️ UNTESTED, and built on an ASSUMPTION. KOTOR remembers which cinematics
-# were played (to unlock them in the Movies menu) in swkotor.ini:
-#   [Movies Shown]
-#   Movie 0=0 … Movie10=0
-# Each value is read as an 8-bit mask over the rows of movies.2da, in order:
-# row N = bit (N % 8) of "Movie N/8". The row numbers below come from the
-# movies.2da of the Steam version. If an achievement unlocks the wrong
-# cinematic, the mapping is off: compare your swkotor.ini with the Movies menu.
+# ⚠️ UNTESTED. Two sources, both rewritten whole (hence `snapshot: true`):
 #
-# swkotor.ini is rewritten whole (when the game saves its options / exits),
-# hence `snapshot: true`. The patterns list every byte value with the bit set.
+# 1. ludodex_kotor.py (recommended; see README.md). Put it next to swkotor.exe and set the
+#    Steam launch options to `python3 ludodex_kotor.py %command%`: it reads every save in
+#    saves/ while you play and writes ludodex-kotor.log:
+#      QUEST tar_duelring = 99            journal (plot tag = state, from PARTYTABLE.res)
+#      NPC 3 HK-47 = available            companions you can pick
+#      PAZAAK card=4 | count=2            side-deck cards owned
+#      GOLD 1520
+#      PC level=12 | xp=… | goodevil=85 | classes=0/3
+#      GLOBAL Tar_Duel = 5                every global variable, for future achievements
+#      Movie 0=33                         copied from swkotor.ini
+#    Quest tags and end states come from the game's global.jrl (Steam version). The save
+#    field names (JNL_Entries, PT_AVAIL_NPCS, PT_PAZAAKCARDS, Mod_PlayerList) follow the
+#    usual KOTOR save layout and were checked against hand-made saves only.
+#
+# 2. swkotor.ini alone (no script): only the cinematics, below. KOTOR remembers which
+#    cinematics were played (to unlock them in the Movies menu) in [Movies Shown]
+#    (Movie 0=0 … Movie10=0). Each value is read as an 8-bit mask over the rows of
+#    movies.2da, in order: row N = bit (N % 8) of "Movie N/8" — an educated guess. If an
+#    achievement unlocks the wrong cinematic, compare swkotor.ini with the Movies menu.
+#    The patterns list every byte value with the bit set.
 
 achievements:
 
@@ -345,4 +358,649 @@ achievements:
     icon: '🍿'
     any_of: [endar-spire, taris-destroyed, taris-escape, dantooine, tatooine, kashyyyk, manaan, korriban, unknown-world, map-dantooine, map-tatooine, map-manaan, map-kashyyyk, map-korriban, shadowlands, submarine, harvester, leviathan-captured, leviathan-escape, revelations, star-forge, ending-light, intro, dream, swoop, revan-death, leviathan, leave-dantooine, leave-tatooine, leave-kashyyyk, leave-manaan, leave-korriban, bastila-escape, space-battle, hyperspace, fighters, turret, fixaran, forge-landing, flagships, sith-collapse, forge-defense, sith-assault, dodonna, forge-assault]
     count: 25
+
+
+  # --- side quests, from the quest journal (needs ludodex_kotor.py) ---
+
+  - name: "Champion of Taris"
+    id: duel-ring
+    description: "Become champion of the Taris dueling ring."
+    icon: '🤺'
+    match: '(?i)^QUEST tar_duelring = 99\s*$'
+
+  - name: "Bendak Starkiller"
+    id: bendak
+    description: "Take down Bendak Starkiller in the dueling ring."
+    icon: '💀'
+    match: '(?i)^QUEST tar_bendakbounty = 99\s*$'
+
+  - name: "Rancor in the sewers"
+    id: sewer-rancor
+    description: "Get past the rancor of the Taris sewers."
+    icon: '🦖'
+    match: '(?i)^QUEST tar_rancor = 99\s*$'
+
+  - name: "The Promised Land"
+    id: promised-land-hope
+    description: "Bring the outcasts the journals that lead to their Promised Land."
+    icon: '🗺️'
+    match: '(?i)^QUEST tar_promisedland = 40\s*$'
+
+  - name: "Sold out"
+    id: promised-land-sold
+    description: "Sell the outcasts' journals to Igear."
+    icon: '💰'
+    match: '(?i)^QUEST tar_promisedland = 30\s*$'
+    hidden: true
+
+  - name: "A cure for all"
+    id: rakghoul-cure
+    description: "Give the rakghoul serum to Zelka."
+    icon: '💉'
+    match: '(?i)^QUEST tar_rakghoulserum = 10\s*$'
+
+  - name: "Price of a cure"
+    id: rakghoul-davik
+    description: "Sell the rakghoul serum to Davik."
+    icon: '🧪'
+    match: '(?i)^QUEST tar_rakghoulserum = 20\s*$'
+    hidden: true
+
+  - name: "Healer of the Undercity"
+    id: outcasts-cured
+    description: "Cure the infected outcasts."
+    icon: '🩹'
+    match: '(?i)^QUEST tar_infectedoutcasts = 99\s*$'
+
+  - name: "Quarantine"
+    id: outcasts-killed
+    description: "Wipe out the infected outcasts."
+    icon: '☣️'
+    match: '(?i)^QUEST tar_infectedoutcasts = 98\s*$'
+    hidden: true
+
+  - name: "Rukil's apprentice"
+    id: rukil-apprentice
+    description: "Find out what happened to Rukil's apprentice."
+    icon: '📜'
+    match: '(?i)^QUEST tar_rukilapprentice = 99\s*$'
+
+  - name: "Droid for sale"
+    id: buy-t3
+    description: "Buy T3-M4."
+    icon: '🤖'
+    match: '(?i)^QUEST tar_buydroid = 99\s*$'
+
+  - name: "Largo's debt"
+    id: bounty-largo
+    description: "Settle Largo's bounty, one way or another."
+    icon: '🧾'
+    match: '(?i)^QUEST tar_largobounty = (?:20|98|99)\s*$'
+
+  - name: "Charity"
+    id: largo-paid
+    description: "Pay off Largo's debt to Davik."
+    icon: '🤝'
+    match: '(?i)^QUEST tar_largobounty = 20\s*$'
+
+  - name: "Matrik's bounty"
+    id: bounty-matrik
+    description: "Settle Matrik's bounty."
+    icon: '🎯'
+    match: '(?i)^QUEST tar_matrik = (?:40|99)\s*$'
+
+  - name: "Selven's bounty"
+    id: bounty-selven
+    description: "Settle Selven's bounty."
+    icon: '🔫'
+    match: '(?i)^QUEST tar_selvenbounty = 99\s*$'
+
+  - name: "Dia's bounty"
+    id: bounty-dia
+    description: "Settle Dia's bounty."
+    icon: '💃'
+    match: '(?i)^QUEST tar_diabounty = (?:98|99)\s*$'
+
+  - name: "Padawan"
+    id: jedi-trials
+    description: "Pass the Jedi trials on Dantooine."
+    icon: '🧘'
+    match: '(?i)^QUEST dan_trials = 50\s*$'
+
+  - name: "Into the ruins"
+    id: dan-ruins
+    description: "Explore the ancient ruins of Dantooine."
+    icon: '🏛️'
+    match: '(?i)^QUEST dan_ruins = 20\s*$'
+
+  - name: "The dead settler"
+    id: dan-casus
+    description: "Deal with the dead settler, Casus Fenn."
+    icon: '⚰️'
+    match: '(?i)^QUEST dan_casus = 20\s*$'
+
+  - name: "Lost droid"
+    id: dan-companion
+    description: "Find out what happened to Elise's droid."
+    icon: '🔩'
+    match: '(?i)^QUEST dan_companion = (?:31|33|36)\s*$'
+
+  - name: "Murder on Dantooine"
+    id: dan-murder
+    description: "Close the Calder murder case."
+    icon: '🔎'
+    match: '(?i)^QUEST dan_murder = (?:70|74|78|99)\s*$'
+
+  - name: "Jedi detective"
+    id: dan-murder-solved
+    description: "Prove that both Handon and Rickard are guilty."
+    icon: '🕵️'
+    match: '(?i)^QUEST dan_murder = 78\s*$'
+
+  - name: "Mandalorian raiders"
+    id: dan-raiders
+    description: "Drive the Mandalorian raiders off Dantooine."
+    icon: '🪖'
+    match: '(?i)^QUEST dan_raiders = 40\s*$'
+
+  - name: "Matale and Sandral"
+    id: dan-romance
+    description: "Bring the feud between the Matale and Sandral families to an end."
+    icon: '💘'
+    match: '(?i)^QUEST dan_romance = (?:60|62|64|66|68)\s*$'
+
+  - name: "Love conquers all"
+    id: dan-romance-peace
+    description: "Reconcile the Matale and Sandral families."
+    icon: '🕊️'
+    match: '(?i)^QUEST dan_romance = 60\s*$'
+
+  - name: "Dragon slayer"
+    id: krayt-dragon
+    description: "Hunt down the krayt dragon."
+    icon: '🐉'
+    match: '(?i)^QUEST tat18ac_dragonhunt = 70\s*$'
+
+  - name: "Meatbag"
+    id: buy-hk47
+    description: "Buy HK-47 from Yuka Laka."
+    icon: '🔴'
+    match: '(?i)^QUEST tat17ad_buyinghk47 = 30\s*$'
+
+  - name: "Gamorrean ambush"
+    id: tat-ambush
+    description: "Survive the Gamorrean ambush in the desert."
+    icon: '🐗'
+    match: '(?i)^QUEST tat_ambush = (?:20|30|40)\s*$'
+
+  - name: "Words, not blasters"
+    id: tat-ambush-talk
+    description: "Talk the Gamorreans out of their ambush."
+    icon: '🗣️'
+    match: '(?i)^QUEST tat_ambush = (?:30|40)\s*$'
+
+  - name: "A fair trade"
+    id: jawa-rescue
+    description: "Free the Jawas held by the Sand People."
+    icon: '🟤'
+    match: '(?i)^QUEST tat17aa_jawarescue = (?:70|80)\s*$'
+
+  - name: "The middleman"
+    id: middleman
+    description: "Deal with the woman waiting outside Fazza's shop."
+    icon: '💳'
+    match: '(?i)^QUEST tat17aa_middleman = (?:30|40|50|60|70)\s*$'
+
+  - name: "Generous"
+    id: middleman-generous
+    description: "Give her more credits than she asked for."
+    icon: '💝'
+    match: '(?i)^QUEST tat17aa_middleman = 40\s*$'
+
+  - name: "Peace with the Sand People"
+    id: sand-people
+    description: "Settle the matter of the Sand People."
+    icon: '🏜️'
+    match: '(?i)^QUEST tat17ag_sandbounty = 150\s*$'
+
+  - name: "A better contract"
+    id: nico-contract
+    description: "Help Nico get a better contract from Motta."
+    icon: '📝'
+    match: '(?i)^QUEST tat17ae_signingnico = 70\s*$'
+
+  - name: "Trapped"
+    id: tanis
+    description: "Save Tanis from his wife's trap."
+    icon: '🪤'
+    match: '(?i)^QUEST tat18aa_tanistrapped = 80\s*$'
+
+  - name: "Tatooine swoop circuit"
+    id: tat-swoop
+    description: "Win the Tatooine swoop races."
+    icon: '🏁'
+    match: '(?i)^QUEST tat17ae_swoopracing = 40\s*$'
+
+  - name: "The storyteller"
+    id: tat-worthy
+    description: "Earn the right to hear the Sand People's storyteller."
+    icon: '📖'
+    match: '(?i)^QUEST tat20aa_worthy = 30\s*$'
+
+  - name: "Genoharadan"
+    id: genoharadan
+    description: "See the Genoharadan affair through to Hulas."
+    icon: '🗡️'
+    match: '(?i)^QUEST genoharadan = (?:99|100|102)\s*$'
+
+  - name: "Ithorak"
+    id: geno-ithorak
+    description: "Collect the Genoharadan bounty on Ithorak."
+    icon: '🎯'
+    match: '(?i)^QUEST geno_ithorak = 99\s*$'
+
+  - name: "Lorgal"
+    id: geno-lorgal
+    description: "Collect the Genoharadan bounty on Lorgal."
+    icon: '🎯'
+    match: '(?i)^QUEST geno_lorgal = 99\s*$'
+
+  - name: "Rulan"
+    id: geno-rulan
+    description: "Collect the Genoharadan bounty on Rulan."
+    icon: '🎯'
+    match: '(?i)^QUEST geno_rulan = 99\s*$'
+
+  - name: "Vorn"
+    id: geno-vorn
+    description: "Collect the Genoharadan bounty on Vorn."
+    icon: '🎯'
+    match: '(?i)^QUEST geno_vorn = 99\s*$'
+
+  - name: "Zuulan"
+    id: geno-zuulan
+    description: "Collect the Genoharadan bounty on Zuulan."
+    icon: '🎯'
+    match: '(?i)^QUEST geno_zuulan = 99\s*$'
+
+  - name: "A chieftain in need"
+    id: freyyr
+    description: "Help Freyyr reclaim his place as chieftain."
+    icon: '🦍'
+    match: '(?i)^QUEST kas23_mainwookplot = 150\s*$'
+
+  - name: "Chuundar's way"
+    id: chuundar
+    description: "Kill Freyyr for Chuundar."
+    icon: '🩸'
+    match: '(?i)^QUEST kas23_mainwookplot = (?:130|140)\s*$'
+    hidden: true
+
+  - name: "The missing Wookiee"
+    id: rorworr
+    description: "Find out what happened to Rorworr."
+    icon: '🔍'
+    match: '(?i)^QUEST kas23_rorworr = (?:60|70)\s*$'
+
+  - name: "Jolee's request"
+    id: jolee-poachers
+    description: "Remove the poachers for Jolee."
+    icon: '🌲'
+    match: '(?i)^QUEST kas24_removepoachers = 40\s*$'
+
+  - name: "Invisible hunters"
+    id: cloaked-hunters
+    description: "Avenge Grrrwahrr's companions."
+    icon: '👻'
+    match: '(?i)^QUEST kas25_mandalorians = (?:50|70)\s*$'
+
+  - name: "The debt"
+    id: eli-matton
+    description: "Settle the matter between Eli and Matton."
+    icon: '⚖️'
+    match: '(?i)^QUEST kas22_elimatton = (?:50|60|70|80)\s*$'
+
+  - name: "Tach glands"
+    id: tach-poachers
+    description: "Deal with the tach poachers."
+    icon: '🐒'
+    match: '(?i)^QUEST kas24_tachpoaching = 50\s*$'
+
+  - name: "Not guilty"
+    id: sunry-innocent
+    description: "Prove Sunry innocent before the Selkath court."
+    icon: '👨‍⚖️'
+    match: '(?i)^QUEST man_murder = (?:54|56)\s*$'
+
+  - name: "Justice is served"
+    id: sunry-guilty
+    description: "Hand the court the recording of Sunry's crime."
+    icon: '📼'
+    match: '(?i)^QUEST man_murder = 50\s*$'
+    hidden: true
+
+  - name: "Lost Selkath"
+    id: selkath-missing
+    description: "Find out what happened to the young Selkath."
+    icon: '🐙'
+    match: '(?i)^QUEST man_missing = (?:40|44|48)\s*$'
+
+  - name: "Manaan swoop circuit"
+    id: man-swoop
+    description: "Win the Manaan swoop races."
+    icon: '🏁'
+    match: '(?i)^QUEST man26ab_swoopraces = 80\s*$'
+
+  - name: "Republic mercenary"
+    id: man-merc
+    description: "Work for the Republic on Manaan."
+    icon: '🎖️'
+    match: '(?i)^QUEST man_merc = 20\s*$'
+
+  - name: "Saving the harvester"
+    id: harvester-saved
+    description: "Tell Roland Wann the kolto harvester is still standing."
+    icon: '🦈'
+    match: '(?i)^QUEST man_planet = 70\s*$'
+
+  - name: "Sith Academy"
+    id: sith-academy
+    description: "Get into the Sith Academy."
+    icon: '🏯'
+    match: '(?i)^QUEST kor33_enteracademy = 50\s*$'
+
+  - name: "Final test"
+    id: sith-final
+    description: "Pass the final test of the Sith Academy."
+    icon: '🔥'
+    match: '(?i)^QUEST kor35_waysith = (?:50|55|56|60)\s*$'
+
+  - name: "Redemption"
+    id: yuthura-redeemed
+    description: "Turn Yuthura Ban back from the dark side."
+    icon: '🌅'
+    match: '(?i)^QUEST kor35_waysith = 60\s*$'
+
+  - name: "The Sith code"
+    id: sith-code
+    description: "Recite the Sith code to Master Uthar."
+    icon: '📕'
+    match: '(?i)^QUEST category000 = 30\s*$'
+
+  - name: "Ajunta Pall's sword"
+    id: ajunta-pall
+    description: "Recover Ajunta Pall's sword."
+    icon: '⚔️'
+    match: '(?i)^QUEST kor37_ajuntapall = (?:30|40|50|60)\s*$'
+
+  - name: "A doubting Sith"
+    id: kel-algwinn
+    description: "Settle the case of Kel Algwinn."
+    icon: '🤔'
+    match: '(?i)^QUEST kor25_doubtsith = (?:20|25|30|40|50)\s*$'
+
+  - name: "Wrong side"
+    id: kel-to-jedi
+    description: "Convince Kel Algwinn to seek the Jedi."
+    icon: '🕯️'
+    match: '(?i)^QUEST kor25_doubtsith = 25\s*$'
+
+  - name: "Lashowe's holocron"
+    id: lashowe
+    description: "Help Lashowe with the Jedi holocron."
+    icon: '💎'
+    match: '(?i)^QUEST kor35_aidlashowe = (?:35|50|55|60)\s*$'
+
+  - name: "Father and son"
+    id: dustil
+    description: "Bring Carth and his son Dustil back together."
+    icon: '👨‍👦'
+    match: '(?i)^QUEST kor35_findingdustil = 30\s*$'
+
+  - name: "Shyrack cave"
+    id: renegade-sith
+    description: "Help the renegade Sith students escape Korriban."
+    icon: '🦇'
+    match: '(?i)^QUEST kor35_renegadesith = 40\s*$'
+
+  - name: "The rogue droid"
+    id: rogue-droid
+    description: "Settle the matter of the rogue assassin droid."
+    icon: '🦾'
+    match: '(?i)^QUEST kor38_roguedroid = (?:20|40|50)\s*$'
+
+  - name: "The hermit"
+    id: hermit
+    description: "Meet the hermit in the hills."
+    icon: '🧙'
+    match: '(?i)^QUEST kor38_hermit = 40\s*$'
+
+  - name: "Mandalorian weapons"
+    id: mandalorian-cache
+    description: "Find the Mandalorian weapons cache."
+    icon: '💣'
+    match: '(?i)^QUEST kor35_mandalorian = (?:20|50|60)\s*$'
+
+  - name: "Double cross"
+    id: double-cross
+    description: "Get caught up in Uthar and Yuthura's plots."
+    icon: '🐍'
+    match: '(?i)^QUEST kor35_doublecross2 = (?:20|30|40)\s*$'
+
+  - name: "Invisible Mandalorians"
+    id: unk-invis
+    description: "Deal with the invisible Mandalorians on the Unknown World."
+    icon: '🫥'
+    match: '(?i)^QUEST unk_invis = 30\s*$'
+
+  - name: "Rakatan research"
+    id: unk-research
+    description: "Recover the Rakatan research."
+    icon: '🧬'
+    match: '(?i)^QUEST unk_research = 30\s*$'
+
+  - name: "Running low"
+    id: ebo-supplies
+    description: "Restock the Ebon Hawk's supplies."
+    icon: '📦'
+    match: '(?i)^QUEST ebo_supplies = 99\s*$'
+
+  - name: "The stowaway"
+    id: stowaway
+    description: "Get Sasha the stowaway home."
+    icon: '🧒'
+    match: '(?i)^QUEST k_pebo_stowaway = 40\s*$'
+
+  - name: "Gizka infestation"
+    id: gizkas
+    description: "Rid the Ebon Hawk of its gizkas."
+    icon: '🐸'
+    match: '(?i)^QUEST k_pebo_gizkatrouble = (?:20|30)\s*$'
+
+  - name: "Unfinished business"
+    id: unfinished-business
+    description: "Deliver Davik's mysterious box to Motta the Hutt."
+    icon: '📦'
+    match: '(?i)^QUEST ebo46_unfinishedbusiness = 30\s*$'
+
+  - name: "Helena"
+    id: bastila-mother
+    description: "Reunite Bastila with her mother."
+    icon: '👩‍👧'
+    match: '(?i)^QUEST k_swg_helenatalk = 40\s*$'
+
+  - name: "Back to the light"
+    id: bastila-redeemed
+    description: "Bring Bastila back from the dark side."
+    icon: '✨'
+    match: '(?i)^QUEST k_swg_bastilatalk = 3\s*$'
+
+  - name: "Carth's story"
+    id: carth-story
+    description: "Hear Carth's story to the end."
+    icon: '🎖️'
+    match: '(?i)^QUEST k_swg_carthtalk = (?:45|75|99)\s*$'
+
+  - name: "The Mandalorian Wars"
+    id: canderous-story
+    description: "Hear Canderous's story to the end."
+    icon: '🪓'
+    match: '(?i)^QUEST k_swg_canderous = 120\s*$'
+
+  - name: "Statement: memory restored"
+    id: hk47-memory
+    description: "Unlock HK-47's memory."
+    icon: '💾'
+    match: '(?i)^QUEST k_swg_hk47talk = 60\s*$'
+
+  - name: "An old man's tale"
+    id: jolee-story
+    description: "Hear Jolee Bindo's story to the end."
+    icon: '👴'
+    match: '(?i)^QUEST k_swg_joleetalk = 90\s*$'
+
+  - name: "Juhani"
+    id: juhani-story
+    description: "Hear Juhani's story to the end."
+    icon: '🐈'
+    match: '(?i)^QUEST k_swg_juhani = 120\s*$'
+
+  - name: "Mission's brother"
+    id: griff
+    description: "Find Griff, Mission's brother."
+    icon: '👫'
+    match: '(?i)^QUEST k_missbroth = 99\s*$'
+
+  - name: "Jagi's challenge"
+    id: jagi
+    description: "Answer Jagi's challenge to Canderous."
+    icon: '🛡️'
+    match: '(?i)^QUEST k_jagi = (?:20|25)\s*$'
+
+  - name: "Xor"
+    id: xor
+    description: "Deal with Xor and his ambush."
+    icon: '😈'
+    match: '(?i)^QUEST k_xor = 20\s*$'
+
+  - name: "Fallen"
+    id: xor-dark
+    description: "Let Juhani give in to her anger against Xor."
+    icon: '🌑'
+    match: '(?i)^QUEST k_xor = 25\s*$'
+    hidden: true
+  # --- party, pazaak, character ---
+
+  - name: "First companion"
+    id: npc-first
+    description: "Have a companion join your party."
+    icon: '🧑‍🤝‍🧑'
+    match: '^NPC \d+ \S+ = available\s*$'
+
+  - name: "The whole crew"
+    id: npc-all
+    description: "Have all nine companions available on the Ebon Hawk."
+    icon: '🛸'
+    distinct: '^NPC (\d+) \S+ = available\s*$'
+    count: 9
+
+  - name: "Sith-killing machine"
+    id: npc-hk47
+    description: "Get HK-47 to join your party."
+    icon: '🔴'
+    match: '^NPC 3 \S+ = available\s*$'
+
+  - name: "Side deck"
+    id: pazaak-cards
+    description: "Own 6 different pazaak side cards."
+    icon: '🃏'
+    distinct: '^PAZAAK card=(\d+) \|'
+    count: 6
+
+  - name: "Pazaak shark"
+    id: pazaak-collector
+    description: "Own 12 different pazaak side cards."
+    icon: '🎴'
+    distinct: '^PAZAAK card=(\d+) \|'
+    count: 12
+
+  - name: "Well off"
+    id: gold-5000
+    description: "Hold 5,000 credits."
+    icon: '💵'
+    max: '^GOLD (\d+)'
+    count: 5000
+
+  - name: "Rich as a Hutt"
+    id: gold-50000
+    description: "Hold 50,000 credits."
+    icon: '🤑'
+    max: '^GOLD (\d+)'
+    count: 50000
+
+  - name: "Jedi"
+    id: jedi-class
+    description: "Become a Jedi (Guardian, Consular or Sentinel)."
+    icon: '🗡️'
+    match: '^PC level=.*\| classes=(?:\d+/)*[345](?:/|\s*$)'
+
+  - name: "Seasoned"
+    id: level-10
+    description: "Reach level 10."
+    icon: '⭐'
+    max: '^PC level=(\d+)'
+    count: 10
+
+  - name: "Level cap"
+    id: level-20
+    description: "Reach level 20."
+    icon: '🌟'
+    max: '^PC level=(\d+)'
+    count: 20
+
+  - name: "Light side mastery"
+    id: light-mastery
+    description: "Reach the very top of the light side."
+    icon: '☀️'
+    match: '^PC level=.*\| goodevil=100 \|'
+
+  - name: "Dark side mastery"
+    id: dark-mastery
+    description: "Sink to the very bottom of the dark side."
+    icon: '🌑'
+    match: '^PC level=.*\| goodevil=0 \|'
+    hidden: true
+
+  # --- meta ---
+
+  - name: "Bounty hunter of Taris"
+    description: "Settle the bounties on Largo, Matrik, Selven, Dia and Bendak."
+    icon: '💼'
+    all_of: [bounty-largo, bounty-matrik, bounty-selven, bounty-dia, bendak]
+
+  - name: "Genoharadan assassin"
+    description: "Collect all four Genoharadan bounties on Ithorak, Lorgal, Rulan and Vorn."
+    icon: '☠️'
+    all_of: [geno-ithorak, geno-lorgal, geno-rulan, geno-vorn]
+
+  - name: "Speed demon"
+    description: "Win the swoop races of Tatooine and Manaan."
+    icon: '🏎️'
+    all_of: [tat-swoop, man-swoop]
+
+  - name: "Confidant"
+    description: "Hear the stories of Carth, Canderous, Jolee, Juhani and HK-47, and help Mission find her brother."
+    icon: '💬'
+    all_of: [carth-story, canderous-story, jolee-story, juhani-story, hk47-memory, griff]
+
+  - name: "Paragon of the Republic"
+    description: "Cure the outcasts, give Zelka the serum, save the harvester, prove Sunry innocent and redeem Bastila."
+    icon: '🏅'
+    all_of: [outcasts-cured, rakghoul-cure, harvester-saved, sunry-innocent, bastila-redeemed]
+
+  - name: "Side tracked"
+    description: "Complete 40 side quests."
+    icon: '📒'
+    any_of: [duel-ring, bendak, sewer-rancor, promised-land-hope, rakghoul-cure, outcasts-cured, rukil-apprentice, buy-t3, bounty-largo, largo-paid, bounty-matrik, bounty-selven, bounty-dia, jedi-trials, dan-ruins, dan-casus, dan-companion, dan-murder, dan-murder-solved, dan-raiders, dan-romance, dan-romance-peace, krayt-dragon, buy-hk47, tat-ambush, tat-ambush-talk, jawa-rescue, middleman, middleman-generous, sand-people, nico-contract, tanis, tat-swoop, tat-worthy, genoharadan, geno-ithorak, geno-lorgal, geno-rulan, geno-vorn, geno-zuulan, freyyr, rorworr, jolee-poachers, cloaked-hunters, eli-matton, tach-poachers, sunry-innocent, selkath-missing, man-swoop, man-merc, harvester-saved, sith-academy, sith-final, yuthura-redeemed, sith-code, ajunta-pall, kel-algwinn, kel-to-jedi, lashowe, dustil, renegade-sith, rogue-droid, hermit, mandalorian-cache, double-cross, unk-invis, unk-research, ebo-supplies, stowaway, gizkas, unfinished-business, bastila-mother, bastila-redeemed, carth-story, canderous-story, hk47-memory, jolee-story, juhani-story, griff, jagi, xor]
+    count: 40
 

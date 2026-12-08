@@ -2,26 +2,36 @@ game:
   name: "Papers, Please"
   aliases: ["Papers Please"]
   steam_appid: 239030
-  description: "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod. Logs the game's own achievements, including those earned before the mod was installed."
+  description: "UNTESTED: needs BepInEx 6 (IL2CPP) and the LudodexLogger-PP mod (2.0). Logs the game's own achievements (including those earned before the mod was installed), every ending, the scripted characters and what you did with them, night events, family and day summaries."
   mod: "LudodexLogger-PP.zip"
   log: "BepInEx/ludodex.log in the game folder (written by the BepInEx 6 mod)"
   log_paths:
     - "{game}/BepInEx/ludodex.log"
     - "{game}/game/BepInEx/ludodex.log"
 
-# Papers, Please achievements for Ludodex — the game's 13 own achievements.
+# Papers, Please achievements for Ludodex — the game's 13 own achievements, plus endings,
+# characters, booth events, family and all-time stats.
 #
-# ⚠️ UNTESTED. The mod loads and logs (checked 2026-12-07 on the GOG Linux build), but no
-# achievement has been earned with it yet.
+# ⚠️ UNTESTED. LudodexLogger 2.0 loads and all its hooks attach (checked 2026-12-08 on the GOG
+# Linux build), but no story line has been seen in a real log yet.
 #
 # The game keeps its achievements in an encrypted save; LudodexLogger-PP (BepInEx 6, IL2CPP)
-# hooks play.AlltimeStats.awardAchievement and, at each launch, writes every achievement
-# already earned, so past progress shows up after the first launch with the mod:
-#   SESSION START | logger=1.0.0
+# hooks the game and writes BepInEx/ludodex.log:
+#   SESSION START | logger=2.0.0
 #   ALL ACH_TOKEN_ANTEGRIA,...      every id the game knows
-#   HAS ACH_END_ESCAPE              already earned
+#   HAS ACH_END_ESCAPE              already earned (at each launch)
 #   ACHIEVEMENT ACH_END_ESCAPE      earned right now
-#   STATS {...}                     all-time stats
+#   STATS {NumProcessed => 7, Day => 1, ...}   all-time stats (at each launch)
+#   TRAVELER JORJI2 | day=5         a scripted character steps into the booth (Day.getNextTravelerId)
+#   SAY JORJI2 | Old friend hello!  a line spoken in the booth (the game's English line id)
+#   STAMP <paper> | APPROVED | traveler=… | day=…    DETAIN | traveler=… | day=…
+#   CONFISCATE / GIVE <paper> | traveler=…           LEAVE <dir> | traveler=…
+#   NIGHT EVENT SON_BIRTHDAY3 | day=…  ATTACK SOLVED | day=…  TIMEBOMB DISARM | day=…
+#   CITATION <reason> | …           FRIENDLY GUARD KILLED | day=…
+#   DAY END day=… | paid=… | unpaid=… | penalties=… | bribes=… | detains=… | attack=… | …
+#   FAMILY day=… | savings=… | alive=4/5 | apartment=8 | niece=1 | … | members=wife:ok,son:sick,…
+#   ENDING escape                   the end screen (ids: in-debt, family-dead, escape, …)
+# Traveler and night-event ids, line texts and ending ids come from the game's Loc.csv.
 # Source of the mod: src/ (dotnet build -c Release -p:GameDir=<game folder>).
 
 achievements:
@@ -108,6 +118,413 @@ achievements:
     icon: '🙈'
     match: '^\[[^]]*\] (?:HAS|ACHIEVEMENT) ACH_END_IGNOREEZIC\s*$'
     hidden: true
+
+  # --- more endings (logger 2.0: ENDING <id>, from the end screen) ---
+
+  - name: "Delinquent"
+    id: ending-in-debt
+    description: "Get arrested for your debts."
+    icon: '💸'
+    match: '\] ENDING in-debt\s*$'
+    hidden: true
+
+  - name: "An empty home"
+    id: ending-family-dead
+    description: "Lose your entire family."
+    icon: '🕯️'
+    match: '\] ENDING family-dead\s*$'
+    hidden: true
+
+  - name: "Follow the money"
+    id: ending-ezic-money
+    description: "Get caught with EZIC's money."
+    icon: '🧾'
+    match: '\] ENDING caught-with-ezic-money\s*$'
+    hidden: true
+
+  - name: "Wrong target"
+    id: ending-innocent
+    description: "Get arrested for shooting an innocent at the border."
+    icon: '🔫'
+    match: '\] ENDING (?:killed|tranqed)-innocent\s*$'
+    hidden: true
+
+  - name: "Friendly fire"
+    id: ending-guard
+    description: "Get arrested for shooting a border guard."
+    icon: '💂'
+    match: '\] ENDING (?:killed|tranqed)-guard\s*$'
+    hidden: true
+
+  - name: "Non-lethal"
+    id: ending-tranqed-target
+    description: "Only tranquilize EZIC's target."
+    icon: '💤'
+    match: '\] ENDING tranqed-target\s*$'
+    hidden: true
+
+  - name: "Interior decorator"
+    id: ending-stuff-on-walls
+    description: "Get arrested over your wall hangings."
+    icon: '🖼️'
+    match: '\] ENDING stuff-on-walls\s*$'
+    hidden: true
+
+  - name: "Dimitri's friend"
+    id: ending-boss-buddy
+    description: "Get arrested for detaining your boss's friend."
+    icon: '🤝'
+    match: '\] ENDING arrested-boss-buddy\s*$'
+    hidden: true
+
+  - name: "The wall falls"
+    id: ending-wall-destroyed
+    description: "See the checkpoint wall destroyed."
+    icon: '🧱'
+    match: '\] ENDING (?:wall-destroyed|help-ezic-kill-attackers-wall-destroyed)\s*$'
+    hidden: true
+
+  - name: "Defender of the wall"
+    id: ending-kill-attackers
+    description: "Help EZIC, then shoot the attackers on the last day."
+    icon: '🛡️'
+    match: '\] ENDING help-ezic-kill-attackers-wall-safe\s*$'
+    hidden: true
+
+  - name: "Half-hearted"
+    id: ending-help-few-ezic
+    description: "Help EZIC too little to matter."
+    icon: '🤷'
+    match: '\] ENDING help-few-ezic\s*$'
+    hidden: true
+
+  - name: "Many roads"
+    id: endings-5
+    description: "See 5 different endings."
+    icon: '🔀'
+    distinct: '\] ENDING (\S+)\s*$'
+    count: 5
+
+  - name: "Connoisseur of failure"
+    id: endings-15
+    description: "See 15 different endings."
+    icon: '📚'
+    distinct: '\] ENDING (\S+)\s*$'
+    count: 15
+
+  # --- the people of Grestin (logger 2.0: TRAVELER / SAY / DETAIN lines) ---
+
+  - name: "Ok! Here we go!"
+    id: jorji-met
+    description: "Meet Jorji Costava."
+    icon: '🥸'
+    match: '\] TRAVELER JORJI\w* \|'
+
+  - name: "Big score"
+    id: jorji-goodbye
+    description: "Get Jorji's last visit, when he makes his big score."
+    icon: '💰'
+    match: '\] TRAVELER JORJI_GOODBYE \|'
+
+  - name: "Obristan is good place"
+    id: jorji-passports
+    description: "Have Jorji offer you a way out to Obristan."
+    icon: '🛂'
+    match: '\] TRAVELER JORJI_PASSPORTS \|'
+
+  - name: "Love finds a way"
+    id: elisa-approved
+    description: "Let Elisa through to join Sergiu."
+    icon: '💕'
+    match: '\] SAY ELISA \| I will never forget your kindness\.'
+
+  - name: "Another life"
+    id: elisa-denied
+    description: "Turn Elisa away."
+    icon: '💔'
+    match: '\] SAY ELISA \| Please, tell Sergiu I will always love him\.'
+    hidden: true
+
+  - name: "Godfather"
+    id: sergiu-thanks
+    description: "Hear from Sergiu that Elisa is happy in Arstotzka."
+    icon: '👶'
+    match: '\] SAY FRIENDLY_GUARD4 \| Elisa is so happy here\.'
+
+  - name: "Fallen comrade"
+    id: sergiu-killed
+    description: "Lose Sergiu at the border."
+    icon: '⚰️'
+    match: '\] FRIENDLY GUARD KILLED'
+    hidden: true
+
+  - name: "We will not forget"
+    id: husband-wife
+    description: "Let the wife through to join her husband, entry permit or not."
+    icon: '💑'
+    match: '\] SAY HUSBAND_WIFE1 \| We will not forget\.'
+
+  - name: "Vigilante"
+    id: kid-killer-vigilante
+    description: "Hand Simon Wens's passport to the grieving father."
+    icon: '📰'
+    match: '\] SAY KID_KILLER2 \| Read the news tomorrow\.'
+    hidden: true
+
+  - name: "Due process"
+    id: kid-killer-arrested
+    description: "Have Simon Wens arrested instead."
+    icon: '⚖️'
+    match: '\] SAY KID_KILLER2 \| There will be no true justice now\.'
+
+  - name: "Not so fast, Vince"
+    id: vince-lestrade
+    description: "Detain Vince Lestrade, the athlete wanted for murder."
+    icon: '🏃'
+    match: '\] DETAIN \| traveler=KILLERATHLETE \|'
+
+  - name: "Pink Vice"
+    id: dari-ludum
+    description: "Detain Dari Ludum, as the girl from the Pink Vice asked."
+    icon: '🌸'
+    match: '\] DETAIN \| traveler=BROTHEL3 \|'
+
+  - name: "Honest inspector"
+    id: watch-returned
+    description: "Give the digital watch back to its owner."
+    icon: '⌚'
+    match: '\] SAY WATCH_GIVER1 \| I start to think maybe all Arstotzkans are not so bad\.'
+
+  - name: "All digital!"
+    id: watch-sold
+    description: "Sell the watch you were holding for someone."
+    icon: '🤑'
+    any: ['\] SAY WATCH_BUYER[01] \| All digital!', '\] NIGHT EVENT SELL_WATCH\b']
+    hidden: true
+
+  - name: "Go Arskickers!"
+    id: arskickers
+    description: "Give the banner back to the Arskickers fan."
+    icon: '🏉'
+    match: '\] SAY ARSKICKER1 \| (?:Ah thanks!|Ah good\.)'
+
+  - name: "Object of desire"
+    id: love-song
+    description: "Pass the love note on to someone who needs it."
+    icon: '💌'
+    match: '\] SAY LOVE_SONG_LONELY \| Wow, nobody say such nice things!'
+
+  - name: "Red stamp"
+    id: red-stamp
+    description: "Give the unhappy worker the red stamp he asks for."
+    icon: '🟥'
+    match: '\] SAY RED_STAMP \| Ok, now I get free from this bad job\.'
+
+  - name: "Bedside manner"
+    id: surgery
+    description: "Let the man who needs surgery through without his papers."
+    icon: '🏥'
+    match: '\] SAY NEED_SURGERY \| Thank you\. I will not forget this\.'
+
+  - name: "Headhunter"
+    id: engineers
+    description: "Get engineers to call the recruiter."
+    icon: '👷'
+    match: '\] SAY HIRING_ENGINEERS_END \| (?:I get only one call|I got (?:two|three|four) calls)\.'
+
+  - name: "So this is what it feels like"
+    id: old-inspector-denied
+    description: "Deny entry to the retired inspector."
+    icon: '👴'
+    match: '\] SAY OLD_INSPECTOR \| So this is what it feels like\.'
+    hidden: true
+
+  - name: "The Order awaits"
+    id: ezic-met
+    description: "Make contact with EZIC."
+    icon: '👁️'
+    match: '\] TRAVELER EZIC_INTRO \|'
+
+  - name: "A close shave"
+    id: ezic-diplomat
+    description: "Hand the Kolechian diplomat's passport to EZIC."
+    icon: '🪒'
+    match: '\] SAY EZIC_DIPLO_FOLLOW \| (?:Ah good|For Arstotzka and the Order)\.'
+    hidden: true
+
+  - name: "Your audit comes soon"
+    id: secret-police-final
+    description: "Get a last visit from the secret police."
+    icon: '🕵️'
+    match: '\] TRAVELER SECRET_POLICE_FINAL \|'
+
+  - name: "Who's that?"
+    id: travelers-15
+    description: "Meet 15 of the scripted characters."
+    icon: '👥'
+    distinct: '\] TRAVELER (\w+) \|'
+    count: 15
+
+  - name: "Grestin regular"
+    id: travelers-40
+    description: "Meet 40 of the scripted characters."
+    icon: '🗂️'
+    distinct: '\] TRAVELER (\w+) \|'
+    count: 40
+
+  # --- the booth ---
+
+  - name: "Cut the right wire"
+    id: timebomb-disarm
+    description: "Disarm the time bomb left in your booth."
+    icon: '💣'
+    match: '\] TIMEBOMB DISARM\b'
+
+  - name: "Wrong wire"
+    id: timebomb-explode
+    description: "Cut the wrong wire."
+    icon: '💥'
+    match: '\] TIMEBOMB EXPLODE\b'
+    hidden: true
+
+  - name: "Sharpshooter"
+    id: attack-solved
+    description: "Stop a border attack with the rifle."
+    icon: '🎯'
+    match: '\] ATTACK SOLVED\b'
+
+  - name: "Detainer"
+    id: detain-1
+    description: "Detain someone."
+    icon: '🚨'
+    match: '\] DETAIN \|'
+
+  - name: "Prison quota"
+    id: detain-20
+    description: "Detain 20 people."
+    icon: '⛓️'
+    match: '\] DETAIN \|'
+    count: 20
+
+  - name: "Detain bonus"
+    id: detain-payout
+    description: "Get paid for your detentions by the prison guard."
+    icon: '🪙'
+    match: '\] NIGHT EVENT DETAIN_PAYOUT\b'
+
+  - name: "Tsk tsk"
+    id: citation
+    description: "Get your first citation."
+    icon: '📄'
+    match: '\] CITATION '
+
+  - name: "Flawless"
+    id: perfect-day
+    description: "Process at least 10 travelers in a day without a single penalty."
+    icon: '✅'
+    match: '\] DAY END day=\d+ \| paid=(?:[1-9]\d+) \| unpaid=\d+ \| penalties=0 \|'
+
+  - name: "Tip jar"
+    id: bribes
+    description: "End a day with bribe money in your pocket."
+    icon: '🫰'
+    match: '\] DAY END .*\| bribes=[1-9]'
+    hidden: true
+
+  # --- home ---
+
+  - name: "A drawing for daddy"
+    id: son-drawing
+    description: "Get a drawing from your son for his birthday."
+    icon: '🖍️'
+    match: '\] NIGHT EVENT SON_BIRTHDAY3\b'
+
+  - name: "Family picture"
+    id: family-picture
+    description: "Have your wife find an old family picture."
+    icon: '📷'
+    match: '\] NIGHT EVENT FAMILY_PICTURE\b'
+
+  - name: "A new daughter"
+    id: niece
+    description: "Take your niece in."
+    icon: '👧'
+    any: ['\] NIGHT EVENT NIECE2_YES\b', '\] FAMILY .*\| niece=1 \|']
+
+  - name: "A small package"
+    id: ezic-reward
+    description: "Receive a reward from EZIC."
+    icon: '📦'
+    match: '\] NIGHT EVENT EZIC_REWARD\b'
+
+  - name: "A gift from Elisa"
+    id: guard-payout
+    description: "Receive Sergiu and Elisa's thank-you gift."
+    icon: '🎁'
+    match: '\] NIGHT EVENT FRIENDLY_GUARD_PAYOUT\b'
+
+  - name: "Unofficial wall hangings"
+    id: hangings-fine
+    description: "Get fined for the things on your booth's walls."
+    icon: '📌'
+    match: '\] NIGHT EVENT HANGINGS_PENALTY\b'
+    hidden: true
+
+  - name: "Rainy day fund"
+    id: savings-100
+    description: "Have 100 credits of savings at the end of a night."
+    icon: '🏦'
+    max: '\] FAMILY day=-?\d+ \| savings=(\d+)'
+    count: 100
+
+  - name: "Nest egg"
+    id: savings-500
+    description: "Have 500 credits of savings at the end of a night."
+    icon: '💎'
+    max: '\] FAMILY day=-?\d+ \| savings=(\d+)'
+    count: 500
+
+  - name: "Nobody left behind"
+    id: family-all-alive
+    description: "Reach day 31 with the whole family alive."
+    icon: '👨‍👩‍👦'
+    match: '\] FAMILY day=31 \|.*\| alive=(\d+)/\1 \|'
+
+  # --- all-time stats (the game's own counters, from the STATS line) ---
+
+  - name: "Clerk"
+    id: processed-100
+    description: "Process 100 travelers (all-time)."
+    icon: '📋'
+    max: '\] STATS \{.*\bNumProcessed => (\d+)'
+    count: 100
+
+  - name: "Senior clerk"
+    id: processed-500
+    description: "Process 500 travelers (all-time)."
+    icon: '🗄️'
+    max: '\] STATS \{.*\bNumProcessed => (\d+)'
+    count: 500
+
+  - name: "Denied!"
+    id: denied-250
+    description: "Deny 250 travelers (all-time)."
+    icon: '🚫'
+    max: '\] STATS \{.*\bNumDenied => (\d+)'
+    count: 250
+
+  - name: "Rubber stamp"
+    id: stamps-1000
+    description: "Stamp 1000 documents (all-time)."
+    icon: '🔖'
+    max: '\] STATS \{.*\bNumStamps => (\d+)'
+    count: 1000
+
+  - name: "Month of service"
+    id: day-31
+    description: "Reach the last day of the story."
+    icon: '📅'
+    any: ['\] STATS \{.*\bDay => 3[1-9]\b', '\] DAY END day=31 \|']
 
   - name: "Glory to Arstotzka"
     id: all

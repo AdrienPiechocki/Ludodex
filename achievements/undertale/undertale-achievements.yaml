@@ -2,14 +2,22 @@ game:
   name: "Undertale"
   aliases: ["UNDERTALE"]
   steam_appid: 391540
-  description: "UNTESTED: reads undertale.ini, where the game remembers what you did across every playthrough. No mod needed."
-  log: "~/.config/UNDERTALE/undertale.ini (Linux) — %LOCALAPPDATA%\\UNDERTALE\\undertale.ini on Windows"
+  description: "UNTESTED: reads undertale.ini (the game's memory across playthroughs) and, with the ludodex_undertale.py save reader, the flags of your save (side quests, dates, spared monsters…)."
+  mod: "ludodex_undertale.py"
+  log: "~/.config/UNDERTALE/ludodex-undertale.log, written by ludodex_undertale.py (Steam launch option: python3 ludodex_undertale.py %command%). Without it, undertale.ini alone."
   snapshot: true
   log_paths:
+    - "~/.config/UNDERTALE/ludodex-undertale.log"
+    - "{prefix}/drive_c/users/*/AppData/Local/UNDERTALE/ludodex-undertale.log"
     - "~/.config/UNDERTALE/undertale.ini"
     - "{prefix}/drive_c/users/*/AppData/Local/UNDERTALE/undertale.ini"
 
-# Undertale achievements for Ludodex — no mod required.
+# Undertale achievements for Ludodex.
+#
+# The undertale.ini achievements work alone. The save-file ones (FLAG lines, from the
+# "the save file" section on) need ludodex_undertale.py, which copies undertale.ini and the
+# non-zero flags of file0 into ludodex-undertale.log and keeps the flags of earlier runs.
+# Flag numbers come from Flowey's Time Machine (github.com/crumblingstatue/FloweysTimeMachine).
 #
 # ⚠️ UNTESTED. Written for Undertale 1.08 (Steam, Linux) from the ini sections and keys the
 # game's code reads and writes (found in game.unx); never checked against a real file yet.
@@ -169,3 +177,356 @@ achievements:
     description: "Spare Toriel and Papyrus, and hang out with Undyne and Alphys."
     icon: '🤝'
     all_of: [toriel-spared, papyrus-spared, undyne-hangout, alphys-date]
+
+  # --- the save file (needs ludodex_undertale.py; FLAG n = line 31+n of file0) ---
+
+  - name: "Just a dummy"
+    id: dummy-talk
+    description: "Talk to the training dummy."
+    icon: '🧸'
+    match: '^FLAG 14 = 2\s*$'
+
+  - name: "You monster"
+    id: candy-monster
+    description: "Take four pieces of Monster Candy."
+    icon: '🍬'
+    match: '^FLAG 34 = 4\s*$'
+    hidden: true
+
+  - name: "Ghost friend"
+    id: napstablook
+    description: "Spare Napstablook in the Ruins."
+    icon: '👻'
+    match: '^FLAG 36 = [12]\s*$'
+
+  - name: "Mom?"
+    id: call-mom
+    description: "Call Toriel 'mom'."
+    icon: '📞'
+    match: '^FLAG 42 = 1\s*$'
+
+  - name: "Smooth talker"
+    id: flirt-toriel
+    description: "Flirt with Toriel on the phone."
+    icon: '😳'
+    match: '^FLAG 41 = [1-9]\d*\s*$'
+
+  - name: "Pet the Doggo"
+    id: doggo
+    description: "Spare Doggo."
+    icon: '🐕'
+    match: '^FLAG 52 = 2\s*$'
+
+  - name: "Nuzzle champs"
+    id: dogi
+    description: "Spare Dogamy and Dogaressa."
+    icon: '🐶'
+    match: '^FLAG 53 = 2\s*$'
+
+  - name: "Fetch!"
+    id: greater-dog
+    description: "Play fetch with Greater Dog."
+    icon: '🦮'
+    match: '^FLAG 54 = 2\s*$'
+
+  - name: "Neck goes on forever"
+    id: lesser-dog
+    description: "Keep petting Lesser Dog."
+    icon: '🦒'
+    match: '^FLAG 55 = 2\s*$'
+
+  - name: "A piece of the snowman"
+    id: snowman
+    description: "Get a Snowman Piece."
+    icon: '⛄'
+    match: '^FLAG 56 = [1-5]\s*$'
+
+  - name: "Ice puns"
+    id: snowdrake
+    description: "Laugh at Snowdrake's joke."
+    icon: '🐦'
+    match: '^FLAG 57 = 1\s*$'
+
+  - name: "Spider bake sale"
+    id: spider-sale
+    description: "Buy from a spider bake sale."
+    icon: '🕷️'
+    match: '^FLAG 59 = [1-9]\d*\s*$'
+
+  - name: "Romance in battle"
+    id: flirt-papyrus
+    description: "Flirt with Papyrus during his fight."
+    icon: '💘'
+    match: '^FLAG 66 = 1\s*$'
+
+  - name: "Snowed Inn"
+    id: snowed-inn
+    description: "Spend a night at the Snowdin inn."
+    icon: '🛏️'
+    match: '^FLAG 72 = [12]\s*$'
+
+  - name: "Humming along"
+    id: shyren
+    description: "Keep humming with Shyren."
+    icon: '🎵'
+    match: '^FLAG 81 = 2\s*$'
+
+  - name: "Under the umbrella"
+    id: music-box
+    description: "Give the music statue an umbrella."
+    icon: '☂️'
+    match: '^FLAG 86 = 1\s*$'
+
+  - name: "Grillby's"
+    id: grillbys
+    description: "Hang out with Sans at Grillby's."
+    icon: '🍔'
+    match: '^FLAG 89 = 2\s*$'
+
+  - name: "Feel like garbage"
+    id: feel-like-garbage
+    description: "Lie down with Napstablook."
+    icon: '🛋️'
+    match: '^FLAG 93 = (?:3|9)\s*$'
+
+  - name: "Yo, you saved me!"
+    id: monster-kid
+    description: "Save Monster Kid from falling."
+    icon: '🦖'
+    match: '^FLAG 98 = 2\s*$'
+
+  - name: "The legendary artifact"
+    id: artifact
+    description: "Take the legendary artifact."
+    icon: '🏺'
+    match: '^FLAG 107 = [12]\s*$'
+
+  - name: "Room service"
+    id: room-service
+    description: "Deliver the Sea Tea, Cinnamon Bunny and Hot Dog at MTT Resort."
+    icon: '🛎️'
+    all: ['^FLAG 262 = 1\s*$', '^FLAG 263 = 1\s*$', '^FLAG 264 = 1\s*$']
+
+  - name: "MTT Resort guest"
+    id: mtt-hotel
+    description: "Stay at the MTT Resort."
+    icon: '🏨'
+    match: '^FLAG 267 = [12]\s*$'
+
+  - name: "Get dunked on"
+    id: dunked
+    description: "See what Sans does when you keep fighting."
+    icon: '🏀'
+    match: '^FLAG 272 = 1\s*$'
+    hidden: true
+
+  - name: "Tem go to colleg"
+    id: tem-college
+    description: "Pay for Temmie's college."
+    icon: '🎓'
+    match: '^FLAG 276 = 1\s*$'
+
+  - name: "So sorry"
+    id: so-sorry
+    description: "Spare So Sorry."
+    icon: '🎨'
+    match: '^FLAG 281 = 2\s*$'
+
+  - name: "Dognation"
+    id: dognation
+    description: "Donate to the Dog Shrine."
+    icon: '⛩️'
+    match: '^FLAG 292 = [1-9]\d*\s*$'
+
+  - name: "Shrine of dogs"
+    id: dog-shrine
+    description: "Upgrade the Dog Shrine to the maximum."
+    icon: '🏯'
+    match: '^FLAG 294 = 1[5-9]\s*$'
+
+  - name: "Piano puzzle"
+    id: piano
+    description: "Solve the piano puzzle in Waterfall."
+    icon: '🎹'
+    match: '^FLAG 356 = 1\s*$'
+
+  - name: "Thirty hot dogs"
+    id: hot-dog-hat
+    description: "Stack 30 hot dogs on your head."
+    icon: '🌭'
+    match: '^FLAG 380 = 30\s*$'
+
+  - name: "Spider money"
+    id: muffet-bribe
+    description: "Pay Muffet's spiders."
+    icon: '💸'
+    match: '^FLAG 383 = [1-9]\d*\s*$'
+
+  - name: "Ball game"
+    id: ball-game
+    description: "Win the red flag in the ball game."
+    icon: '⚽'
+    match: '^FLAG 387 = 1\s*$'
+
+  - name: "Bomb squad"
+    id: bombs
+    description: "Defuse all six bombs on Mettaton's show."
+    icon: '💣'
+    match: '^FLAG 395 = 6\s*$'
+
+  - name: "Fine dining"
+    id: sans-date
+    description: "Have dinner with Sans at MTT Resort."
+    icon: '🍽️'
+    match: '^FLAG 413 = 2\s*$'
+
+  - name: "Warrior's Path"
+    id: warriors-path
+    description: "Complete the Warrior's Path in the CORE."
+    icon: '⚔️'
+    match: '^FLAG 419 = 1\s*$'
+
+  - name: "Remember me?"
+    id: flamesman
+    description: "Remember Heats Flamesman's name."
+    icon: '🔥'
+    match: '^FLAG 434 = 1\s*$'
+
+  - name: "Burgerpants"
+    id: burgerpants
+    description: "Talk with Burgerpants."
+    icon: '🍟'
+    match: '^FLAG 435 = 2\s*$'
+
+  - name: "Mystery key"
+    id: mystery-key
+    description: "Buy the Mystery Key."
+    icon: '🗝️'
+    match: '^FLAG 444 = 1\s*$'
+
+  - name: "Tra la la"
+    id: riverman
+    description: "Ride with the River Person 5 times."
+    icon: '🚣'
+    match: '^FLAG 460 = (?:[5-9]|\d{2,})\s*$'
+
+  - name: "Lights on"
+    id: true-lab
+    description: "Restore power in the True Lab."
+    icon: '💡'
+    match: '^FLAG 485 = 1\s*$'
+
+  - name: "Undyne's letter EX"
+    id: undyne-letter
+    description: "Get Undyne's letter EX."
+    icon: '✉️'
+    match: '^FLAG 494 = 3\s*$'
+
+  - name: "I'm starting a band"
+    id: onionsan-band
+    description: "Follow Onionsan's story to the end."
+    icon: '🧅'
+    match: '^FLAG 496 = [67]\s*$'
+
+  - name: "The silver key"
+    id: sans-key
+    description: "Get the silver key from Sans's room."
+    icon: '🔑'
+    match: '^FLAG 497 = 3\s*$'
+
+  - name: "Save Undyne"
+    id: saved-undyne
+    description: "SAVE Undyne in the final battle."
+    icon: '💙'
+    match: '^FLAG 505 = 1\s*$'
+
+  - name: "Save Alphys"
+    id: saved-alphys
+    description: "SAVE Alphys in the final battle."
+    icon: '💛'
+    match: '^FLAG 506 = 1\s*$'
+
+  - name: "Save the skeletons"
+    id: saved-skelebros
+    description: "SAVE Papyrus and Sans in the final battle."
+    icon: '💀'
+    match: '^FLAG 507 = 1\s*$'
+
+  - name: "Save the goats"
+    id: saved-goats
+    description: "SAVE Toriel and Asgore in the final battle."
+    icon: '🐐'
+    match: '^FLAG 508 = 1\s*$'
+
+  - name: "Pacifist epilogue"
+    id: true-pacifist-epilogue
+    description: "Reach the True Pacifist epilogue."
+    icon: '🌅'
+    match: '^FLAG 7 = 1\s*$'
+
+  - name: "Hard mode"
+    id: hardmode
+    description: "Start the hard mode."
+    icon: '😈'
+    match: '^FLAG 6 = 1\s*$'
+    hidden: true
+
+  - name: "Undyne the Undying"
+    id: undying
+    description: "Kill Undyne the Undying."
+    icon: '🔪'
+    match: '^FLAG 251 = 1\s*$'
+    hidden: true
+
+  - name: "No more spiders"
+    id: muffet-killed
+    description: "Kill Muffet."
+    icon: '🕸️'
+    match: '^FLAG 397 = 1\s*$'
+    hidden: true
+
+  - name: "Show's over"
+    id: mettaton-killed
+    description: "Kill Mettaton."
+    icon: '📺'
+    match: '^FLAG 425 = 1\s*$'
+    hidden: true
+
+  - name: "Take it all"
+    id: snowdin-robbed
+    description: "Rob the Snowdin shop."
+    icon: '🏪'
+    match: '^FLAG 255 = 1\s*$'
+    hidden: true
+
+  - name: "Merciful"
+    id: yellow-10
+    description: "Spare 10 different kinds of monsters the nice way (their yellow credit)."
+    icon: '💛'
+    distinct: '^FLAG (1[3-4]\d|15[0-6]) = 1\s*$'
+    count: 10
+
+  - name: "Friend of all monsters"
+    id: yellow-all
+    description: "Spare every kind of monster the nice way (their yellow credit)."
+    icon: '🌼'
+    distinct: '^FLAG (1[3-4]\d|15[0-6]) = 1\s*$'
+    count: 26
+
+  - name: "Dog lover"
+    description: "Spare Doggo, the dog couple, Greater Dog and Lesser Dog."
+    icon: '🐾'
+    all_of: [doggo, dogi, greater-dog, lesser-dog]
+
+  - name: "SAVE them all"
+    description: "SAVE all your friends in the final battle."
+    icon: '🫶'
+    all_of: [saved-undyne, saved-alphys, saved-skelebros, saved-goats]
+
+  - name: "Pocket money"
+    id: gold-500
+    description: "Carry 500 G."
+    icon: '💰'
+    max: '^SAVE .*\| gold=(\d+)'
+    count: 500
+
