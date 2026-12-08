@@ -242,26 +242,26 @@ def _e(s):
     return html.escape(str(s), quote=True)
 
 
-def _thumb_jpeg(p):
+def _thumb_jpeg(p, size=COVER_THUMB, quality=85):
     """Vignette JPEG de la jaquette (GdkPixbuf, sinon Pillow), ou None si aucun des deux."""
     try:
         import gi
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
-        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), *COVER_THUMB, True)
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), *size, True)
         if pb.get_has_alpha():
             pb = pb.composite_color_simple(pb.get_width(), pb.get_height(),
                                            GdkPixbuf.InterpType.BILINEAR, 255, 1, 0x2a2a33, 0x2a2a33)
-        return pb.save_to_bufferv("jpeg", ["quality"], ["85"])[1]
+        return pb.save_to_bufferv("jpeg", ["quality"], [str(quality)])[1]
     except Exception:
         pass
     try:
         import io
         from PIL import Image
         im = Image.open(p)
-        im.thumbnail(COVER_THUMB)
+        im.thumbnail(size)
         out = io.BytesIO()
-        im.convert("RGB").save(out, "JPEG", quality=85)
+        im.convert("RGB").save(out, "JPEG", quality=quality)
         return out.getvalue()
     except Exception:
         return None

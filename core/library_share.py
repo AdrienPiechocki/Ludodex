@@ -1,0 +1,227 @@
+"""library_share.py — partager sa bibliothèque : page Web autonome et « code Ludodex ».
+
+Le code Ludodex sert à trouver les jeux qu'on a en commun avec quelqu'un d'autre. Il ne contient
+pas les noms, seulement une empreinte courte (4 octets de SHA-256) du nom normalisé de chaque jeu :
+celui qui le reçoit retrouve, parmi SES jeux, ceux dont l'empreinte y figure. Il ne voit donc que
+les jeux en commun. Une empreinte n'est pas un secret pour autant : avec une liste de noms de jeux,
+on peut tester un par un ceux que le code contient.
+
+Le code est autonome (aucun serveur) : « LDX1. » suivi des empreintes triées, en base64 URL.
+"""
+import base64
+import hashlib
+import json
+import time
+
+from i18n import get_lang, tr
+from .covers import cover_file
+from .db import AUTO_SOURCES
+from .export import _thumb_jpeg
+from .stats import fmt_minutes, status_label
+from .wishlist import norm_name
+
+PREFIX = "LDX1."
+HASH_BYTES = 4
+MAX_GAMES = 100_000
+THUMB = (120, 168)                 # vignette de la page Web (affichée en 120×168 au plus)
+SOURCE_LABELS = dict(AUTO_SOURCES)
+
+
+class CodeError(ValueError):
+    pass
+
+
+def library_games(con):
+    """Jeux de la bibliothèque à partager : ni masqués, ni retirés."""
+    return con.execute("SELECT * FROM games WHERE hidden=0 AND removed=0 ORDER BY name COLLATE NOCASE").fetchall()
+
+
+def game_key(name):
+    """Identité d'un jeu entre deux bibliothèques : le nom sans ™, ponctuation, accents ni casse. « Demo »
+    est gardé : avoir la démo d'un jeu, ce n'est pas avoir le jeu."""
+    return norm_name(name or "")
+
+
+def _digest(key):
+    return hashlib.sha256(("ludodex:" + key).encode("utf-8")).digest()[:HASH_BYTES]
+
+
+def make_code(con):
+    """Code Ludodex de la bibliothèque (une ligne)."""
+    hashes = sorted({_digest(k) for g in library_games(con) if (k := game_key(g["name"]))})
+    return PREFIX + base64.urlsafe_b64encode(b"".join(hashes)).decode("ascii").rstrip("=")
+
+
+def parse_code(text):
+    """Empreintes d'un code Ludodex (espaces et retours à la ligne ignorés) ; CodeError s'il est invalide."""
+    s = "".join((text or "").split())
+    if not s.startswith(PREFIX):
+        raise CodeError(tr("not a Ludodex code (it starts with {prefix})", prefix=PREFIX))
+    body = s[len(PREFIX):]
+    try:
+        raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
+    except (ValueError, TypeError) as e:
+        raise CodeError(tr("damaged Ludodex code")) from e
+    if not raw or len(raw) % HASH_BYTES or len(raw) // HASH_BYTES > MAX_GAMES:
+        raise CodeError(tr("damaged Ludodex code"))
+    return {raw[i:i + HASH_BYTES] for i in range(0, len(raw), HASH_BYTES)}
+
+
+def compare(con, text):
+    """(jeux en commun, nombre de jeux du code) : les jeux de CETTE bibliothèque présents dans le code,
+    un par identité (le premier par ordre alphabétique), triés par nom."""
+    theirs = parse_code(text)
+    seen, common = set(), []
+    for g in library_games(con):
+        k = game_key(g["name"])
+        if k and k not in seen and _digest(k) in theirs:
+            seen.add(k)
+            common.append(g)
+    return common, len(theirs)
+
+
+# ---------- page Web ----------
+
+def _cover_uri(g):
+    f = cover_file(g)
+    data = _thumb_jpeg(f, THUMB, 72) if f else None
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
+def page_data(con, now=None, covers=True):
+    games = []
+    for g in library_games(con):
+        games.append({
+            "name": g["name"], "source": SOURCE_LABELS.get(g["source"], g["source"]),
+            "status": g["status"], "statusLabel": status_label(g["status"]),
+            "playtime": g["playtime_min"], "playtimeLabel": fmt_minutes(g["playtime_min"]) if g["playtime_min"] else "",
+            "last": g["last_played"], "cover": _cover_uri(g) if covers else "",
+        })
+    labels = ("Library", "Search games…", "Sort", "Name", "Play time", "Last played", "All statuses",
+              "All platforms", "{n} game(s)", "{shown} of {total} game(s)", "Ludodex code",
+              "Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.",
+              "Copy", "Copied", "Last played: {date}")
+    return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con),
+            "labels": {k: tr(k) for k in labels}, "games": games}
+
+
+def _json_for_script(obj):
+    return (json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+            .replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+
+
+def library_html(con, now=None, covers=True):
+    """Page HTML autonome de la bibliothèque (jaquettes embarquées), avec son code Ludodex."""
+    data = page_data(con, now, covers)
+    return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", tr("Library"))
+            .replace("__DATA__", _json_for_script(data)))
+
+
+_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Ludodex — __TITLE__</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fafafa; --fg: #1d1d20; --card: #fff; --dim: #6b6b72;
+          --line: #e3e3e6; --accent: #614d8f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1e1e24; --fg: #f2f2f5; --card: #2a2a33; --dim: #9a9aa8; --line: #3a3a45; --accent: #8e6fd1; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+           padding: 12px 16px; }
+  .kicker { margin: 0; color: var(--dim); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin: 0 0 8px; font-size: 1.6em; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+                          border-radius: 6px; padding: 5px 8px; }
+  input[type=search] { flex: 1 1 220px; }
+  button { cursor: pointer; }
+  .status { color: var(--dim); font-size: .85em; margin-top: 6px; }
+  details { margin-top: 6px; font-size: .85em; color: var(--dim); }
+  details textarea { width: 100%; height: 4.5em; font: 12px monospace; color: var(--fg); background: var(--card);
+                     border: 1px solid var(--line); border-radius: 6px; padding: 6px; resize: vertical; }
+  main { padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .game { min-width: 0; }
+  .cover { display: block; width: 100%; aspect-ratio: 120 / 168; object-fit: cover; border-radius: 8px;
+           background: var(--line); }
+  .name { font-weight: 600; font-size: .9em; margin-top: 6px; overflow: hidden; text-overflow: ellipsis;
+          white-space: nowrap; }
+  .meta { color: var(--dim); font-size: .78em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker">Ludodex</p>
+  <h1 id="title"></h1>
+  <div class="tools">
+    <input type="search" id="q">
+    <select id="sort"></select>
+    <select id="statusf"></select>
+    <select id="sourcef"></select>
+  </div>
+  <details><summary id="codeh"></summary><p id="codehelp"></p>
+    <textarea id="code" readonly></textarea> <button id="copy"></button></details>
+  <div class="status" id="count"></div>
+</header>
+<main id="list"></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const t = (k, v = {}) => (D.labels[k] || k).replace(/\{(\w+)\}/g, (_, n) => n in v ? v[n] : "{" + n + "}");
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props);
+                                           n.append(...kids.filter(k => k != null && k !== "")); return n; };
+function fill(sel, first, values) {
+  sel.add(new Option(first, ""));
+  for (const [v, l] of values) sel.add(new Option(l, v));
+}
+document.title = "Ludodex — " + t("Library");
+$("title").textContent = t("Library");
+$("q").placeholder = t("Search games…");
+$("sort").title = t("Sort");
+for (const [k, l] of [["name", "Name"], ["playtime", "Play time"], ["last", "Last played"]]) $("sort").add(new Option(t(l), k));
+const statuses = new Map(D.games.map(g => [g.status, g.statusLabel]));
+fill($("statusf"), t("All statuses"), [...statuses].sort((a, b) => a[1].localeCompare(b[1], D.lang)));
+const sources = [...new Set(D.games.map(g => g.source))].sort();
+fill($("sourcef"), t("All platforms"), sources.map(s => [s, s]));
+$("codeh").textContent = t("Ludodex code");
+$("codehelp").textContent = t("Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.");
+$("code").value = D.code;
+$("copy").textContent = t("Copy");
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(D.code); } catch (_) { $("code").select(); document.execCommand("copy"); }
+  $("copy").textContent = t("Copied");
+  setTimeout(() => $("copy").textContent = t("Copy"), 1500);
+};
+const when = s => s ? new Date(s * 1000).toLocaleDateString(D.lang) : "";
+function render() {
+  const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value, so = $("sourcef").value;
+  const games = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
+                                    && (!so || g.source === so));
+  const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
+  const how = $("sort").value;
+  games.sort(how === "playtime" ? (a, b) => b.playtime - a.playtime || byName(a, b)
+           : how === "last" ? (a, b) => b.last - a.last || byName(a, b) : byName);
+  $("list").replaceChildren(...games.map(g => {
+    const cover = g.cover ? el("img", { className: "cover", src: g.cover, alt: "", loading: "lazy" })
+                          : el("div", { className: "cover" });
+    const meta = [g.source, g.statusLabel, g.playtimeLabel].filter(Boolean).join(" · ");
+    const tip = [g.name, meta, g.last ? t("Last played: {date}", { date: when(g.last) }) : ""].filter(Boolean).join("\n");
+    return el("div", { className: "game", title: tip }, cover, el("div", { className: "name", textContent: g.name }),
+              el("div", { className: "meta", textContent: meta }));
+  }));
+  $("count").textContent = games.length === D.games.length ? t("{n} game(s)", { n: D.games.length })
+    : t("{shown} of {total} game(s)", { shown: games.length, total: D.games.length });
+}
+for (const id of ["q", "sort", "statusf", "sourcef"]) $(id).addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
+"""

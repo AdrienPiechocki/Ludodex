@@ -78,7 +78,7 @@ class LibraryMixin:
         lib_bar = Gtk.Box(spacing=6, margin_top=8, margin_bottom=4, margin_start=12, margin_end=12,
                           halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, css_classes=["toolbar"])
         for w in (self.search_btn, self.sort_btn, self.filter_btn, self.not_installed_chk,
-                  self.select_btn, self.add_btn):
+                  self.select_btn, self.add_btn, self._build_share_button()):
             lib_bar.append(w)
 
         # Hors mode sélection, le clic ouvre la fiche. En mode sélection, le FlowBox

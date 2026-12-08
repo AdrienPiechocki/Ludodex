@@ -17,11 +17,13 @@ from .notes import NotesMixin
 from .achievements import AchievementsMixin
 from .wishlist import WishlistMixin
 from .settingsui import SettingsMixin
+from .libshare import LibShareMixin
 
 MODULES = ("pick", "retro", "notes", "achievements", "wishlist")  # ordre CANONIQUE de la barre de navigation
 
 
-class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SettingsMixin, Adw.ApplicationWindow):
+class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SettingsMixin, LibShareMixin,
+          Adw.ApplicationWindow):
 
     def __init__(self, app, do_import=True):
         super().__init__(application=app, title="Ludodex", default_width=1000, default_height=720)

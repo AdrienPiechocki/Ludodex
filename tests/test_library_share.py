@@ -1,0 +1,51 @@
+"""Partage de la bibliothèque : code Ludodex (empreintes) et page Web."""
+import json
+import re
+import sqlite3
+
+import pytest
+
+from core import library_share as LS
+from core.migrations import migrate
+
+
+def make_con(*games):
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    migrate(c)
+    for i, g in enumerate(games):
+        name, extra = (g, {}) if isinstance(g, str) else g
+        c.execute("INSERT INTO games (source, ext_id, name, hidden, removed, playtime_min) VALUES ('steam',?,?,?,?,?)",
+                  (str(i), name, extra.get("hidden", 0), extra.get("removed", 0), extra.get("playtime", 0)))
+    c.commit()
+    return c
+
+
+def test_code_finds_only_common_games():
+    me = make_con("Hades", "Celeste™", "Tunic", "Noita Demo")
+    friend = make_con("HADES", "Celeste", "Balatro", "Noita", ("Tunic", {"hidden": 1}))
+    code = LS.make_code(friend)
+    assert code.startswith(LS.PREFIX) and "Hades" not in code and "Balatro" not in code
+    common, total = LS.compare(me, code)
+    assert [g["name"] for g in common] == ["Celeste™", "Hades"]       # Tunic masqué, démo ≠ jeu
+    assert total == 4                                                   # Hades, Celeste, Balatro, Noita (Tunic masqué)
+
+
+def test_code_ignores_whitespace_and_rejects_garbage():
+    me = make_con("Hades")
+    code = LS.make_code(make_con("Hades", "Celeste"))
+    wrapped = "\n".join(code[i:i + 20] for i in range(0, len(code), 20))
+    assert [g["name"] for g in LS.compare(me, "  " + wrapped + "\n")[0]] == ["Hades"]
+    for bad in ("", "hello", LS.PREFIX, LS.PREFIX + "abc", LS.PREFIX + "!!!!"):
+        with pytest.raises(LS.CodeError):
+            LS.compare(me, bad)
+
+
+def test_web_page_embeds_games_and_code():
+    c = make_con('Evil </script><script>alert(1)</script>', ("Hades", {"playtime": 125}), ("Gone", {"removed": 1}))
+    html = LS.library_html(c, now=0, covers=False)
+    assert html.count("</script>") == 2
+    data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
+    names = [g["name"] for g in data["games"]]
+    assert names == ['Evil </script><script>alert(1)</script>', "Hades"]
+    assert data["games"][1]["playtimeLabel"] == "2 h 05" and data["code"] == LS.make_code(c)
