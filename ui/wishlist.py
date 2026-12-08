@@ -167,7 +167,8 @@ class WishlistMixin:
         pop = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=4, margin_bottom=4,
                       margin_start=4, margin_end=4)
-        for label, cb in ((tr("Markdown"), self._on_wl_export_md), (tr("Web page"), self._on_wl_export_web)):
+        for label, cb in ((tr("Markdown"), self._on_wl_export_md), (tr("Web page"), self._on_wl_export_web),
+                          ("PDF", self._on_wl_export_pdf)):
             b = Gtk.Button(label=label, css_classes=["flat"])
             b.connect("clicked", lambda _b, f=cb: (pop.popdown(), f()))
             box.append(b)
@@ -178,6 +179,29 @@ class WishlistMixin:
     def _on_wl_export_md(self):
         """Exporte en Markdown les jeux affichés (filtres et tri compris)."""
         self._wl_save_file(P.wishlist_markdown(self._wl_shown()), "md")
+
+    def _on_wl_export_pdf(self):
+        """PDF A4 des jeux affichés ; dessiné hors du fil principal (une jaquette par jeu à décoder)."""
+        groups = self._wl_shown()
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Wishlist').lower()}.pdf")
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            self.toasts.add_toast(Adw.Toast.new(tr("Exporting…")))
+
+            def work():
+                try:
+                    from core import wishlist_pdf    # Cairo : chargé seulement pour cet export
+                    wishlist_pdf.write_pdf(groups, path)
+                    msg = tr("Exported: {path}", path=path)
+                except Exception as e:
+                    msg = tr("Failed: {e}", e=e)
+                GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg))) and False)
+            threading.Thread(target=work, daemon=True).start()
+        dlg.save(self, None, chosen)
 
     def _on_wl_export_web(self):
         """Page Web autonome des jeux affichés. Le proxy (facultatif) sert au bouton « Actualiser les prix » de

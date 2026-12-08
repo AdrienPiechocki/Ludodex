@@ -497,3 +497,18 @@ def test_web_export_embeds_data_safely(con):
     ids = {e["source"]: e["id"] for e in evil["entries"]}
     assert ids == {"steam": "620", "gog": ""}                   # seul un identifiant numérique s'actualise
     assert free["entries"][0]["id"] == "" and free["entries"][0]["price"] == 0
+
+
+def test_pdf_export_paginates_and_links(con, tmp_path):
+    pytest.importorskip("cairo")
+    from core import wishlist_pdf as WP
+    W._save(con, "steam", "1", "Hades", "https://store.steampowered.com/app/1/", price=2450, cur="EUR",
+            demo="https://store.steampowered.com/app/2/")
+    W._save(con, "gog", "2", "Hades", "https://www.gog.com/h'q", price=1999, cur="EUR", listed=0)
+    for i in range(60):
+        W._save(con, "itch", f"https://d.itch.io/{i}", f"Game {i}", f"https://d.itch.io/{i}", price=0, cur="EUR")
+    out = tmp_path / "w.pdf"
+    pages = WP.write_pdf(W.sort_groups(W.wishlist_groups(con)), out, now=0)
+    data = out.read_bytes()
+    assert data.startswith(b"%PDF") and pages >= 3                   # 61 jeux : plusieurs pages A4
+    assert WP._link_attr("https://www.gog.com/h'q") == "uri='https://www.gog.com/h%27q'"
