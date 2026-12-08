@@ -15,7 +15,7 @@ import time
 
 from i18n import get_lang, tr
 from .covers import cover_file
-from .db import AUTO_SOURCES
+from .db import AUTO_FEATURES, AUTO_SOURCES
 from .export import _thumb_jpeg
 from .stats import fmt_minutes, status_label
 from .wishlist import norm_name
@@ -25,6 +25,7 @@ HASH_BYTES = 4
 MAX_GAMES = 100_000
 THUMB = (120, 168)                 # vignette de la page Web (affichée en 120×168 au plus)
 SOURCE_LABELS = dict(AUTO_SOURCES)
+_FEATURE_SOURCES = {src for src, _ in AUTO_FEATURES}
 
 
 class CodeError(ValueError):
@@ -88,21 +89,44 @@ def _cover_uri(g):
     return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
 
 
+def shared_collections(con, games):
+    """[{id, name, n}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
+
+    Manuelles, puis automatiques « de nature » (démos, accès anticipé) ; les collections par plateforme
+    sont laissées de côté, le filtre « plateforme » de la page fait déjà ce travail. Une collection sans
+    aucun jeu partagé (tous masqués, par ex.) n'est pas proposée."""
+    from .game_collections import collection_game_ids, list_collections
+    shared = {g["id"] for g in games}
+    cols, of_game = [], {}
+    for c in list_collections(con):
+        if c["kind"] == "auto" and c["auto_source"] not in _FEATURE_SOURCES:
+            continue
+        ids = collection_game_ids(con, c["id"]) & shared
+        if not ids:
+            continue
+        cols.append({"id": c["id"], "name": tr(c["name"]) if c["kind"] == "auto" else c["name"], "n": len(ids)})
+        for gid in ids:
+            of_game.setdefault(gid, []).append(c["id"])
+    return cols, of_game
+
+
 def page_data(con, now=None, covers=True):
+    rows = library_games(con)
+    cols, of_game = shared_collections(con, rows)
     games = []
-    for g in library_games(con):
+    for g in rows:
         games.append({
             "name": g["name"], "source": SOURCE_LABELS.get(g["source"], g["source"]),
             "status": g["status"], "statusLabel": status_label(g["status"]),
             "playtime": g["playtime_min"], "playtimeLabel": fmt_minutes(g["playtime_min"]) if g["playtime_min"] else "",
-            "last": g["last_played"], "cover": _cover_uri(g) if covers else "",
+            "last": g["last_played"], "cover": _cover_uri(g) if covers else "", "cols": of_game.get(g["id"], []),
         })
     labels = ("Library", "Search games…", "Sort", "Name", "Play time", "Last played", "All statuses",
               "All platforms", "{n} game(s)", "{shown} of {total} game(s)", "Ludodex code",
               "Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.",
-              "Copy", "Copied", "Last played: {date}")
+              "Copy", "Copied", "Last played: {date}", "All collections")
     return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con),
-            "labels": {k: tr(k) for k in labels}, "games": games}
+            "labels": {k: tr(k) for k in labels}, "collections": cols, "games": games}
 
 
 def _json_for_script(obj):
@@ -163,6 +187,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <select id="sort"></select>
     <select id="statusf"></select>
     <select id="sourcef"></select>
+    <select id="colf"></select>
   </div>
   <details><summary id="codeh"></summary><p id="codehelp"></p>
     <textarea id="code" readonly></textarea> <button id="copy"></button></details>
@@ -190,6 +215,9 @@ const statuses = new Map(D.games.map(g => [g.status, g.statusLabel]));
 fill($("statusf"), t("All statuses"), [...statuses].sort((a, b) => a[1].localeCompare(b[1], D.lang)));
 const sources = [...new Set(D.games.map(g => g.source))].sort();
 fill($("sourcef"), t("All platforms"), sources.map(s => [s, s]));
+const colName = new Map(D.collections.map(c => [c.id, c.name]));
+fill($("colf"), t("All collections"), D.collections.map(c => [String(c.id), c.name + " (" + c.n + ")"]));
+$("colf").hidden = !D.collections.length;
 $("codeh").textContent = t("Ludodex code");
 $("codehelp").textContent = t("Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.");
 $("code").value = D.code;
@@ -202,8 +230,9 @@ $("copy").onclick = async () => {
 const when = s => s ? new Date(s * 1000).toLocaleDateString(D.lang) : "";
 function render() {
   const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value, so = $("sourcef").value;
+  const col = $("colf").value ? Number($("colf").value) : null;
   const games = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
-                                    && (!so || g.source === so));
+                                    && (!so || g.source === so) && (col === null || g.cols.includes(col)));
   const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
   const how = $("sort").value;
   games.sort(how === "playtime" ? (a, b) => b.playtime - a.playtime || byName(a, b)
@@ -212,14 +241,15 @@ function render() {
     const cover = g.cover ? el("img", { className: "cover", src: g.cover, alt: "", loading: "lazy" })
                           : el("div", { className: "cover" });
     const meta = [g.source, g.statusLabel, g.playtimeLabel].filter(Boolean).join(" · ");
-    const tip = [g.name, meta, g.last ? t("Last played: {date}", { date: when(g.last) }) : ""].filter(Boolean).join("\n");
+    const cols = g.cols.map(id => colName.get(id)).filter(Boolean).join(", ");
+    const tip = [g.name, meta, cols, g.last ? t("Last played: {date}", { date: when(g.last) }) : ""].filter(Boolean).join("\n");
     return el("div", { className: "game", title: tip }, cover, el("div", { className: "name", textContent: g.name }),
               el("div", { className: "meta", textContent: meta }));
   }));
   $("count").textContent = games.length === D.games.length ? t("{n} game(s)", { n: D.games.length })
     : t("{shown} of {total} game(s)", { shown: games.length, total: D.games.length });
 }
-for (const id of ["q", "sort", "statusf", "sourcef"]) $(id).addEventListener("input", render);
+for (const id of ["q", "sort", "statusf", "sourcef", "colf"]) $(id).addEventListener("input", render);
 render();
 </script>
 </body>

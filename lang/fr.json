@@ -785,5 +785,6 @@
   "Invalid code: {e}": "Code invalide : {e}",
   "{n} game(s) in common": "{n} jeu(x) en commun",
   "Your library: {mine} · their code: {theirs}": "Ta bibliothèque : {mine} · son code : {theirs}",
-  "No game in common": "Aucun jeu en commun"
+  "No game in common": "Aucun jeu en commun",
+  "All collections": "Toutes les collections"
 }

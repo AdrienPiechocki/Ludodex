@@ -49,3 +49,22 @@ def test_web_page_embeds_games_and_code():
     names = [g["name"] for g in data["games"]]
     assert names == ['Evil </script><script>alert(1)</script>', "Hades"]
     assert data["games"][1]["playtimeLabel"] == "2 h 05" and data["code"] == LS.make_code(c)
+
+
+def test_web_page_lists_collections():
+    from core import game_collections as GC
+    c = make_con("Hades", "Celeste", "Noita Demo", ("Secret", {"hidden": 1}))
+    GC.ensure_auto_collections(c)                                       # fait par db() dans l'application
+    ids = {r["name"]: r["id"] for r in c.execute("SELECT id, name FROM games")}
+    cid = GC.add_collection(c, "Roguelites")
+    GC.add_games_to_collection(c, cid, [ids["Hades"], ids["Noita Demo"], ids["Secret"]])
+    GC.add_collection(c, "Vide")
+    html = LS.library_html(c, now=0, covers=False)
+    data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
+    names = {col["name"]: col for col in data["collections"]}
+    assert names["Roguelites"]["n"] == 2 and "Vide" not in names        # jeu masqué non compté, vide absente
+    assert "Steam" not in names                                          # plateformes : filtre à part
+    demos = [col for col in data["collections"] if col["n"] == 1 and col["name"] != "Roguelites"]
+    assert len(demos) == 1                                               # collection auto « Démos »
+    by_name = {g["name"]: g["cols"] for g in data["games"]}
+    assert cid in by_name["Hades"] and cid not in by_name["Celeste"]
