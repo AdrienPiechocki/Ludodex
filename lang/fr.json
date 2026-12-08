@@ -784,5 +784,8 @@
   "{n} game(s) in common": "{n} jeu(x) en commun",
   "Your library: {mine} · their code: {theirs}": "Ta bibliothèque : {mine} · son code : {theirs}",
   "No game in common": "Aucun jeu en commun",
-  "All collections": "Toutes les collections"
+  "All collections": "Toutes les collections",
+  "Games completed: {n}": "Jeux terminés à 100 % : {n}",
+  "Recently unlocked": "Débloqués récemment",
+  "Choose a game": "Choisis un jeu"
 }

@@ -91,6 +91,10 @@ class AchievementsMixin:
                                                   tr("Sort"), "sort")
         head.append(self.ach_source_btn)
         head.append(self.ach_sort_btn)
+        export = Gtk.Button(icon_name="document-save-symbolic", tooltip_text=tr("Export as a web page"),
+                            valign=Gtk.Align.CENTER)
+        export.connect("clicked", lambda *_: self._export_achievements_web())
+        head.append(export)
         add = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=tr("Set up a tracker"),
                          valign=Gtk.Align.CENTER)
         add.connect("clicked", lambda *_: self._open_tracker_dialog())
@@ -413,6 +417,35 @@ class AchievementsMixin:
                 self.ach_list.select_row(row)
         finally:
             self._ach_filling = False
+
+    def _export_achievements_web(self):
+        """Page Web autonome des succès de tous les jeux suivis ; préparée hors du fil principal
+        (connexion à part : jaquettes à réduire, une par jeu)."""
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Achievements').lower()}.html")
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            self.toasts.add_toast(Adw.Toast.new(tr("Exporting…")))
+
+            def work():
+                from core import achievements_web
+                try:
+                    con = P.db()
+                    try:
+                        html = achievements_web.achievements_html(con)
+                    finally:
+                        con.close()
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(html)
+                    msg = tr("Exported: {path}", path=path)
+                except Exception as e:
+                    msg = tr("Failed: {e}", e=e)
+                GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg))) and False)
+            threading.Thread(target=work, daemon=True).start()
+        dlg.save(self, None, chosen)
 
     def _on_ach_game_filter(self, entry):
         """Recherche dans la liste de gauche : seul le volet gauche est filtré.

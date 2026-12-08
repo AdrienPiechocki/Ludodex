@@ -1,0 +1,57 @@
+"""Export Web des succès : sources activées seulement, succès cachés jamais écrits en clair."""
+import json
+import re
+import sqlite3
+
+from core import achievements_web as A
+from core.migrations import migrate
+
+EVIL = "</script><script>alert(1)</script>"
+
+
+def data_of(html):
+    return json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
+
+
+def make_con():
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    migrate(c)
+    c.execute("INSERT INTO games (source, ext_id, name) VALUES ('steam', '1', ?)", (EVIL,))
+    c.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'r', 'Retro')")
+    rows = [(1, "a", "Seen", "desc", "https://cdn/a.jpg", 0, 1700000000),
+            (1, "b", "SECRET NAME", "secret desc", "https://cdn/b.jpg", 1, 0),
+            (1, "c", "Opened secret", "", "https://cdn/c.jpg", 1, 1700000001)]
+    c.executemany("INSERT INTO steam_achievements (game_id, ach_id, title, description, icon, hidden, earned_at) "
+                  "VALUES (?,?,?,?,?,?,?)", rows)
+    c.execute("INSERT INTO settings (key, value) VALUES ('ra_game_2', '99')")
+    c.execute("INSERT INTO ra_achievements (game_id, ach_id, title, description, points, badge, earned_at) "
+              "VALUES (2, 7, 'Retro win', 'd', 10, '12345', 0)")
+    c.commit()
+    return c
+
+
+def test_hidden_achievements_are_not_written():
+    c = make_con()
+    html = A.achievements_html(c, now=0, covers=False)
+    assert "SECRET NAME" not in html and "secret desc" not in html and "https://cdn/b.jpg" not in html
+    assert html.count("</script>") == 2
+    games = {g["name"]: g for g in data_of(html)["games"]}
+    steam = games[EVIL]
+    masks = {a["t"]: a["mask"] for a in steam["achs"]}
+    assert masks["Seen"] is False and masks["Opened secret"] is False     # caché débloqué : révélé
+    assert sum(masks.values()) == 1 and len(steam["achs"]) == 3
+    assert steam["done"] == 2 and steam["total"] == 3
+    ra = games["Retro"]["achs"][0]
+    assert ra["icon"].endswith("/Badge/12345_lock.png") and ra["pts"] == 10
+
+
+def test_reveal_setting_and_disabled_source():
+    c = make_con()
+    c.execute("INSERT INTO settings (key, value) VALUES ('ach_show_hidden', '1')")
+    c.commit()
+    assert "SECRET NAME" in A.achievements_html(c, now=0, covers=False)    # « révéler » : comme l'appli
+    c.execute("INSERT INTO settings (key, value) VALUES ('steam_enabled', '0')")
+    c.commit()
+    names = {g["name"] for g in data_of(A.achievements_html(c, now=0, covers=False))["games"]}
+    assert names == {"Retro"}                                               # Steam coupé : jeu absent
