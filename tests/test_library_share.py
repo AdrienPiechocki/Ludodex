@@ -68,3 +68,14 @@ def test_web_page_lists_collections():
     assert len(demos) == 1                                               # collection auto « Démos »
     by_name = {g["name"]: g["cols"] for g in data["games"]}
     assert cid in by_name["Hades"] and cid not in by_name["Celeste"]
+
+
+def test_web_page_playtime_falls_back_on_sessions():
+    c = make_con(("Steam game", {"playtime": 120}), "Local game")
+    gid = c.execute("SELECT id FROM games WHERE name='Local game'").fetchone()[0]
+    c.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 1000 + 45*60, 45)", (gid,))
+    c.commit()
+    data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>',
+                                LS.library_html(c, now=10_000, covers=False), re.S)[1])
+    pt = {g["name"]: g["playtime"] for g in data["games"]}
+    assert pt == {"Steam game": 120, "Local game": 45}                    # magasin, sinon sessions de Ludodex

@@ -17,7 +17,7 @@ from i18n import get_lang, tr
 from .covers import cover_file
 from .db import AUTO_FEATURES, AUTO_SOURCES
 from .export import _thumb_jpeg
-from .stats import fmt_minutes, status_label
+from .stats import fmt_minutes, playtimes, status_label
 from .wishlist import norm_name
 
 PREFIX = "LDX1."
@@ -113,12 +113,14 @@ def shared_collections(con, games):
 def page_data(con, now=None, covers=True):
     rows = library_games(con)
     cols, of_game = shared_collections(con, rows)
+    pts = playtimes(con, now)        # même règle que Ludodex : temps du magasin, sinon celui des sessions
     games = []
     for g in rows:
+        pt = pts.get(g["id"], g["playtime_min"])
         games.append({
             "name": g["name"], "source": SOURCE_LABELS.get(g["source"], g["source"]),
             "status": g["status"], "statusLabel": status_label(g["status"]),
-            "playtime": g["playtime_min"], "playtimeLabel": fmt_minutes(g["playtime_min"]) if g["playtime_min"] else "",
+            "playtime": pt, "playtimeLabel": fmt_minutes(pt) if pt else "",
             "last": g["last_played"], "cover": _cover_uri(g) if covers else "", "cols": of_game.get(g["id"], []),
         })
     labels = ("Library", "Search games…", "Sort", "Name", "Play time", "Last played", "All statuses",
