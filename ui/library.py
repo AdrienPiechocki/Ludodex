@@ -504,6 +504,10 @@ class LibraryMixin:
         self._cover_queue = []
         adj = self.lib_scroll.get_vadjustment()
         pos = adj.get_value()
+        # En mode sélection, la sélection survit à la reconstruction (une action en bloc
+        # la déclenche) : les tuiles qui reviennent sont recochées, par id de jeu ; celles
+        # qui ne reviennent pas (masquées, filtrées) en sortent d'elles-mêmes.
+        garder = set(self._sel_gids()) if getattr(self, "select_btn", None) and self.select_btn.get_active() else set()
         while (child := self.lib_flow.get_first_child()):
             self.lib_flow.remove(child)
         self._tiles = []
@@ -517,6 +521,8 @@ class LibraryMixin:
             tile = self._make_tile(g)
             self.lib_flow.append(tile)
             self._tiles.append(tile)
+            if g["id"] in garder:
+                self.lib_flow.select_child(tile)
         self._apply_filter()
         self._refresh_collections()
         GLib.idle_add(self._load_covers_step, self._lib_gen, priority=GLib.PRIORITY_LOW)
@@ -985,8 +991,7 @@ class LibraryMixin:
         n = P.set_status_many(self.con, self._sel_gids(), status)
         self.toasts.add_toast(Adw.Toast.new(tr("{n} game(s) set to “{status}”", n=n, status=label) if n
                                             else tr("Already set to this status")))
-        self.select_btn.set_active(False)   # action faite : la sélection se termine
-        self._build_lib()                   # les sous-titres portent le nouveau statut
+        self._build_lib()                   # le mode et la sélection restent : `_build_lib` les garde
 
     def _on_hide_selection(self, *_):
         """Masquer / démasquer la sélection d'un geste — la pilule devient
@@ -1007,8 +1012,7 @@ class LibraryMixin:
             toast.set_button_label(tr("Undo"))
             toast.connect("button-clicked", lambda _t: self._undo_hide(changes, masquage))
         self.toasts.add_toast(toast)
-        self.select_btn.set_active(False)   # action faite : la sélection se termine
-        self._build_lib()
+        self._build_lib()                   # le mode reste ; les tuiles masquées quittent la sélection
         self._refresh_collections()         # les comptes de la barre latérale suivent
 
     def _undo_hide(self, gids, masquage):
