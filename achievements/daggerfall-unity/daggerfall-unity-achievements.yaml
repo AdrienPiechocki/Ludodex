@@ -1,14 +1,22 @@
 game:
   name: "Daggerfall Unity"
   aliases: ["The Elder Scrolls II: Daggerfall", "Daggerfall", "Daggerfall Unity - GOG Cut"]
-  description: "UNTESTED: follows the main quest through the lines Daggerfall Unity already writes in its Player.log. No mod needed."
-  log: "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
+  description: "UNTESTED: follows quests and travels through Daggerfall Unity's Player.log and, with the ludodex_dfu.py save reader, your character (level, skills, guild ranks, houses, curses, artifacts…)."
+  mod: "ludodex_dfu.py"
+  log: "ludodex-dfu.log next to Player.log, written by ludodex_dfu.py (launch option: python3 ludodex_dfu.py %command%). Without it, Player.log alone."
   snapshot: true
   log_paths:
+    - "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/ludodex-dfu.log"
+    - "~/.var/app/*/config/unity3d/Daggerfall Workshop/Daggerfall Unity/ludodex-dfu.log"
     - "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
     - "~/.var/app/*/config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log"
 
-# Daggerfall Unity achievements for Ludodex — no mod required.
+# Daggerfall Unity achievements for Ludodex.
+#
+# The quest/travel achievements work from Player.log alone. Those of the "character" section on
+# need ludodex_dfu.py: it merges every save (Saves/SAVE*/SaveData.txt, JSON) into ludodex-dfu.log
+# and copies the quest/travel lines of Player.log there, keeping them across launches (so the
+# "in one session" counters become "ever" with it). Faction ids come from FACTION.TXT.
 #
 # ⚠️ UNTESTED. Written from the quest scripts shipped with Daggerfall Unity
 # (StreamingAssets/Quests) and the messages of Assembly-CSharp.dll, never
@@ -167,13 +175,13 @@ achievements:
     count: 10
 
   - name: "Wanderer of the Iliac Bay"
-    description: "Cross 50 different map cells in a single session."
+    description: "Cross 50 different map cells in a single session (ever, with ludodex_dfu.py)."
     icon: '🧭'
     distinct: 'Entering new map pixel (X=\d+, Y=\d+)'
     count: 50
 
   - name: "In Demand"
-    description: "Be offered 10 guild quests in a single session."
+    description: "Be offered 10 guild quests in a single session (ever, with ludodex_dfu.py)."
     icon: '🛡️'
     match: 'Offering quest \S+ from Guild'
     count: 10
@@ -383,20 +391,449 @@ achievements:
     sequence: ['quest N0B11Y18\b', 'quest S0000502\b', 'quest S0000503\b']
 
   - name: "Guild Hopper"
-    description: "Be offered work by 4 different guilds in a single session."
+    description: "Be offered work by 4 different guilds in a single session (ever, with ludodex_dfu.py)."
     icon: '🏛️'
     distinct: 'Offering quest \S+ from Guild (\w+)'
     count: 4
 
   - name: "Busy Day"
-    description: "Be given 20 quests in a single session."
+    description: "Be given 20 quests in a single session (ever, with ludodex_dfu.py)."
     icon: '📋'
     match: '^Parsing quest (?!S0000)\S+$'
     count: 20
 
   - name: "Grand Tour of the Iliac Bay"
-    description: "Cross 200 different map cells in a single session."
+    description: "Cross 200 different map cells in a single session (ever, with ludodex_dfu.py)."
     icon: '🗺️'
     distinct: 'Entering new map pixel (X=\d+, Y=\d+)'
     count: 200
 
+  # --- character (needs ludodex_dfu.py) ---
+
+  - name: "Adventurer"
+    id: level-5
+    description: "Reach level 5."
+    icon: '⚔️'
+    max: '^PC level=(\d+) \|'
+    count: 5
+
+  - name: "Veteran"
+    id: level-10
+    description: "Reach level 10."
+    icon: '🛡️'
+    max: '^PC level=(\d+) \|'
+    count: 10
+
+  - name: "Hero of the Iliac Bay"
+    id: level-20
+    description: "Reach level 20."
+    icon: '🏅'
+    max: '^PC level=(\d+) \|'
+    count: 20
+
+  - name: "Legend"
+    id: level-30
+    description: "Reach level 30."
+    icon: '👑'
+    max: '^PC level=(\d+) \|'
+    count: 30
+
+  - name: "Journeyman"
+    id: skill-50
+    description: "Raise a skill to 50."
+    icon: '📘'
+    max: '^SKILL \w+ = (\d+)\s*$'
+    count: 50
+
+  - name: "Master"
+    id: skill-100
+    description: "Raise a skill to 100."
+    icon: '📗'
+    max: '^SKILL \w+ = (\d+)\s*$'
+    count: 100
+
+  - name: "Grandmaster"
+    id: skills-100-5
+    description: "Raise five skills to 100."
+    icon: '📚'
+    distinct: '^SKILL (\w+) = 100\s*$'
+    count: 5
+
+  - name: "Peak condition"
+    id: stat-100
+    description: "Raise an attribute to 100."
+    icon: '💪'
+    max: '^STAT \w+ = (\d+)\s*$'
+    count: 100
+
+  - name: "Speaker of tongues"
+    id: tongues
+    description: "Raise a language skill (Orcish, Harpy, Giantish, Dragonish, Nymph, Daedric, Spriggan, Centaurian, Impish) to 50."
+    icon: '🗣️'
+    max: '^SKILL (?:Orcish|Harpy|Giantish|Dragonish|Nymph|Daedric|Spriggan|Centaurian|Impish) = (\d+)\s*$'
+    count: 50
+
+  - name: "Spellbook"
+    id: spells-10
+    description: "Know 10 spells."
+    icon: '📖'
+    max: '^PC .*\| spells=(\d+) \|'
+    count: 10
+
+  - name: "Archmage's library"
+    id: spells-30
+    description: "Know 30 spells."
+    icon: '🪄'
+    max: '^PC .*\| spells=(\d+) \|'
+    count: 30
+
+  # --- wealth ---
+
+  - name: "Heavy purse"
+    id: gold-10000
+    description: "Carry 10,000 gold."
+    icon: '💰'
+    max: '^PC .*\| gold=(\d+) \|'
+    count: 10000
+
+  - name: "Letter of credit"
+    id: bank-100000
+    description: "Have 100,000 gold in the banks."
+    icon: '🏦'
+    max: '^PC .*\| bank=(\d+) \|'
+    count: 100000
+
+  - name: "In debt"
+    id: loan
+    description: "Take a loan from a bank."
+    icon: '🧾'
+    match: '^PC .*\| loan=[1-9]'
+
+  - name: "A place of my own"
+    id: house
+    description: "Buy a house."
+    icon: '🏠'
+    match: '^PC .*\| houses=[1-9]'
+
+  - name: "Landlord"
+    id: houses-3
+    description: "Own three houses."
+    icon: '🏘️'
+    max: '^PC .*\| houses=(\d+) \|'
+    count: 3
+
+  - name: "Captain"
+    id: ship
+    description: "Buy a ship."
+    icon: '⛵'
+    match: '^PC .*\| ship=(?:Small|Large) \|'
+
+  - name: "Galleon"
+    id: ship-large
+    description: "Buy a large ship."
+    icon: '🚢'
+    match: '^PC .*\| ship=Large \|'
+
+  # --- guilds and orders (faction ids from FACTION.TXT; ranks 0–9) ---
+
+  - name: "Mages Guild member"
+    id: join-mages
+    description: "Join the Mages Guild."
+    icon: '🔮'
+    match: '^GUILD 40 rank=\d'
+
+  - name: "Head of the Mages Guild"
+    id: top-mages
+    description: "Reach the highest rank of the Mages Guild."
+    icon: '🏆'
+    match: '^GUILD 40 rank=(?:9|\d\d)\s*$'
+
+  - name: "Fighters Guild member"
+    id: join-fighters
+    description: "Join the Fighters Guild."
+    icon: '⚔️'
+    match: '^GUILD 41 rank=\d'
+
+  - name: "Head of the Fighters Guild"
+    id: top-fighters
+    description: "Reach the highest rank of the Fighters Guild."
+    icon: '🏆'
+    match: '^GUILD 41 rank=(?:9|\d\d)\s*$'
+
+  - name: "Thieves Guild member"
+    id: join-thieves
+    description: "Join the Thieves Guild."
+    icon: '🗝️'
+    match: '^GUILD 42 rank=\d'
+
+  - name: "Head of the Thieves Guild"
+    id: top-thieves
+    description: "Reach the highest rank of the Thieves Guild."
+    icon: '🏆'
+    match: '^GUILD 42 rank=(?:9|\d\d)\s*$'
+
+  - name: "Dark Brotherhood member"
+    id: join-brotherhood
+    description: "Join the Dark Brotherhood."
+    icon: '🗡️'
+    match: '^GUILD 108 rank=\d'
+
+  - name: "Head of the Dark Brotherhood"
+    id: top-brotherhood
+    description: "Reach the highest rank of the Dark Brotherhood."
+    icon: '🏆'
+    match: '^GUILD 108 rank=(?:9|\d\d)\s*$'
+
+  - name: "Faithful"
+    id: join-temple
+    description: "Join a temple."
+    icon: '⛪'
+    match: '^GUILD (?:36|82|84|88|90|92|94|98|106) rank=\d'
+
+  - name: "High priest"
+    id: top-temple
+    description: "Reach the highest rank of a temple."
+    icon: '🙏'
+    match: '^GUILD (?:36|82|84|88|90|92|94|98|106) rank=(?:9|\d\d)\s*$'
+
+  - name: "Knighted"
+    id: join-knights
+    description: "Join a knightly order."
+    icon: '🐴'
+    match: '^GUILD (?:37|83|85|89|93|95|99|368|40[89]|41[0-8]) rank=\d'
+
+  - name: "Lord commander"
+    id: top-knights
+    description: "Reach the highest rank of a knightly order."
+    icon: '🎖️'
+    match: '^GUILD (?:37|83|85|89|93|95|99|368|40[89]|41[0-8]) rank=(?:9|\d\d)\s*$'
+
+  - name: "Joiner"
+    id: guilds-4
+    description: "Belong to four guilds, temples or orders at once."
+    icon: '🤝'
+    distinct: '^GUILD (\d+) rank='
+    count: 4
+
+  # --- reputation ---
+
+  - name: "Man of the people"
+    id: rep-commoners
+    description: "Reach 50 reputation with the commoners."
+    icon: '🧑‍🌾'
+    max: '^REPUTATION Commoners = (-?\d+)\s*$'
+    count: 50
+
+  - name: "Friend of the court"
+    id: rep-nobility
+    description: "Reach 50 reputation with the nobility."
+    icon: '🏰'
+    max: '^REPUTATION Nobility = (-?\d+)\s*$'
+    count: 50
+
+  - name: "Valued customer"
+    id: rep-merchants
+    description: "Reach 50 reputation with the merchants."
+    icon: '🛒'
+    max: '^REPUTATION Merchants = (-?\d+)\s*$'
+    count: 50
+
+  - name: "Known in the shadows"
+    id: rep-underworld
+    description: "Reach 50 reputation with the underworld."
+    icon: '🕶️'
+    max: '^REPUTATION Underworld = (-?\d+)\s*$'
+    count: 50
+
+  # --- curses and crimes ---
+
+  - name: "Children of the night"
+    id: vampire
+    description: "Become a vampire."
+    icon: '🧛'
+    match: '^CURSE Vampirism-Curse'
+    hidden: true
+
+  - name: "Moon-bound"
+    id: lycanthrope
+    description: "Become a werewolf or wereboar."
+    icon: '🐺'
+    match: '^CURSE Lycanthropy-Curse'
+    hidden: true
+
+  - name: "Blood ties"
+    id: vampire-clan
+    description: "Join a vampire clan."
+    icon: '🩸'
+    match: '^VAMPIRE CLAN \d+'
+    hidden: true
+
+  - name: "Something in the blood"
+    id: infected
+    description: "Catch vampirism or lycanthropy."
+    icon: '🦠'
+    match: '^INFECTION '
+    hidden: true
+
+  - name: "Wanted"
+    id: crime
+    description: "Commit a crime and get caught at it."
+    icon: '🚨'
+    match: '^CRIME (?!None)\w'
+
+  - name: "Murderer"
+    id: murder
+    description: "Be wanted for murder."
+    icon: '🔪'
+    match: '^CRIME Murder'
+    hidden: true
+
+  - name: "Traitor"
+    id: treason
+    description: "Be wanted for high treason."
+    icon: '⚖️'
+    match: '^CRIME High_Treason'
+    hidden: true
+
+  # --- artifacts (carried in a save) ---
+
+  - name: "The Masque of Clavicus"
+    id: art-masque
+    description: "Own The Masque of Clavicus."
+    icon: '🎭'
+    match: '^ITEM The\ Masque\ of\ Clavicus\s*$'
+
+  - name: "The Mehrunes Razor"
+    id: art-razor
+    description: "Own The Mehrunes Razor."
+    icon: '🔪'
+    match: '^ITEM The\ Mehrunes\ Razor\s*$'
+
+  - name: "The Mace of Molag Bal"
+    id: art-mace-molag
+    description: "Own The Mace of Molag Bal."
+    icon: '🔨'
+    match: '^ITEM The\ Mace\ of\ Molag\ Bal\s*$'
+
+  - name: "The Hircine Ring"
+    id: art-hircine-ring
+    description: "Own The Hircine Ring."
+    icon: '💍'
+    match: '^ITEM The\ Hircine\ Ring\s*$'
+
+  - name: "The Sanguine Rose"
+    id: art-sanguine-rose
+    description: "Own The Sanguine Rose."
+    icon: '🌹'
+    match: '^ITEM The\ Sanguine\ Rose\s*$'
+
+  - name: "Oghma Infinium"
+    id: art-oghma
+    description: "Own Oghma Infinium."
+    icon: '📕'
+    match: '^ITEM Oghma\ Infinium\s*$'
+
+  - name: "The Wabbajack"
+    id: art-wabbajack
+    description: "Own The Wabbajack."
+    icon: '🌀'
+    match: '^ITEM The\ Wabbajack\s*$'
+
+  - name: "The Ring of Namira"
+    id: art-namira-ring
+    description: "Own The Ring of Namira."
+    icon: '💍'
+    match: '^ITEM The\ Ring\ of\ Namira\s*$'
+
+  - name: "The Skull of Corruption"
+    id: art-skull
+    description: "Own The Skull of Corruption."
+    icon: '💀'
+    match: '^ITEM The\ Skull\ of\ Corruption\s*$'
+
+  - name: "Azura's Star"
+    id: art-azura-star
+    description: "Own Azura's Star."
+    icon: '⭐'
+    match: '^ITEM Azura''s\ Star\s*$'
+
+  - name: "Volendrung"
+    id: art-volendrung
+    description: "Own Volendrung."
+    icon: '🔨'
+    match: '^ITEM Volendrung\s*$'
+
+  - name: "Auriel's Bow"
+    id: art-auriel-bow
+    description: "Own Auriel's Bow."
+    icon: '🏹'
+    match: '^ITEM Auriel''s\ Bow\s*$'
+
+  - name: "Necromancer's Amulet"
+    id: art-necro-amulet
+    description: "Own Necromancer's Amulet."
+    icon: '📿'
+    match: '^ITEM Necromancer''s\ Amulet\s*$'
+
+  - name: "Chrysamere"
+    id: art-chrysamere
+    description: "Own Chrysamere."
+    icon: '🗡️'
+    match: '^ITEM Chrysamere\s*$'
+
+  - name: "Lord's Mail"
+    id: art-lords-mail
+    description: "Own Lord's Mail."
+    icon: '🥋'
+    match: '^ITEM Lord''s\ Mail\s*$'
+
+  - name: "Staff of Magnus"
+    id: art-staff-magnus
+    description: "Own Staff of Magnus."
+    icon: '🪄'
+    match: '^ITEM Staff\ of\ Magnus\s*$'
+
+  - name: "Ring of Khajiit"
+    id: art-khajiit-ring
+    description: "Own Ring of Khajiit."
+    icon: '💍'
+    match: '^ITEM Ring\ of\ Khajiit\s*$'
+
+  - name: "Auriel's Shield"
+    id: art-auriel-shield
+    description: "Own Auriel's Shield."
+    icon: '🛡️'
+    match: '^ITEM Auriel''s\ Shield\s*$'
+
+  - name: "Spell Breaker"
+    id: art-spell-breaker
+    description: "Own Spell Breaker."
+    icon: '🛡️'
+    match: '^ITEM Spell\ Breaker\s*$'
+
+  - name: "Skeleton's Key"
+    id: art-skeleton-key
+    description: "Own Skeleton's Key."
+    icon: '🗝️'
+    match: '^ITEM Skeleton''s\ Key\s*$'
+
+  - name: "Ebony Blade"
+    id: art-ebony-blade
+    description: "Own Ebony Blade."
+    icon: '⚔️'
+    match: '^ITEM Ebony\ Blade\s*$'
+
+  - name: "Collector of legends"
+    id: artifacts-5
+    description: "Own five different artifacts."
+    icon: '🏛️'
+    distinct: '^ITEM (The\ Masque\ of\ Clavicus|The\ Mehrunes\ Razor|The\ Mace\ of\ Molag\ Bal|The\ Hircine\ Ring|The\ Sanguine\ Rose|Oghma\ Infinium|The\ Wabbajack|The\ Ring\ of\ Namira|The\ Skull\ of\ Corruption|Azura''s\ Star|Volendrung|Auriel''s\ Bow|Necromancer''s\ Amulet|Chrysamere|Lord''s\ Mail|Staff\ of\ Magnus|Ring\ of\ Khajiit|Auriel''s\ Shield|Spell\ Breaker|Skeleton''s\ Key|Ebony\ Blade)\s*$'
+    count: 5
+
+  - name: "Treasury of the gods"
+    id: artifacts-all
+    description: "Own every artifact."
+    icon: '✨'
+    distinct: '^ITEM (The\ Masque\ of\ Clavicus|The\ Mehrunes\ Razor|The\ Mace\ of\ Molag\ Bal|The\ Hircine\ Ring|The\ Sanguine\ Rose|Oghma\ Infinium|The\ Wabbajack|The\ Ring\ of\ Namira|The\ Skull\ of\ Corruption|Azura''s\ Star|Volendrung|Auriel''s\ Bow|Necromancer''s\ Amulet|Chrysamere|Lord''s\ Mail|Staff\ of\ Magnus|Ring\ of\ Khajiit|Auriel''s\ Shield|Spell\ Breaker|Skeleton''s\ Key|Ebony\ Blade)\s*$'
+    count: 21
+    hidden: true

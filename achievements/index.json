@@ -33,16 +33,21 @@
     "Daggerfall Unity - GOG Cut"
    ],
    "author": "",
-   "count": 63,
-   "description": "UNTESTED: follows the main quest through the lines Daggerfall Unity already writes in its Player.log. No mod needed.",
-   "extras": [],
-   "hidden": 9,
+   "count": 128,
+   "description": "UNTESTED: follows quests and travels through Daggerfall Unity's Player.log and, with the ludodex_dfu.py save reader, your character (level, skills, guild ranks, houses, curses, artifacts…).",
+   "extras": [
+    {
+     "path": "daggerfall-unity/ludodex_dfu.py",
+     "sha256": "20dbee850205abdeff998c6cfd09bf56fec74b36fe0906a856121d951c6d2096"
+    }
+   ],
+   "hidden": 16,
    "id": "daggerfall-unity",
    "language": "",
-   "log": "~/.config/unity3d/Daggerfall Workshop/Daggerfall Unity/Player.log",
-   "mod": "",
+   "log": "ludodex-dfu.log next to Player.log, written by ludodex_dfu.py (launch option: python3 ludodex_dfu.py %command%). Without it, Player.log alone.",
+   "mod": "ludodex_dfu.py",
    "name": "Daggerfall Unity",
-   "sha256": "2dce76d1d566ecb16a0e7d214e8ef59349b8c9cabc57d4a36f5130ae058fa764",
+   "sha256": "a1aee84099ce8e1c1eccdfe3e1c73c9c8a313a7a16a29599375073f5fa4ca907",
    "url": "",
    "version": "",
    "yaml": "daggerfall-unity/daggerfall-unity-achievements.yaml"
