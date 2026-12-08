@@ -68,7 +68,7 @@ def test_live_page_script_and_static_page(con):
     static = export.render_html(d)
     assert "<script>" not in static.replace(EVIL, "")       # sans Worker : aucune ligne de script
     page = export.render_html(d, live_url="https://w.example/")
-    assert '"url": "https://w.example/live"' in page and '"kind": "week"' in page
+    assert '"url": "https://w.example/live"' in page
     assert page.count("<script>") == 1 and export.render_body(d) in page
 
 

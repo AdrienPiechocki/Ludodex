@@ -217,6 +217,11 @@ overflow-x:auto;padding:4px 0}
 .col li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .col .none{color:var(--dim);font-size:.85rem}
 footer{margin-top:2.5rem;color:var(--dim);font-size:.8rem;text-align:center}
+.tab{position:absolute;opacity:0;pointer-events:none}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.tabs label{cursor:pointer;padding:6px 14px;border-radius:999px;background:var(--card);color:var(--text);font-size:.9rem}
+.tabs label:hover{outline:1px solid var(--accent)}
+.tab:focus-visible~.tabs label{outline:1px dashed var(--line)}
 .now{display:flex;gap:14px;align-items:center;max-width:1040px;margin:16px auto 0;padding:10px 14px;
 background:var(--card);border-radius:12px;border:1px solid var(--line)}
 .now[hidden]{display:none}
@@ -228,7 +233,8 @@ background:var(--card);border-radius:12px;border:1px solid var(--line)}
 @keyframes pulse{50%{opacity:.35}}
 @media print{:root{--bg:#fff;--card:#f1f1f5;--line:#dcdce4;--text:#1c1c22;--dim:#6a6a78;--up:#1f8f4d;--down:#c0392b;
 --accent:#614d8f;--h0:#ececf2;--h1:#d9d0ee;--h2:#bba9e0;--h3:#8e73c4;--h4:#614d8f}
-.retro{padding:0}.card,.top li,.chart,.col,.pie{break-inside:avoid}}
+.retro{padding:0}.card,.top li,.chart,.col,.pie{break-inside:avoid}
+.tabs{display:none}.retro .period{display:block!important}.period+.period{break-before:page}}
 """
 
 
@@ -421,11 +427,28 @@ def render_body(d):
 """
 
 
-def render_html(d, css_href=None, live_url=""):
+def _periods_html(d, periods):
+    """Une période par panneau ; à plusieurs, des onglets en CSS seul (boutons radio) : la page statique
+    reste sans script. Le panneau de `d` est ouvert au départ."""
+    if len(periods) == 1:
+        return f'<div class="period" id="p-{d["kind"]}">\n{render_body(d)}</div>\n'
+    radios = "".join(f'<input type="radio" name="period" class="tab" id="t-{p["kind"]}"'
+                     f'{" checked" if p["kind"] == d["kind"] else ""}>' for p in periods)
+    tabs = "".join(f'<label for="t-{p["kind"]}">{_e(p["title"])}</label>' for p in periods)
+    panels = "".join(f'<div class="period" id="p-{p["kind"]}">\n{render_body(p)}</div>\n' for p in periods)
+    rules = "".join(f'#t-{k}:checked~#p-{k}{{display:block}}'
+                    f'#t-{k}:checked~.tabs label[for=t-{k}]{{background:var(--accent);color:#fff}}'
+                    for k in (p["kind"] for p in periods))
+    return f'<style>.retro .period{{display:none}}{rules}</style>\n{radios}<nav class="tabs">{tabs}</nav>\n{panels}'
+
+
+def render_html(d, css_href=None, live_url="", periods=None):
     """Page HTML complète ; `css_href` = lien vers la feuille de style, sinon le CSS est intégré.
 
-    `live_url` (adresse du Worker, cf. share/workers/ludodex-worker.js) : la page affiche le jeu en cours et,
-    sans filtre de jeu, remplace son contenu par la dernière rétrospective publiée par Ludodex."""
+    `periods` : rétrospectives (`collect`) de chaque période à proposer en onglets, `d` compris ; seule `d`
+    par défaut. `live_url` (adresse du Worker, cf. share/workers/ludodex-worker.js) : la page affiche le jeu
+    en cours et, sans filtre de jeu, remplace chaque période par la dernière publiée par Ludodex."""
+    periods = periods or [d]
     style = (f'<link rel="stylesheet" href="{_e(css_href)}">' if css_href else f"<style>\n{CSS}</style>")
     live = _live_script(d, live_url) if live_url else ""
     return f"""<!doctype html>
@@ -440,7 +463,7 @@ def render_html(d, css_href=None, live_url=""):
 <body>
 <div class="now" id="now" hidden></div>
 <main class="retro" id="retro">
-{render_body(d)}</main>
+{_periods_html(d, periods)}</main>
 {live}</body>
 </html>
 """
@@ -452,7 +475,7 @@ LIVE_REFRESH_SEC = 60
 def _live_script(d, live_url):
     """Script de la version « en direct » : relit le Worker toutes les minutes. Le contenu publié vient de
     Ludodex lui-même (`render_body`, déjà échappé) ; le jeu en cours est inséré en texte, jamais en HTML."""
-    cfg = {"url": live_url.rstrip("/") + "/live", "kind": d["kind"], "game": bool(d["game"]),
+    cfg = {"url": live_url.rstrip("/") + "/live", "game": bool(d["game"]),
            "every": LIVE_REFRESH_SEC * 1000, "lang": get_lang(),
            "playing": tr("Playing now"), "since": tr("for {time}")}
     data = (json.dumps(cfg, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
@@ -488,8 +511,10 @@ def _live_script(d, live_url):
       if (!r.ok) return;
       const live = await r.json();
       showNow(live.now);
-      const body = !C.game && live.retro && live.retro[C.kind];
-      if (typeof body === "string" && body) document.getElementById("retro").innerHTML = body;
+      if (!C.game && live.retro) for (const k in live.retro) {{
+        const panel = document.getElementById("p-" + k);
+        if (panel && typeof live.retro[k] === "string" && live.retro[k]) panel.innerHTML = live.retro[k];
+      }}
     }} catch (_) {{ /* hors ligne ou Worker injoignable : la page garde son contenu */ }}
   }}
   load();
@@ -513,11 +538,14 @@ def export(con, kind, fmt, path, now=None, game=None, inline=False, theme=None, 
     path.parent.mkdir(parents=True, exist_ok=True)
     d = collect(con, kind, now=now, game=game)
     if fmt == "html":
+        # Web : les trois périodes en onglets (celles activées dans les réglages, `kind` toujours), `kind` ouverte
+        periods = [d if k == kind else collect(con, k, now=now, game=game) for k in KINDS
+                   if k == kind or S.retro_enabled(con, k)]
         if inline:
-            path.write_text(render_html(d, live_url=live_url), encoding="utf-8")
+            path.write_text(render_html(d, live_url=live_url, periods=periods), encoding="utf-8")
             return [path]
         css = path.with_suffix(".css")
-        path.write_text(render_html(d, css_href=css.name, live_url=live_url), encoding="utf-8")
+        path.write_text(render_html(d, css_href=css.name, live_url=live_url, periods=periods), encoding="utf-8")
         css.write_text(CSS, encoding="utf-8")
         return [path, css]
     from . import export_draw            # Cairo : chargé seulement pour PNG / PDF

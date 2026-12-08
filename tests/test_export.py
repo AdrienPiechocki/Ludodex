@@ -142,3 +142,13 @@ def test_png_pdf_with_pie(con, tmp_path):
         out = tmp_path / f"r.{fmt}"
         export.export(con, "month", fmt, str(out), now=NOW)
         assert out.stat().st_size > 5000
+
+
+def test_web_export_has_every_period_as_tabs(con, tmp_path):
+    (p,) = export.export(con, "month", "html", tmp_path / "r.html", now=NOW, inline=True)
+    page = p.read_text()
+    assert all(f'id="p-{k}"' in page for k in export.KINDS)
+    assert page.count(" checked>") == 1 and 'id="t-month" checked' in page     # période affichée ouverte
+    con.execute("INSERT INTO settings (key, value) VALUES ('retro_enable_year', '0')")
+    (p,) = export.export(con, "week", "html", tmp_path / "s.html", now=NOW, inline=True)
+    assert 'id="p-year"' not in p.read_text()                               # période masquée : absente
