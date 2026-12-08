@@ -740,8 +740,12 @@ class AchievementsMixin:
         verrouillé. Téléchargée une seule fois en arrière-plan dans le cache partagé avec l'overlay ; en
         attendant, ou sans icône, l'emoji d'avant tient la place. Jamais pour un succès masqué : l'icône
         trahirait le spoiler."""
-        slot = Gtk.Box(valign=Gtk.Align.CENTER, width_request=self.ACH_ICON_PX, height_request=self.ACH_ICON_PX)
-        emoji = Gtk.Label(label="❔" if mask else ("🏆" if done else "🔒"), hexpand=True,
+        # hexpand=False posé explicitement : sans lui, un enfant qui s'étend ferait s'étendre l'emplacement,
+        # et le titre de la ligne serait repoussé au milieu.
+        slot = Gtk.Box(valign=Gtk.Align.CENTER, width_request=self.ACH_ICON_PX, height_request=self.ACH_ICON_PX,
+                       hexpand=False)
+        emoji = Gtk.Label(label="❔" if mask else ("🏆" if done else "🔒"), width_request=self.ACH_ICON_PX,
+                          halign=Gtk.Align.CENTER,
                           css_classes=["accent"] if (done and not mask) else ["dim-label"])
         slot.append(emoji)
         url = "" if mask else ACH_ICON_URL(a.get("badge") or a.get("icon") or "")
