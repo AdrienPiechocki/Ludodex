@@ -131,7 +131,7 @@ class RetroMixin:
         if fmt == "live":
             return self._ask_live_worker()
         kind, game = self._retro_kind, self._retro_game or None
-        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind)}.{fmt}")
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind, fmt=fmt)}.{fmt}")
 
         def chosen(d, res):
             try:

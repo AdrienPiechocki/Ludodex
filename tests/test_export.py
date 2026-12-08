@@ -112,6 +112,8 @@ def test_helpers():
     assert export.delta(5, 3)[1] == "up" and export.delta(3, 5)[1] == "down" and export.delta(3, 3) == ("—", "flat")
     assert export.delta(5, 3, invert=True)[1] == "down"
     assert export.filename("week", NOW) == "ludodex-retro-week-2026-11-18"
+    assert export.filename("week", NOW, "pdf") == "ludodex-retro-week-2026-11-18"
+    assert export.filename("week", NOW, "html") == "ludodex-retro-2026-11-18"     # les trois périodes
 
 
 def test_html_has_pie_and_all_covers_even_when_large(con, tmp_path, monkeypatch):

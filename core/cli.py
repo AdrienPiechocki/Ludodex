@@ -280,7 +280,7 @@ def main():
                 now = datetime.datetime.strptime(args.date, "%Y-%m-%d").replace(hour=12).timestamp()
             except ValueError:
                 raise SystemExit(tr("invalid date: {d} (YYYY-MM-DD)", d=args.date))
-        out = args.output or retro_export.filename(args.kind, now) + "." + args.format
+        out = args.output or retro_export.filename(args.kind, now, args.format) + "." + args.format
         for path in retro_export.export(con, args.kind, args.format, out, now=now, game=args.game,
                                         inline=args.inline, theme=args.theme):
             print(path)
