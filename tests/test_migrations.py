@@ -118,3 +118,22 @@ def test_legacy_game_notes_table_is_kept_and_imported(tmp_path):
     rows = con.execute("SELECT title, body, position FROM game_notes WHERE game_id=? ORDER BY position", (gid,)).fetchall()
     assert [tuple(r) for r in rows] == [("Un", "texte 1", 0), ("Deux", "texte 2", 1), ("", "unique", 2)]
     assert con.execute("SELECT COUNT(*) FROM game_notes_legacy").fetchone()[0] == 4    # ancienne table intacte
+
+
+def test_legacy_soft_deleted_games_are_really_deleted(tmp_path):
+    """Les fiches supprimées à l'ancienne (`removed=1`) sont effacées, pour que
+    l'importation puisse rajouter le jeu ; les autres restent intactes."""
+    p = tmp_path / "games.db"
+    con = sqlite3.connect(p)
+    con.row_factory = sqlite3.Row
+    M.migrate(con, p)
+    con.execute("INSERT INTO games (id, source, ext_id, name, removed) VALUES (1, 'itch', 'c1', 'Type Help', 1)")
+    con.execute("INSERT INTO games (id, source, ext_id, name) VALUES (2, 'itch', 'c2', 'Gardé')")
+    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (1, 10, 70, 1), (2, 10, 70, 1)")
+    con.execute("INSERT INTO settings (key, value) VALUES ('ra_game_1', '5')")
+    con.execute("PRAGMA user_version = 19")
+    con.commit()
+    assert M.migrate(con, p) == [20]
+    assert [r["name"] for r in con.execute("SELECT name FROM games")] == ["Gardé"]
+    assert [r["game_id"] for r in con.execute("SELECT game_id FROM sessions")] == [2]
+    assert con.execute("SELECT COUNT(*) FROM settings WHERE key='ra_game_1'").fetchone()[0] == 0

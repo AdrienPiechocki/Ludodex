@@ -278,11 +278,25 @@ def m_19_game_removed(con):
         con.execute("ALTER TABLE games ADD COLUMN removed INTEGER NOT NULL DEFAULT 0")
 
 
+def m_20_purge_removed(con):
+    """« Supprimer » efface désormais VRAIMENT un jeu (`games.delete_game`). Les fiches
+    supprimées à l'ancienne — gardées, marquées `removed` — n'avaient plus aucun moyen de
+    revenir, pas même par l'importation : elles sont effacées comme le sont les
+    nouvelles, pour que la plateforme qui les a encore les rajoute. Les jaquettes
+    restent sur le disque : un fichier orphelin ne gêne rien, et la transaction de la
+    migration doit pouvoir s'annuler. (La base est sauvegardée avant toute migration.)"""
+    from .games import purge_game
+    if "removed" not in columns(con, "games"):
+        return
+    for (gid,) in con.execute("SELECT id FROM games WHERE removed != 0").fetchall():
+        purge_game(con, gid)
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
               (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed),
               (14, m_14_game_notes), (15, m_15_captures), (16, m_16_steam_notes),
               (17, m_17_steam_notes_seen), (18, m_18_session_memo),
-              (19, m_19_game_removed)]
+              (19, m_19_game_removed), (20, m_20_purge_removed)]
 LATEST = MIGRATIONS[-1][0]
 
 

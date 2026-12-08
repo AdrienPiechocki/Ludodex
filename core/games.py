@@ -23,24 +23,38 @@ def delete_game(con, gid):
     prochain jeu ajouté, qui n'héritera ainsi ni d'une jaquette ni d'un réglage.
 
     Renvoie False si ce `gid` n'existe pas."""
+    fichiers = purge_game(con, gid)
+    if fichiers is None:
+        return False
+    con.commit()
+    remove_cover_files(fichiers)
+    return True
+
+
+def purge_game(con, gid):
+    """Le cœur de `delete_game`, SANS commit — pour qu'une migration l'emploie dans sa
+    transaction. Renvoie les jaquettes à effacer une fois validé (voir
+    `remove_cover_files`), ou None si ce `gid` n'existe pas."""
     from .covers import covers_dir, custom_covers_dir   # import local : covers dépend de db
     g = con.execute("SELECT cover_path, custom_cover FROM games WHERE id=?", (gid,)).fetchone()
     if g is None:
-        return False
+        return None
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for t in _TABLES_DU_JEU:
         if t in tables:
             con.execute(f"DELETE FROM {t} WHERE game_id=?", (gid,))
     con.executemany("DELETE FROM settings WHERE key=?", [(f"{k}{gid}",) for k in _REGLAGES_DU_JEU])
     con.execute("DELETE FROM games WHERE id=?", (gid,))
-    con.commit()
-    for d, name in ((covers_dir(), g["cover_path"]), (custom_covers_dir(), g["custom_cover"])):
-        if name:
-            try:
-                (d / name).unlink(missing_ok=True)
-            except OSError:
-                pass
-    return True
+    return [d / name for d, name in ((covers_dir(), g["cover_path"]), (custom_covers_dir(), g["custom_cover"]))
+            if name]
+
+
+def remove_cover_files(fichiers):
+    for f in fichiers:
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def set_status_many(con, gids, status):
