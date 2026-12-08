@@ -220,6 +220,13 @@ class LibraryMixin:
         for s in STATUTS:
             filter_sec.append(P.status_label(s), f"win.lib-filter::{s}")
         menu.append_section(tr("Status"), filter_sec)
+        # les fiches supprimées ne sont nulle part ailleurs : leur liste est rangée ici
+        deleted = Gio.SimpleAction.new("lib-deleted", None)
+        deleted.connect("activate", lambda *_: self._open_deleted_games())
+        self.add_action(deleted)
+        other = Gio.Menu()
+        other.append(tr("Trash…"), "win.lib-deleted")
+        menu.append_section(None, other)
         return menu
 
     def _on_sort(self, action, param):
@@ -1730,6 +1737,52 @@ class LibraryMixin:
             self._refresh_covers_summary()  # le dénominateur du « X/Y » vient de bouger
         dlg.connect("response", on_resp)
         dlg.present(win)
+
+    def _open_deleted_games(self):
+        """« Corbeille » : chaque fiche retirée par « Supprimer », avec sa plateforme
+        et « Restaurer ». Une importation ne les fait jamais revenir d'elle-même —
+        c'est le seul chemin, hors `ludodex restore`."""
+        win = Adw.Dialog(content_width=460, content_height=560, title=tr("Trash"))
+        noms = dict(P.AUTO_SOURCES)
+        group = Adw.PreferencesGroup(description=tr(
+            "Deleted games are left out of the library and of imports. Restoring brings "
+            "one back with its sessions, notes and achievements."))
+        page = Adw.PreferencesPage()
+        page.add(group)
+        vide = Adw.StatusPage(icon_name="user-trash-symbolic", title=tr("Trash is empty"), vexpand=True)
+        stack = Gtk.Stack()
+        stack.add_named(page, "liste")
+        stack.add_named(vide, "vide")
+        rows = []
+
+        def remplir():
+            for r in rows:
+                group.remove(r)
+            rows.clear()
+            for g in P.deleted_games(self.con):
+                row = Adw.ActionRow(title=GLib.markup_escape_text(g["name"]),
+                                    subtitle=noms.get(g["source"], g["source"].capitalize()))
+                b = Gtk.Button(label=tr("Restore"), valign=Gtk.Align.CENTER, css_classes=["flat"])
+                b.connect("clicked", lambda _b, gid=g["id"], name=g["name"]: restaurer(gid, name))
+                row.add_suffix(b)
+                group.add(row)
+                rows.append(row)
+            stack.set_visible_child_name("liste" if rows else "vide")
+
+        def restaurer(gid, name):
+            if P.restore_game(self.con, gid):
+                self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(
+                    tr("“{name}” is back in the library", name=name))))
+                self._build_lib()
+                self._refresh_collections()
+                self._refresh_covers_summary()
+            remplir()
+
+        remplir()
+        view = Adw.ToolbarView(content=stack)
+        view.add_top_bar(Adw.HeaderBar())
+        win.set_child(view)
+        win.present(self)
 
     def _on_auto_collection(self, row, _p, source):
         P.set_auto_collection_enabled(self.con, source, row.get_active())
