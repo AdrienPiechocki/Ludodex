@@ -55,3 +55,11 @@ def test_reveal_setting_and_disabled_source():
     c.commit()
     names = {g["name"] for g in data_of(A.achievements_html(c, now=0, covers=False))["games"]}
     assert names == {"Retro"}                                               # Steam coupé : jeu absent
+
+
+def test_sources_listed_for_the_filter():
+    c = make_con()
+    data = data_of(A.achievements_html(c, now=0, covers=False))
+    assert [k for k, _l in data["sources"]] == ["ra", "steam"]             # ordre du filtre de l'appli
+    srcs = {g["name"]: {a["src"] for a in g["achs"]} for g in data["games"]}
+    assert srcs["Retro"] == {"ra"} and srcs[EVIL] == {"steam"}
