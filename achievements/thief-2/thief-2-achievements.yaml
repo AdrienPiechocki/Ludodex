@@ -2,7 +2,7 @@ game:
   name: "Thief 2: The Metal Age"
   aliases: ["Thief II: The Metal Age", "Thief 2", "Thief™ II: The Metal Age"]
   steam_appid: 211740
-  version: "1.1.0"
+  version: "1.2.0"
   language: en
   description: "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file."
   mod: "ludodex.nut"
@@ -20,12 +20,13 @@ game:
 # Installation (see README.md): copy ludodex.dml into the "dbmods" folder and ludodex.nut
 # into the "sq_scripts" folder, both next to Thief2.exe (create them if needed).
 # The script logs, through the engine's log file:
-#   LUDODEX MISSION START | miss=2 | diff=0 | logger=1.1.0      (diff: 0 Normal, 1 Hard, 2 Expert)
+#   LUDODEX MISSION START | miss=2 | diff=0 | logger=1.2.0      (diff: 0 Normal, 1 Hard, 2 Expert)
 #   LUDODEX GOAL 1 COMPLETE | miss=2 | diff=0 | kind=optional      (required / optional / bonus)
 #   LUDODEX USED water | arch=waterarr | n=1 | total=12 | miss=2 | diff=0   (campaign total per kind of tool:
 #     a stack of Garrett's inventory went down — fired, thrown, drunk, or dropped)
 #   LUDODEX MISSION COMPLETE | miss=2 | diff=0 | loot=1250 | kills=0 | ko=3 | bodies=0 | innocents=0 | secrets=1/4 | pockets=2 | backstabs=0 | time=…
-#   LUDODEX CAMPAIGN | miss=2 | missions=2 | expert=0 | loot=1600 | kills=0 | ko=5 | pockets=3 | secrets=1
+#   LUDODEX GHOST | miss=2 | diff=0 | level=supreme       (logger 1.2.0, see the Ghost section)
+#   LUDODEX CAMPAIGN | miss=2 | missions=2 | expert=0 | ghosts=1 | ghosts_expert=0 | supreme=1 | loot=1600 | kills=0 | ko=5 | pockets=3 | secrets=1
 #   LUDODEX MISSION FAILED | …   LUDODEX PLAYER DIED | …   LUDODEX MISSION END | …
 # The game rewrites its log at each launch, hence `snapshot: true`; campaign totals are kept in
 # campaign quest variables by the script (they follow your saves), so counters don't depend on
@@ -373,3 +374,69 @@ achievements:
     description: "Reach the first milestone of every kind of arrow and the flash bombs."
     icon: '🧰'
     all_of: [water-10, fire-10, moss-10, rope-10, gas-5, noise-5, flash-10, vine-10]
+
+  # --- Ghost challenge (logger 1.2.0) ---
+  # A LudodexAI script on every AI counts alerts per mission: level 2 = suspicious, 3 = searching
+  # or attacking. Ghost: mission complete with nobody killed, knocked out, gassed or hurt, no body
+  # found and no AI ever at level 3. Supreme ghost: also no AI ever suspicious (level 2) and
+  # Garrett never hurt. The engine can't say what alerted an AI, so a scripted alarm counts too.
+
+  - name: "Never spotted"
+    id: no-high-alert
+    description: "Complete a mission without any guard ever searching for you or attacking you."
+    icon: '🌫️'
+    match: 'LUDODEX MISSION COMPLETE \|.*\| alert3=0 \|'
+
+  - name: "Ghost"
+    id: ghost
+    description: "Ghost a mission: no kill, no knockout, no damage, no body found, never at full alert."
+    icon: '👻'
+    match: 'LUDODEX GHOST \|'
+
+  - name: "Supreme ghost"
+    id: supreme-ghost
+    description: "Ghost a mission without even making a guard suspicious, and without getting hurt."
+    icon: '🕯️'
+    match: 'LUDODEX GHOST \|.*\| level=supreme'
+
+  - name: "Ghost on Expert"
+    id: ghost-expert
+    description: "Ghost a mission on Expert."
+    icon: '🎩'
+    match: 'LUDODEX GHOST \| miss=\d+ \| diff=2 \|'
+
+  - name: "Supreme ghost on Expert"
+    id: supreme-ghost-expert
+    description: "Supreme-ghost a mission on Expert."
+    icon: '🌘'
+    match: 'LUDODEX GHOST \| miss=\d+ \| diff=2 \| level=supreme'
+
+  - name: "Haunting"
+    id: ghost-5
+    description: "Ghost 5 missions of one campaign."
+    icon: '🏚️'
+    max: 'LUDODEX CAMPAIGN \|.* ghosts=(\d+) \|'
+    count: 5
+
+  - name: "Ghost of the Metal Age"
+    id: ghost-all
+    description: "Ghost 15 missions of one campaign."
+    icon: '👁️'
+    max: 'LUDODEX CAMPAIGN \|.* ghosts=(\d+) \|'
+    count: 15
+
+  - name: "Ghost Master"
+    id: ghost-all-expert
+    description: "Ghost 15 missions of one campaign on Expert."
+    icon: '🏆'
+    max: 'LUDODEX CAMPAIGN \|.* ghosts_expert=(\d+) \|'
+    count: 15
+    hidden: true
+
+  - name: "Nobody was ever here"
+    id: supreme-all
+    description: "Supreme-ghost 15 missions of one campaign."
+    icon: '✨'
+    max: 'LUDODEX CAMPAIGN \|.* supreme=(\d+) \|'
+    count: 15
+    hidden: true

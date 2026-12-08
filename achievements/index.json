@@ -457,28 +457,28 @@
     "Thief™ II: The Metal Age"
    ],
    "author": "",
-   "count": 51,
+   "count": 60,
    "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
    "extras": [
     {
      "path": "thief-2/ludodex.dml",
-     "sha256": "01e92cb0680e554c71cc78cce9824e87c8fbdecb9396a3f4eb4cd5d7213909a6"
+     "sha256": "f8620a6a6d73dd6b7082a6b06517b658e25fbe25475f1e2db5740dd854dbde2e"
     },
     {
      "path": "thief-2/ludodex.nut",
-     "sha256": "716305ecc423cf1a9d3a4e179a24f583c750400e165a1f5268a3957a4ab46d32"
+     "sha256": "5d40cbef64a868ddd6a411e5906e08fc01b5e3af28867b9e036a48bed3db01d3"
     }
    ],
-   "hidden": 5,
+   "hidden": 7,
    "id": "thief-2",
    "language": "en",
    "log": "Thief2.log next to Thief2.exe (rewritten at each launch)",
    "mod": "ludodex.nut",
    "name": "Thief 2: The Metal Age",
-   "sha256": "b944645a6b43cab631777159585004714b66d02c2074d615ed4bebe2d3b9edaa",
+   "sha256": "054c8011a7da28f454584088d97c0d326ca1b98385ed6a09a968f7800b7a2445",
    "steam_appid": 211740,
    "url": "",
-   "version": "1.1.0",
+   "version": "1.2.0",
    "yaml": "thief-2/thief-2-achievements.yaml"
   },
   {
@@ -488,28 +488,28 @@
     "Thief Gold (NewDark)"
    ],
    "author": "",
-   "count": 48,
+   "count": 57,
    "description": "UNTESTED: a Squirrel script (NewDark) added to the player by a dbmod writes LUDODEX lines into the game's own log file.",
    "extras": [
     {
      "path": "thief-gold/ludodex.dml",
-     "sha256": "01e92cb0680e554c71cc78cce9824e87c8fbdecb9396a3f4eb4cd5d7213909a6"
+     "sha256": "f8620a6a6d73dd6b7082a6b06517b658e25fbe25475f1e2db5740dd854dbde2e"
     },
     {
      "path": "thief-gold/ludodex.nut",
-     "sha256": "716305ecc423cf1a9d3a4e179a24f583c750400e165a1f5268a3957a4ab46d32"
+     "sha256": "5d40cbef64a868ddd6a411e5906e08fc01b5e3af28867b9e036a48bed3db01d3"
     }
    ],
-   "hidden": 5,
+   "hidden": 7,
    "id": "thief-gold",
    "language": "en",
    "log": "Thief.log next to THIEF.EXE (rewritten at each launch)",
    "mod": "ludodex.nut",
    "name": "Thief Gold",
-   "sha256": "138c8eaccf404a4537f87efb75ea611ec0fb394fa83745df4e21fc8db1881d0f",
+   "sha256": "f727e96ddd7ddcfc64bc134c820fdcc2a462aa3b1e2110f320e1d2b998dc02fb",
    "steam_appid": 211600,
    "url": "",
-   "version": "1.1.0",
+   "version": "1.2.0",
    "yaml": "thief-gold/thief-gold-achievements.yaml"
   },
   {

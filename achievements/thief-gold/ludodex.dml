@@ -11,3 +11,13 @@ CreateArch "MetaProperty" "Ludodex_Logger"
 	"Script 0" LudodexLogger
 }
 +MetaProp "Garrett" "Ludodex_Logger"
+
+// LudodexAI on every AI, to count alerts (Ghost challenge)
+CreateArch "MetaProperty" "Ludodex_AI"
+{
+}
++ObjProp "Ludodex_AI" "Scripts"
+{
+	"Script 0" LudodexAI
+}
++MetaProp "Creature" "Ludodex_AI"

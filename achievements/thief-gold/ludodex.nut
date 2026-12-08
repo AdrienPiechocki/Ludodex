@@ -6,6 +6,27 @@
 // variables (ldx_*), so they survive mission changes, saves and the log being rewritten
 // at each launch.
 
+// Attached to every AI (metaprop on "Creature"): counts, per mission, how many times an AI
+// rose to moderate (2, suspicious) or high (3, searching/attacking) alert.
+class LudodexAI extends SqRootScript
+{
+	function OnAlertness()
+	{
+		local lvl = message().level, old = message().oldLevel;
+		if (lvl <= old || lvl < 2)
+			return;
+		for (local l = old + 1; l <= lvl; l++)
+		{
+			if (l < 2)
+				continue;
+			local q = "ldx_alert" + l;
+			Quest.Set(q, (Quest.Exists(q) ? Quest.Get(q) : 0) + 1, eQuestDataType.kQuestDataMission);
+		}
+		Debug.Log(format("LUDODEX ALERT level=%d | ai=%s | miss=%d", lvl,
+			Object.GetName(Object.Archetype(self)), DarkGame.GetCurrentMission()));
+	}
+}
+
 class LudodexLogger extends SqRootScript
 {
 	function Say(s)
@@ -27,7 +48,9 @@ class LudodexLogger extends SqRootScript
 	{
 		return format("loot=%d | kills=%d | ko=%d | bodies=%d | innocents=%d | secrets=%d/%d | pockets=%d | backstabs=%d | time=%d",
 			Q("DrSLootTotal"), Q("DrSKills"), Q("DrSKnockout"), Q("DrSBodyFound"), Q("DrSInnocent"),
-			Q("DrSScrtCnt"), Q("DrSSecrets"), Q("DrSPocketCnt"), Q("DrSBackStabs"), Q("DrSTime"));
+			Q("DrSScrtCnt"), Q("DrSSecrets"), Q("DrSPocketCnt"), Q("DrSBackStabs"), Q("DrSTime"))
+			+ format(" | alert2=%d | alert3=%d | dmgdealt=%d | dmgtaken=%d | gassed=%d",
+			Q("ldx_alert2"), Q("ldx_alert3"), Q("DrSDmgDealt"), Q("DrSDmgTaken"), Q("DrSGassed"));
 	}
 
 	// "complete" = every visible, required goal for this difficulty is met
@@ -162,9 +185,23 @@ class LudodexLogger extends SqRootScript
 			Quest.Set("ldx_ko", Q("ldx_ko") + Q("DrSKnockout"), eQuestDataType.kQuestDataCampaign);
 			Quest.Set("ldx_pockets", Q("ldx_pockets") + Q("DrSPocketCnt"), eQuestDataType.kQuestDataCampaign);
 			Quest.Set("ldx_secrets", Q("ldx_secrets") + Q("DrSScrtCnt"), eQuestDataType.kQuestDataCampaign);
+			// Ghost: nobody killed, knocked out, gassed or hurt, no body found, no AI ever at full alert.
+			// Supreme ghost: on top of that, no AI ever suspicious and Garrett never hurt.
+			local ghost = Q("DrSKills") == 0 && Q("DrSKnockout") == 0 && Q("DrSBodyFound") == 0
+				&& Q("DrSGassed") == 0 && Q("DrSDmgDealt") == 0 && Q("ldx_alert3") == 0;
+			local supreme = ghost && Q("ldx_alert2") == 0 && Q("DrSDmgTaken") == 0;
+			if (ghost)
+			{
+				Quest.Set("ldx_ghost", Q("ldx_ghost") + 1, eQuestDataType.kQuestDataCampaign);
+				if (d >= 2)
+					Quest.Set("ldx_ghost_expert", Q("ldx_ghost_expert") + 1, eQuestDataType.kQuestDataCampaign);
+				if (supreme)
+					Quest.Set("ldx_supreme", Q("ldx_supreme") + 1, eQuestDataType.kQuestDataCampaign);
+				Say(format("GHOST | %s | level=%s", Tag(), supreme ? "supreme" : "ghost"));
+			}
 			Say(format("MISSION COMPLETE | %s | %s", Tag(), Stats()));
-			Say(format("CAMPAIGN | miss=%d | missions=%d | expert=%d | loot=%d | kills=%d | ko=%d | pockets=%d | secrets=%d",
-				m, Q("ldx_missions"), Q("ldx_expert"), Q("ldx_loot"), Q("ldx_kills"), Q("ldx_ko"),
+			Say(format("CAMPAIGN | miss=%d | missions=%d | expert=%d | ghosts=%d | ghosts_expert=%d | supreme=%d | loot=%d | kills=%d | ko=%d | pockets=%d | secrets=%d",
+				m, Q("ldx_missions"), Q("ldx_expert"), Q("ldx_ghost"), Q("ldx_ghost_expert"), Q("ldx_supreme"), Q("ldx_loot"), Q("ldx_kills"), Q("ldx_ko"),
 				Q("ldx_pockets"), Q("ldx_secrets")));
 		}
 		else if (st == "failed" && !IsDataSet("failed"))
@@ -182,7 +219,7 @@ class LudodexLogger extends SqRootScript
 	function OnSim()
 	{
 		if (message().starting)
-			Say(format("MISSION START | %s | logger=1.1.0", Tag()));
+			Say(format("MISSION START | %s | logger=1.2.0", Tag()));
 		else
 			Say(format("MISSION END | %s | %s", Tag(), Stats()));
 	}

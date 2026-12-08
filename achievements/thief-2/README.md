@@ -22,6 +22,13 @@ In the folder that contains `Thief2.exe` (e.g. `~/Jeux/Heroic/Thief 2 - The Meta
 Fan missions work too (the script is attached to the player), but the mission achievements
 only make sense for the original campaign.
 
+## 1.2.0
+
+- Ghost challenge: `dbmods/ludodex.dml` also gives every AI (archetype `Creature`) a
+  `LudodexAI` script that counts alerts. A completed mission is a *ghost* with no kill, knockout,
+  gassing, damage dealt or body found and no AI at full alert; *supreme* if no AI was even
+  suspicious and Garrett was never hurt. Update **both** files.
+
 ## 1.1.0
 
 - Tools: a campaign counter per kind of tool (water/fire/moss/rope/gas/noisemaker/broadhead arrows,
