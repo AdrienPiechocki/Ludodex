@@ -14,7 +14,6 @@ from .stats import auto_tidy, refresh_stats, week_text, month_text, year_text, f
 from .game_collections import find_collection, list_collections, add_collection, rename_collection, delete_collection, \
     collection_game_ids, add_game_to_collection, remove_game_from_collection
 from .importers import import_all, add_custom
-from .games import restore_game
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
 from . import community, export as retro_export, hltb
@@ -261,7 +260,8 @@ def main():
             raise SystemExit(tr("{n} results for '{frag}': ", n=len(rows), frag=args.name)
                              + ", ".join(r["name"] for r in rows))
         g = rows[0]
-        restore_game(con, g["id"])
+        con.execute("UPDATE games SET removed=0 WHERE id=?", (g["id"],))
+        con.commit()
         print(tr("restored: ") + g["name"])
     elif args.cmd == "covers" and args.status:
         print(tr("API key: {state} | folder: {folder}",

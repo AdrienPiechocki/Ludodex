@@ -9,7 +9,7 @@ def delete_game(con, gid):
     l'ignorent, mais ses sessions nourrissent toujours la rétrospective, et ses succès
     (journal suivi, RetroAchievements, Steam, GOG), notes et captures restent en place.
     Une resynchronisation de la plateforme ne la fait PAS revenir (l'upsert ne touche pas
-    `removed`) ; `restore_game` (« Corbeille » ou `ludodex restore <nom>`) la remet dans la bibliothèque.
+    `removed`) ; `ludodex restore <nom>` la remet dans la bibliothèque.
 
     Ne plus effacer la ligne évite aussi que SQLite RÉUTILISE l'id libéré : la jaquette
     `{id}.jpg` et les réglages `tracker_*_{id}` d'un jeu supprimé passaient au suivant.
@@ -17,19 +17,6 @@ def delete_game(con, gid):
     Renvoie False si ce `gid` n'existe pas.
     """
     cur = con.execute("UPDATE games SET removed=1 WHERE id=?", (gid,))
-    con.commit()
-    return cur.rowcount > 0
-
-
-def deleted_games(con):
-    """Fiches retirées par `delete_game`, par nom — ce que la « Corbeille » propose."""
-    return con.execute("SELECT * FROM games WHERE removed != 0 ORDER BY name COLLATE NOCASE").fetchall()
-
-
-def restore_game(con, gid):
-    """Remet une fiche supprimée dans la bibliothèque — démasquée aussi : « restaurer »
-    promet de la revoir, et une fiche masquée resterait invisible. False si rien n'a changé."""
-    cur = con.execute("UPDATE games SET removed=0, hidden=0 WHERE id=? AND removed != 0", (gid,))
     con.commit()
     return cur.rowcount > 0
 
