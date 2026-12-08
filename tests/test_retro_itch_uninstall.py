@@ -30,24 +30,15 @@ def _run(cmd):
     subprocess.run([sys.executable, *cmd[1:]], check=True, timeout=30)
 
 
-def test_retroarch_removes_cd_tracks_and_playlist_entries(tmp_path, monkeypatch):
+def test_retroarch_uninstall_keeps_rom_and_removes_playlist_entries(tmp_path, monkeypatch):
     pl, roms, cue = _retro_setup(tmp_path, monkeypatch)
+    avant = sorted(p.name for p in roms.iterdir())
     ext = json.dumps({"f": 0, "core": "/cores/x.so", "content": cue}, sort_keys=True)
     _run(launch.uninstall_command({"source": "retroarch", "ext_id": ext}))
-    assert sorted(p.name for p in roms.iterdir()) == ["Autre.sfc"]
+    assert sorted(p.name for p in roms.iterdir()) == avant      # la ROM reste sur le disque
     items = json.loads((pl / "Sony - PlayStation.lpl").read_text())["items"]
     assert [i["label"] for i in items] == ["Autre"]
     assert json.loads((pl / "content_history.lpl").read_text())["items"] == []
-
-
-def test_retroarch_archive_entry_removes_the_archive(tmp_path, monkeypatch):
-    pl, roms, _cue = _retro_setup(tmp_path, monkeypatch)
-    (roms / "Jeu.zip").write_text("zip")
-    content = str(roms / "Jeu.zip") + "#Jeu.sfc"
-    (pl / "SNES.lpl").write_text(json.dumps({"items": [{"path": content}]}))
-    _run(launch.uninstall_command({"source": "retroarch", "ext_id": json.dumps({"f": 0, "core": "c", "content": content})}))
-    assert not (roms / "Jeu.zip").exists() and (roms / "Autre.sfc").exists()
-    assert json.loads((pl / "SNES.lpl").read_text())["items"] == []
 
 
 def test_retroarch_missing_rom_has_no_uninstall(tmp_path, monkeypatch):

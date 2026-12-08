@@ -542,6 +542,15 @@ def install_command(g):
         # ouvre donc sa fenêtre (un second appel la ramène, même depuis la zone de
         # notification) et l'utilisateur installe le jeu de là.
         return uri_command(LAUNCHER_URIS["heroic"])
+    if src == "retroarch":
+        # Pas de téléchargement : « Installer » remet la ROM dans sa playlist
+        # (`retroarch_reinstall`) — l'interface demande le fichier s'il a disparu.
+        try:
+            d = json.loads(ext)
+            pl = _retro_base(d["f"])
+        except (ValueError, KeyError, TypeError):
+            return None
+        return _retro_add_command(pl, d["core"], d["content"], g["name"]) if pl is not None else None
     if src == "itch":
         gid = itch_game_id(g)
         return uri_command(f"itch://install?game_id={gid}") if gid else None
@@ -868,44 +877,12 @@ def itch_cave_db(cave):
     return None
 
 
-# Retrait d'un jeu RetroArch : son contenu (la ROM, l'archive si le chemin pointe DANS
-# une archive `a.zip#b.sfc`, et les pistes qu'un `.cue`/`.gdi`/`.m3u` référence — sans
-# quoi un jeu CD laisserait ses `.bin` derrière), puis ses entrées dans toutes les
-# playlists, historique et favoris compris. Jamais un dossier : que des fichiers
-# réguliers. Fichiers d'abord : un échec laisse les playlists intactes.
+# Retrait d'un jeu RetroArch : ses entrées dans toutes les playlists, historique et
+# favoris compris. La ROM, elle, reste sur le disque — c'est un fichier de l'utilisateur ;
+# « Installer » la remet dans sa playlist (`retroarch_reinstall`).
 RETROARCH_UNINSTALL = (
-    "import json, os, re, sys\n"
+    "import json, os, sys\n"
     "pl, content = sys.argv[1], sys.argv[2]\n"
-    "def refs(p):\n"
-    "    d, ext = os.path.dirname(p), os.path.splitext(p)[1].lower()\n"
-    "    try:\n"
-    "        lines = open(p, encoding='utf-8', errors='ignore').read().splitlines()\n"
-    "    except OSError:\n"
-    "        return []\n"
-    "    out = []\n"
-    "    for l in lines:\n"
-    "        l = l.strip()\n"
-    "        if ext == '.cue':\n"
-    "            m = re.match(r'FILE\\s+(?:\"(.+)\"|(\\S+))', l, re.I)\n"
-    "            n = m and (m.group(1) or m.group(2))\n"
-    "        elif ext == '.gdi':\n"
-    "            m = re.match(r'\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+(?:\"(.+)\"|(\\S+))', l)\n"
-    "            n = m and (m.group(1) or m.group(2))\n"
-    "        elif ext == '.m3u':\n"
-    "            n = l if l and not l.startswith('#') else None\n"
-    "        else:\n"
-    "            n = None\n"
-    "        if n:\n"
-    "            out.append(os.path.join(d, n))\n"
-    "    return out\n"
-    "todo, files = [content.split('#')[0]], []\n"
-    "while todo:\n"
-    "    p = os.path.realpath(todo.pop())\n"
-    "    if p not in files and os.path.isfile(p):\n"
-    "        files.append(p)\n"
-    "        todo.extend(refs(p))\n"
-    "for p in files:\n"
-    "    os.remove(p)\n"
     "for n in sorted(os.listdir(pl)):\n"
     "    if not n.endswith('.lpl'):\n"
     "        continue\n"
@@ -926,6 +903,115 @@ RETROARCH_UNINSTALL = (
 )
 
 
+# Remise d'un jeu dans une playlist RetroArch (créée au besoin) : l'entrée en JSON,
+# ajoutée sauf si ce contenu y figure déjà. Écriture atomique, comme le retrait.
+RETROARCH_ADD = (
+    "import json, os, sys\n"
+    "f, item = sys.argv[1], json.loads(sys.argv[2])\n"
+    "try:\n"
+    "    d = json.load(open(f, encoding='utf-8'))\n"
+    "except FileNotFoundError:\n"
+    "    d = {'version': '1.5', 'default_core_path': '', 'default_core_name': '',\n"
+    "         'label_display_mode': 0, 'right_thumbnail_mode': 0, 'left_thumbnail_mode': 0,\n"
+    "         'sort_mode': 0, 'items': []}\n"
+    "items = d.setdefault('items', [])\n"
+    "if all(i.get('path') != item['path'] for i in items):\n"
+    "    items.append(item)\n"
+    "    tmp = f + '.ludodex'\n"
+    "    with open(tmp, 'w', encoding='utf-8') as h:\n"
+    "        json.dump(d, h, indent=2, ensure_ascii=False)\n"
+    "    os.replace(tmp, f)\n"
+)
+
+
+def _retro_base(flat):
+    """Dossier `playlists` de l'installation RetroArch `flat` (0 natif, 1 Flatpak), ou None."""
+    for f, base in RETRO_DIRS:
+        if f == flat and (base / "playlists").is_dir():
+            return base / "playlists"
+    return None
+
+
+def _rom_ext(content):
+    return os.path.splitext(str(content).split("#")[-1])[1].lower()
+
+
+def retroarch_target(pl, core, content=""):
+    """(fichier .lpl, nom du core) où remettre un jeu lancé par `core` : d'abord la
+    playlist qui a le plus de ROM de même extension que `content` sous ce core — un
+    core sert souvent plusieurs systèmes (mGBA : GB, GBC et GBA) —, puis celle dont
+    c'est le core par défaut, puis celle qui l'emploie le plus ; à défaut `Ludodex.lpl`.
+    Le nom du core vient d'une entrée qui l'emploie (RetroArch l'affiche), sinon du fichier."""
+    ext = _rom_ext(content)
+    best, score, name = None, None, ""
+    for f in sorted(pl.glob("*.lpl")):
+        if f.name.startswith("content_"):     # historique / favoris
+            continue
+        try:
+            d = json.loads(f.read_text(encoding="utf-8", errors="ignore"))
+        except (OSError, ValueError):
+            continue
+        items = d.get("items", [])
+        defaut = d.get("default_core_path") or ""
+        # une entrée `DETECT` (ou sans core) est lancée par le core par défaut de sa playlist
+        memes = [i for i in items
+                 if (i.get("core_path") if i.get("core_path") not in (None, "", "DETECT") else defaut) == core]
+        for i in memes:
+            if i.get("core_name") not in (None, "", "DETECT"):
+                name = name or i["core_name"]
+        est_defaut = defaut == core
+        if est_defaut:
+            name = name or d.get("default_core_name") or ""
+        if not memes and not est_defaut:
+            continue
+        # même extension d'abord ; puis le core par défaut, et parmi ces playlists la
+        # plus vide (celle que RetroArch a créée pour ce système et qui l'attend) ;
+        # sinon celle qui emploie le plus ce core
+        n = (sum(1 for i in memes if ext and _rom_ext(i.get("path", "")) == ext),
+             est_defaut, -len(items) if est_defaut else len(memes))
+        if score is None or n > score:
+            best, score = f, n
+    return (best or pl / "Ludodex.lpl"), (name or pathlib.Path(core).stem.removesuffix("_libretro"))
+
+
+def _retro_add_command(pl, core, content, label):
+    f, core_name = retroarch_target(pl, core, content)
+    item = {"path": content, "label": label, "core_path": core, "core_name": core_name,
+            "crc32": "DETECT", "db_name": f.name}
+    return ["python3", "-c", RETROARCH_ADD, str(f), json.dumps(item, ensure_ascii=False)]
+
+
+def retroarch_reinstall(con, g, content=None):
+    """Remet un jeu RetroArch dans sa playlist ; `content` = la ROM à employer (par
+    défaut celle d'avant). True si c'est fait : la fiche repasse alors en installé tout
+    de suite, et son `ext_id` suit la ROM — l'importation suivante retrouve la même
+    fiche (statut, notes, sessions) au lieu d'en créer une seconde."""
+    try:
+        d = json.loads(g["ext_id"])
+        flat, core = d["f"], d["core"]
+        content = content or d["content"]
+    except (ValueError, KeyError, TypeError):
+        return False
+    pl = _retro_base(flat)
+    if pl is None or not os.path.isfile(content.split("#")[0]):
+        return False
+    try:
+        r = subprocess.run(platform.host_argv(_retro_add_command(pl, core, content, g["name"])),
+                           capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if r.returncode != 0:
+        return False
+    ext = json.dumps({"f": flat, "core": core, "content": content}, sort_keys=True)
+    if ext != g["ext_id"] and con.execute("SELECT 1 FROM games WHERE source='retroarch' AND ext_id=?",
+                                          (ext,)).fetchone() is None:
+        con.execute("UPDATE games SET ext_id=? WHERE id=?", (ext, g["id"]))
+    con.execute("UPDATE games SET installed=1 WHERE id=?", (g["id"],))
+    con.commit()
+    print(f"⬇ {g['name']}.")
+    return True
+
+
 def retroarch_playlists(ext):
     """(dossier des playlists, contenu) d'un jeu RetroArch, ou None : `ext_id` illisible,
     ou contenu déjà absent du disque."""
@@ -936,10 +1022,8 @@ def retroarch_playlists(ext):
         return None
     if not content or not os.path.isfile(content.split("#")[0]):
         return None
-    for f, base in RETRO_DIRS:
-        if f == flat and (base / "playlists").is_dir():
-            return base / "playlists", content
-    return None
+    pl = _retro_base(flat)
+    return (pl, content) if pl is not None else None
 
 
 def _host_python():
@@ -965,9 +1049,8 @@ def uninstall_command(g):
 
     - **itch** — par le démon butler de l'app (`Uninstall.Perform`), comme elle le fait :
       voir `ITCH_UNINSTALL`. L'app ouverte ne le voit qu'à son prochain rafraîchissement.
-    - **RetroArch** — la ROM (et les pistes d'un jeu CD) est effacée, ses entrées
-      retirées des playlists : voir `RETROARCH_UNINSTALL`. Ici, c'est un fichier de
-      l'utilisateur qui part — la confirmation de l'interface le dit.
+    - **RetroArch** — ses entrées sont retirées des playlists ; la ROM reste sur le
+      disque (voir `RETROARCH_UNINSTALL`), et « Installer » l'y remet.
     - **Heroic** — un jeu Epic par `legendary uninstall` (le binaire du PATH ou celui
       qu'embarque Heroic, avec SA config : voir `legendary_install_dir`) ; un jeu GOG
       comme le fait Heroic, faute de commande dans `gogdl` (voir `HEROIC_GOG_UNINSTALL`),

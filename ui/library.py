@@ -1,5 +1,7 @@
 """library.py — page « Bibliothèque » : grille, tri, filtres et collections."""
+import json
 import math
+import os
 import threading
 
 import gi
@@ -1635,6 +1637,9 @@ class LibraryMixin:
         g = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         if not g:
             return
+        if g["source"] == "retroarch":
+            self._reinstall_retroarch(g)
+            return
         if not P.install(g):
             msg = tr("Couldn't open the installation")
         elif g["source"] == "heroic":  # Heroic n'ouvre que sa fenêtre : voir `install_command`
@@ -1642,6 +1647,38 @@ class LibraryMixin:
         else:
             msg = tr("Installation opened · the library updates on the next import")
         self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
+
+    def _reinstall_retroarch(self, g):
+        """RetroArch : rien à télécharger — la ROM retourne dans sa playlist. Encore
+        sur le disque, elle y retourne tout de suite ; disparue (déplacée, ou effacée
+        par une ancienne version de Ludodex), on demande le fichier à employer."""
+        def fait(ok):
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(
+                tr("“{name}” is back in RetroArch", name=g["name"]) if ok
+                else tr("Couldn't add the game back to RetroArch"))))
+            if ok:
+                self._build_lib()
+                self._refresh_collections()
+
+        try:
+            content = json.loads(g["ext_id"])["content"]
+        except (ValueError, KeyError, TypeError):
+            return fait(False)
+        rom = content.split("#")[0]
+        if os.path.isfile(rom):
+            return fait(P.retroarch_reinstall(self.con, g))
+        dlg = Gtk.FileDialog(title=tr("Where is the ROM of “{name}”?", name=g["name"]))
+        dossier = os.path.dirname(rom)
+        if os.path.isdir(dossier):
+            dlg.set_initial_folder(Gio.File.new_for_path(dossier))
+
+        def choisi(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return                          # fenêtre fermée : rien à dire
+            fait(P.retroarch_reinstall(self.con, g, f.get_path()))
+        dlg.open(self, None, choisi)
 
     def _on_uninstall(self, gid, win):
         """Confirmation destructrice avant de retirer les fichiers.
@@ -1652,7 +1689,7 @@ class LibraryMixin:
         g = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         if not g:
             return
-        body = (tr("Its ROM is deleted from your disk and removed from RetroArch's playlists. "
+        body = (tr("It is removed from RetroArch's playlists; its ROM stays on your disk. "
                    "The game stays in Ludodex until the next import.") if g["source"] == "retroarch"
                 else tr("Its files leave your computer. The game stays in Ludodex until the next import."))
         dlg = Adw.AlertDialog(heading=tr("Uninstall “{name}”?", name=g["name"]), body=body)
