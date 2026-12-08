@@ -251,8 +251,13 @@ def _thumb_jpeg(p, size=COVER_THUMB, quality=85):
         from gi.repository import GdkPixbuf
         pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), *size, True)
         if pb.get_has_alpha():
-            pb = pb.composite_color_simple(pb.get_width(), pb.get_height(),
-                                           GdkPixbuf.InterpType.BILINEAR, 255, 1, 0x2a2a33, 0x2a2a33)
+            # transparence posée sur un fond plein (le JPEG n'en a pas). Pas `composite_color_simple` :
+            # sur certaines jaquettes (PNG Steam 600×900), elle rendait l'image en niveaux de gris.
+            bg = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, pb.get_width(), pb.get_height())
+            bg.fill(0x2a2a33ff)
+            pb.composite(bg, 0, 0, pb.get_width(), pb.get_height(), 0, 0, 1, 1,
+                         GdkPixbuf.InterpType.NEAREST, 255)
+            pb = bg
         return pb.save_to_bufferv("jpeg", ["quality"], [str(quality)])[1]
     except Exception:
         pass
