@@ -63,7 +63,7 @@ def test_web_page_lists_collections():
     data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
     names = {col["name"]: col for col in data["collections"]}
     assert names["Roguelites"]["n"] == 2 and "Vide" not in names        # jeu masqué non compté, vide absente
-    assert "Steam" not in names                                          # plateformes : filtre à part
+    assert names["Steam"]["n"] == 3 and names["Steam"]["group"] == "auto"   # plateformes : dans la barre, comme Ludodex
     demos = [col for col in data["collections"] if col["n"] == 1 and col["name"] != "Roguelites"]
     assert len(demos) == 1                                               # collection auto « Démos »
     by_name = {g["name"]: g["cols"] for g in data["games"]}

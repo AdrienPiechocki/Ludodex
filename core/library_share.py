@@ -15,7 +15,7 @@ import time
 
 from i18n import get_lang, tr
 from .covers import cover_file
-from .db import AUTO_FEATURES, AUTO_SOURCES
+from .db import AUTO_SOURCES
 from .export import _thumb_jpeg
 from .stats import fmt_minutes, playtimes, status_label
 from .wishlist import norm_name
@@ -25,7 +25,6 @@ HASH_BYTES = 4
 MAX_GAMES = 100_000
 THUMB = (120, 168)                 # vignette de la page Web (affichée en 120×168 au plus)
 SOURCE_LABELS = dict(AUTO_SOURCES)
-_FEATURE_SOURCES = {src for src, _ in AUTO_FEATURES}
 
 
 class CodeError(ValueError):
@@ -90,21 +89,21 @@ def _cover_uri(g):
 
 
 def shared_collections(con, games):
-    """[{id, name, n}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
+    """[{id, name, n, sep}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
 
-    « Favoris » en tête, puis manuelles, puis automatiques « de nature » (démos, accès anticipé) ; les collections par plateforme
-    sont laissées de côté, le filtre « plateforme » de la page fait déjà ce travail. Une collection sans
-    aucun jeu partagé (tous masqués, par ex.) n'est pas proposée."""
+    Même ordre que la barre latérale de Ludodex : « Favoris » en tête, puis les manuelles, puis les
+    automatiques (plateformes, démos, accès anticipé) ; `sep` marque le début d'un groupe (un séparateur
+    le précède). Une collection sans aucun jeu partagé (tous masqués, par ex.) n'est pas proposée."""
     from .game_collections import collection_game_ids, list_collections
     shared = {g["id"] for g in games}
     cols, of_game = [], {}
     for c in sorted(list_collections(con), key=lambda c: c["auto_source"] != "favorite"):   # « Favoris » en tête
-        if c["kind"] == "auto" and c["auto_source"] not in _FEATURE_SOURCES:
-            continue
         ids = collection_game_ids(con, c["id"]) & shared
         if not ids:
             continue
-        cols.append({"id": c["id"], "name": tr(c["name"]) if c["kind"] == "auto" else c["name"], "n": len(ids)})
+        group = "fav" if c["auto_source"] == "favorite" else c["kind"]
+        cols.append({"id": c["id"], "name": tr(c["name"]) if c["kind"] == "auto" else c["name"], "n": len(ids),
+                     "group": group})
         for gid in ids:
             of_game.setdefault(gid, []).append(c["id"])
     return cols, of_game
@@ -124,9 +123,10 @@ def page_data(con, now=None, covers=True):
             "last": g["last_played"], "cover": _cover_uri(g) if covers else "", "cols": of_game.get(g["id"], []),
         })
     labels = ("Library", "Search games…", "Sort", "Name", "Play time", "Last played", "All statuses",
-              "All platforms", "{n} game(s)", "{shown} of {total} game(s)", "Ludodex code",
+              "All games", "Collections", "{n} game(s)", "{shown} of {total} game(s)", "Ludodex code",
               "Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.",
-              "Copy", "Copied", "Last played: {date}", "All collections")
+              "Copy", "Copied", "Last played: {date}",
+              "Click: only this collection · Shift+click: exclude it · Right click: add / remove it")
     return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con),
             "labels": {k: tr(k) for k in labels}, "collections": cols, "games": games}
 
@@ -171,7 +171,26 @@ _TEMPLATE = r"""<!DOCTYPE html>
   details { margin-top: 6px; font-size: .85em; color: var(--dim); }
   details textarea { width: 100%; height: 4.5em; font: 12px monospace; color: var(--fg); background: var(--card);
                      border: 1px solid var(--line); border-radius: 6px; padding: 6px; resize: vertical; }
-  main { padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .layout { display: flex; align-items: flex-start; }
+  nav { flex: 0 0 210px; position: sticky; top: var(--hh, 120px); max-height: calc(100vh - var(--hh, 120px));
+        overflow-y: auto; padding: 10px 8px; border-right: 1px solid var(--line); }
+  nav h2 { margin: 2px 8px 6px; font-size: .95em; }
+  .col { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 7px 10px;
+         border-radius: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .col:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+  .col .n { color: var(--dim); font-size: .85em; }
+  .col .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col.on { background: var(--accent); color: #fff; }
+  .col.on .n { color: inherit; opacity: .8; }
+  .col.off { background: color-mix(in srgb, #d33 25%, transparent); }
+  .col.off .l { text-decoration: line-through; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 6px 8px; }
+  main { flex: 1; min-width: 0; padding: 16px; display: grid; gap: 14px;
+         grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  @media (max-width: 640px) {
+    .layout { display: block; }
+    nav { position: static; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  }
   .game { min-width: 0; }
   .cover { display: block; width: 100%; aspect-ratio: 120 / 168; object-fit: cover; border-radius: 8px;
            background: var(--line); }
@@ -188,14 +207,15 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <input type="search" id="q">
     <select id="sort"></select>
     <select id="statusf"></select>
-    <select id="sourcef"></select>
-    <select id="colf"></select>
   </div>
   <details><summary id="codeh"></summary><p id="codehelp"></p>
     <textarea id="code" readonly></textarea> <button id="copy"></button></details>
   <div class="status" id="count"></div>
 </header>
+<div class="layout">
+<nav id="cols"></nav>
 <main id="list"></main>
+</div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 "use strict";
@@ -215,11 +235,49 @@ $("sort").title = t("Sort");
 for (const [k, l] of [["name", "Name"], ["playtime", "Play time"], ["last", "Last played"]]) $("sort").add(new Option(t(l), k));
 const statuses = new Map(D.games.map(g => [g.status, g.statusLabel]));
 fill($("statusf"), t("All statuses"), [...statuses].sort((a, b) => a[1].localeCompare(b[1], D.lang)));
-const sources = [...new Set(D.games.map(g => g.source))].sort();
-fill($("sourcef"), t("All platforms"), sources.map(s => [s, s]));
 const colName = new Map(D.collections.map(c => [c.id, c.name]));
-fill($("colf"), t("All collections"), D.collections.map(c => [String(c.id), c.name + " (" + c.n + ")"]));
-$("colf").hidden = !D.collections.length;
+// Même comportement que la barre latérale de Ludodex : clic = isoler, Maj+clic = exclure,
+// clic droit = ajouter / retirer de la sélection ; « Tous les jeux » réinitialise.
+let selected = new Set(), excluded = new Set();
+const rows = new Map();
+function buildNav() {
+  const nav = $("cols");
+  nav.title = t("Click: only this collection · Shift+click: exclude it · Right click: add / remove it");
+  const row = (cid, name, n) => {
+    const r = el("div", { className: "col", tabIndex: 0 }, el("span", { className: "l", textContent: name }),
+                 el("span", { className: "n", textContent: String(n) }));
+    r.onclick = e => click(cid, e.shiftKey ? "exclude" : "isolate");
+    r.oncontextmenu = e => { e.preventDefault(); click(cid, "toggle"); };
+    r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); click(cid, "isolate"); } };
+    rows.set(cid, r);
+    return r;
+  };
+  const kids = [el("h2", { textContent: t("Collections") }), row(null, t("All games"), D.games.length)];
+  let prev = "fav";
+  for (const c of D.collections) {
+    if (c.group !== prev) kids.push(el("hr", { className: "sep" }));
+    prev = c.group;
+    kids.push(row(c.id, c.name, c.n));
+  }
+  nav.replaceChildren(...kids);
+  nav.hidden = !D.collections.length;
+}
+function click(cid, how) {
+  if (cid === null) { selected = new Set(); excluded = new Set(); }
+  else if (how === "isolate") { selected = new Set([cid]); excluded = new Set(); }
+  else if (how === "toggle") {
+    if (selected.has(cid)) selected.delete(cid); else { selected.add(cid); excluded.delete(cid); }
+  } else if (excluded.has(cid)) excluded.delete(cid);
+  else { excluded.add(cid); selected.delete(cid); }
+  render();
+}
+function highlight() {
+  for (const [cid, r] of rows) {
+    r.classList.toggle("on", cid === null ? !selected.size && !excluded.size : selected.has(cid));
+    r.classList.toggle("off", cid !== null && excluded.has(cid));
+  }
+}
+buildNav();
 $("codeh").textContent = t("Ludodex code");
 $("codehelp").textContent = t("Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.");
 $("code").value = D.code;
@@ -231,10 +289,11 @@ $("copy").onclick = async () => {
 };
 const when = s => s ? new Date(s * 1000).toLocaleDateString(D.lang) : "";
 function render() {
-  const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value, so = $("sourcef").value;
-  const col = $("colf").value ? Number($("colf").value) : null;
+  const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value;
+  highlight();
   const games = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
-                                    && (!so || g.source === so) && (col === null || g.cols.includes(col)));
+                                    && (!selected.size || g.cols.some(id => selected.has(id)))
+                                    && !g.cols.some(id => excluded.has(id)));
   const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
   const how = $("sort").value;
   games.sort(how === "playtime" ? (a, b) => b.playtime - a.playtime || byName(a, b)
@@ -251,7 +310,10 @@ function render() {
   $("count").textContent = games.length === D.games.length ? t("{n} game(s)", { n: D.games.length })
     : t("{shown} of {total} game(s)", { shown: games.length, total: D.games.length });
 }
-for (const id of ["q", "sort", "statusf", "sourcef", "colf"]) $(id).addEventListener("input", render);
+for (const id of ["q", "sort", "statusf"]) $(id).addEventListener("input", render);
+const hh = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+addEventListener("resize", hh);
+hh();
 render();
 </script>
 </body>
