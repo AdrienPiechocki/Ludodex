@@ -71,7 +71,7 @@ def b_game(g, covers):
         left = CARD_PAD + COVER[0] + 12
         inner = X.CW - left - CARD_PAD
         chips = _chips(g)
-        sub = tr("In your library") if g["owned"] else ""
+        sub = tr("In the library") if g["owned"] else ""
         widths = [text_width(cr, label, CHIP_SIZE, bold=st == "best") + 14 for label, _u, st in chips]
         row_w = sum(widths) + CHIP_GAP * max(0, len(widths) - 1)
         base = COVER[1] + 2 * CARD_PAD

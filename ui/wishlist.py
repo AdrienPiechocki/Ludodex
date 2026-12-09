@@ -257,7 +257,7 @@ class WishlistMixin:
     def _wl_row(self, g, cur):
         win = P.strictly_best(g)
         subtitle = " · ".join(([tr("Early Access")] if g["early_access"] else [])
-                              + ([tr("In your library")] if g["owned"] else []))
+                              + ([tr("In the library")] if g["owned"] else []))
         row = Adw.ActionRow(title=GLib.markup_escape_text(g["name"]), subtitle=subtitle,
                             title_lines=1, subtitle_lines=1)
         if g["owned"]:
@@ -270,7 +270,7 @@ class WishlistMixin:
             label = P.STORE_LABEL.get(e["source"], e["source"]) + (f" · {price}" if price else "")
             tip = tr("Open the store page") if e["url"] else tr("No link")
             if not e["listed"]:      # prix relevé pour comparer : le jeu n'est pas souhaité dans ce magasin
-                tip += " — " + tr("not in your wishlist there")
+                tip += " — " + tr("not in the wishlist there")
             btn = Gtk.Button(label=label, css_classes=["flat"], sensitive=bool(e["url"]), tooltip_text=tip)
             if not e["listed"]:
                 btn.add_css_class("dim-label")

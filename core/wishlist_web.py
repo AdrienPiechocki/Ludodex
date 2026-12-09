@@ -21,7 +21,7 @@ from .wishlist import STORE_LABEL, group_demo, group_image, group_release, relea
 _LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "Date added", "Release date",
            "All stores",
            "Refresh prices", "Country", "Free", "Free to play", "Pay what you want",
-           "In your library", "Early Access", "Demo", "not in your wishlist there", "No link",
+           "In the library", "Early Access", "Demo", "not in the wishlist there", "No link",
            "Prices from {date}", "Prices refreshed on {date}", "Refreshing… {done}/{total}",
            "Refresh failed: {e}", "Next refresh available on {date}", "{n} game(s)", "{shown} of {total} game(s)")
 
@@ -51,8 +51,8 @@ def games_data(groups):
 
 # Libellés qui désignent le propriétaire de la liste : (texte sans nom, texte avec son nom).
 _OWNED = {"Wishlist": ("Wishlist", "{name}’s wishlist"),
-          "In your library": ("In your library", "In {name}’s library"),
-          "not in your wishlist there": ("not in your wishlist there", "not in {name}’s wishlist there")}
+          "In the library": ("In the library", "In {name}’s library"),
+          "not in the wishlist there": ("not in the wishlist there", "not in {name}’s wishlist there")}
 
 
 def page_data(groups, now=None, country="FR", currency="EUR", proxy="", owner=""):
@@ -300,7 +300,7 @@ function card(g) {
   const cover = g.image ? el("img", { className: "cover", src: g.image, alt: "", loading: "lazy" })
                         : el("div", { className: "cover" });
   if (g.image) cover.onerror = () => cover.replaceWith(el("div", { className: "cover" }));
-  const sub = [g.early ? t("Early Access") : "", g.owned ? t("In your library") : ""].filter(Boolean).join(" · ");
+  const sub = [g.early ? t("Early Access") : "", g.owned ? t("In the library") : ""].filter(Boolean).join(" · ");
   const info = el("div", { className: "info" }, el("div", { className: "name", textContent: g.name, title: g.name }),
                   sub ? el("div", { className: "sub", textContent: sub }) : null);
   const stores = el("div", { className: "stores" });
@@ -309,7 +309,7 @@ function card(g) {
     const node = el(e.url ? "a" : "span", { className: "store", textContent: e.store + (price ? " · " + price : "") });
     if (e.discount > 0 && e.price > 0) node.append(el("span", { className: "off", textContent: "−" + e.discount + " %" }));
     if (e.url) Object.assign(node, { href: e.url, target: "_blank", rel: "noopener noreferrer" });
-    node.title = e.url ? (e.listed ? "" : t("not in your wishlist there")) : t("No link");
+    node.title = e.url ? (e.listed ? "" : t("not in the wishlist there")) : t("No link");
     if (!e.listed) node.classList.add("unlisted");
     if (g.strict === e) node.classList.add("best");
     if (e.fresh) node.classList.add("fresh");
