@@ -93,8 +93,8 @@ def test_itch_collection_id():
 def test_itch_sync_paginates_and_prunes(con):
     W.set_itch_collection(con, "https://itch.io/c/5000/stuff")
     W._save(con, "itch", "https://dev.itch.io/old", "Old")
-    pages = {"https://itch.io/c/5000/x": '<link rel="next" href="?page=2"/>' + ITCH_PAGE,
-             "https://itch.io/c/5000/x?page=2": '<a class="game_title" href="https://dev.itch.io/three">Three</a>'}
+    pages = {"https://itch.io/c/5000/discoveries": '<link rel="next" href="?page=2"/>' + ITCH_PAGE,
+             "https://itch.io/c/5000/discoveries?page=2": '<a class="game_title" href="https://dev.itch.io/three">Three</a>'}
     assert W.sync_itch(con, fetch=lambda url, h=None: pages.get(url, "")) == 3
     assert {r["name"] for r in con.execute("SELECT name FROM wishlist")} == {"Game & One", "Two", "Three"}
 
@@ -485,7 +485,7 @@ def test_itch_sync_counts_pay_what_you_want(con):
     page = ('<a class="title game_link" href="https://d.itch.io/free">Free</a>'
             '<div class="game_title"><a class="title game_link" href="https://d.itch.io/paid">Paid</a>'
             '<div class="price_value">$3</div></div>')
-    W.sync_itch(con, fetch=lambda url, h=None: page if url.endswith("/x") else "")
+    W.sync_itch(con, fetch=lambda url, h=None: page if url.endswith("/discoveries") else "")
     rows = {r["name"]: r for r in con.execute("SELECT * FROM wishlist")}
     assert (rows["Free"]["price"], rows["Free"]["currency"]) == (0, "EUR")
     assert (rows["Paid"]["price"], rows["Paid"]["currency"]) == (300, "USD")

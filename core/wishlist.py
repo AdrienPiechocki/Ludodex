@@ -604,7 +604,8 @@ def sync_itch(con, fetch=None):
         return 0
     games, seen = {}, set()
     for page in range(1, 41):         # borné : une collection de 1 200 jeux au plus
-        url = ITCH_COLLECTION.format(cid, "x") + (f"?page={page}" if page > 1 else "")
+        # l'adresse porte déjà le nom final : un autre nom est redirigé vers /discoveries en perdant ?page=
+        url = ITCH_COLLECTION.format(cid, "discoveries") + (f"?page={page}" if page > 1 else "")
         try:
             raw = (fetch or _fetch)(url, {"User-Agent": ITCH_UA})
         except urllib.error.HTTPError as e:
