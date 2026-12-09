@@ -222,7 +222,7 @@ overflow-x:auto;padding:4px 0}
 .col .none{color:var(--dim);font-size:.85rem}
 footer{margin-top:2.5rem;color:var(--dim);font-size:.8rem;text-align:center}
 .tab{position:absolute;opacity:0;pointer-events:none}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 18px}
 .tabs label{cursor:pointer;padding:6px 14px;border-radius:999px;background:var(--card);color:var(--text);font-size:.9rem}
 .tabs label:hover{outline:1px solid var(--accent)}
 .pnav{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:0 0 18px}
