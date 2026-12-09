@@ -464,8 +464,25 @@ class LibraryMixin:
                           css_classes=["osd", "circular"], width_request=48, height_request=48,
                           tooltip_text=tr("Play"), visible=False)
         play.connect("clicked", lambda _b, gid=gid: self._quick_launch(gid))
+        star = Gtk.Button(halign=Gtk.Align.START, valign=Gtk.Align.START, margin_top=6, margin_start=6,
+                          css_classes=["osd", "circular", "fav-star"], visible=False)
+
+        def paint_star():
+            on = bool(g["favorite"])
+            star.set_icon_name("starred-symbolic" if on else "non-starred-symbolic")
+            star.set_tooltip_text(tr("Remove from favorites") if on else tr("Add to favorites"))
+            star.remove_css_class("fav-on") if not on else star.add_css_class("fav-on")
+
+        def toggle_fav(_b):
+            g["favorite"] = 0 if g["favorite"] else 1
+            P.set_favorite(self.con, gid, g["favorite"])
+            paint_star()
+            self._refresh_collections()   # le compte de « Favoris » et le filtre actif suivent
+        paint_star()
+        star.connect("clicked", toggle_fav)
         cover.add_overlay(bar)
         cover.add_overlay(play)
+        cover.add_overlay(star)
         if g["hidden"]:
             cover.add_css_class("hid-tile")  # masqué : un cran plus grisé que le non installé
         elif not g["installed"]:
@@ -475,6 +492,7 @@ class LibraryMixin:
             hovered = ctrl.get_property("contains-pointer")
             bar.set_visible(hovered and pic.get_visible())  # le nom n'est utile que sur une vraie couverture
             play.set_visible(hovered and bool(g["installed"]))
+            star.set_visible(hovered)
         motion = Gtk.EventControllerMotion()
         motion.connect("notify::contains-pointer", on_hover)
         cover.add_controller(motion)

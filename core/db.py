@@ -104,7 +104,7 @@ AUTO_SOURCES = [("steam", "Steam"), ("itch", "Itch"), ("flatpak", "Flatpak"),
                 ("lutris", "Lutris"), ("retroarch", "RetroArch"),
                 ("heroic", "Heroic"), ("custom", "Imported")]
 # Collections automatiques « de nature » (et non de plateforme) : leur `auto_source` est une clé spéciale.
-AUTO_FEATURES = [("demo", "Demos"), ("early_access", "Early Access")]
+AUTO_FEATURES = [("favorite", "Favorites"), ("demo", "Demos"), ("early_access", "Early Access")]
 
 
 def db():

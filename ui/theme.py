@@ -30,6 +30,8 @@ CSS = """
 /* Les deux grises de la grille : le non installé reste coloré mais passé,
    le masqué descend d'un cran — plus transparent ET désaturé — pour qu'un
    masqué se reconnaisse à la nuance quand les paliers se mêlent. */
+.fav-star { min-width: 28px; min-height: 28px; padding: 0; }
+.fav-star.fav-on { color: #f5c211; }
 .dim-tile { opacity: 0.45; }
 .hid-tile { opacity: 0.35; filter: grayscale(0.75); }
 .navigation-sidebar row.col-sep { min-height: 0; padding: 0; background: transparent; }

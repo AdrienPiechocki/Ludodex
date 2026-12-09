@@ -133,7 +133,23 @@ def test_legacy_soft_deleted_games_are_really_deleted(tmp_path):
     con.execute("INSERT INTO settings (key, value) VALUES ('ra_game_1', '5')")
     con.execute("PRAGMA user_version = 19")
     con.commit()
-    assert M.migrate(con, p) == [20]
+    assert M.migrate(con, p) == [20, 21]
     assert [r["name"] for r in con.execute("SELECT name FROM games")] == ["Gardé"]
     assert [r["game_id"] for r in con.execute("SELECT game_id FROM sessions")] == [2]
     assert con.execute("SELECT COUNT(*) FROM settings WHERE key='ra_game_1'").fetchone()[0] == 0
+
+
+def test_favorites_auto_collection(tmp_path):
+    from core import db as D, game_collections as GC
+    p = tmp_path / "games.db"
+    con = sqlite3.connect(p)
+    con.row_factory = sqlite3.Row
+    M.migrate(con, p)
+    D.ensure_auto_collections(con)
+    con.execute("INSERT INTO games (id, source, ext_id, name) VALUES (1, 'itch', 'a', 'A'), (2, 'itch', 'b', 'B')")
+    cid = con.execute("SELECT id FROM collections WHERE auto_source='favorite'").fetchone()["id"]
+    assert GC.collection_game_ids(con, cid) == set()
+    GC.set_favorite(con, 1, True)
+    assert GC.collection_game_ids(con, cid) == {1}
+    GC.set_favorite(con, 1, False)
+    assert GC.collection_game_ids(con, cid) == set()

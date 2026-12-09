@@ -21,11 +21,19 @@ def _auto_rows(con, src, alias=""):
     if src == "demo":
         return [(r["id"], r["hidden"], r["installed"]) for r in
                 con.execute(f"SELECT id, name, hidden, installed FROM games WHERE 1{where}") if is_demo(r["name"])]
+    if src == "favorite":
+        return [(r["id"], r["hidden"], r["installed"]) for r in
+                con.execute(f"SELECT id, hidden, installed FROM games WHERE favorite=1{where}")]
     if src == "early_access":
         return [(r["id"], r["hidden"], r["installed"]) for r in
                 con.execute(f"SELECT id, hidden, installed FROM games WHERE early_access=1{where}")]
     return [(r["id"], r["hidden"], r["installed"]) for r in
             con.execute(f"SELECT id, hidden, installed FROM games WHERE source=?{where}", (src,))]
+
+def set_favorite(con, gid, on):
+    """Met un jeu en favori (ou l'en retire) ; la collection automatique « Favoris » le suit."""
+    con.execute("UPDATE games SET favorite=? WHERE id=?", (1 if on else 0, gid))
+    con.commit()
 
 # ---------- collections ----------
 def _collection_row(con, cid):
