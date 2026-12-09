@@ -247,6 +247,28 @@ class LibraryMixin:
             self._refresh_achievements()  # les logs du module succès sont relus à l'ouverture
         self._refresh_moods()
         self._refresh_pick_collections()
+        if page == "wishlist":
+            # Le fondu Bibliothèque → Souhaits laisse des pixels de l'ancienne page : GTK calcule mal la zone à
+            # redessiner devant cette longue liste (GSK_DEBUG=full-redraw règle le problème). Une fois le fondu fini,
+            # on force un redessin complet.
+            GLib.timeout_add(450, self._force_full_redraw)
+
+    def _force_full_redraw(self):
+        """GTK ne redessine que ce qui a changé dans l'arbre de rendu : on le change en entier pour deux frames
+        (opacité 0,99 de la fenêtre, puis retour à 1), ce qui invalide toute la surface."""
+        if self.stack.get_visible_child_name() != "wishlist" or not self.get_mapped():
+            return False
+        self.set_opacity(0.99)
+        frames = [0]
+
+        def tick(*_):
+            frames[0] += 1
+            if frames[0] < 2:
+                return GLib.SOURCE_CONTINUE
+            self.set_opacity(1.0)
+            return GLib.SOURCE_REMOVE
+        self.add_tick_callback(tick)
+        return False
 
     def _toggle_search(self, *_):
         if self.stack.get_visible_child_name() == "lib":
