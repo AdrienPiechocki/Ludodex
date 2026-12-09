@@ -225,6 +225,11 @@ footer{margin-top:2.5rem;color:var(--dim);font-size:.8rem;text-align:center}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
 .tabs label{cursor:pointer;padding:6px 14px;border-radius:999px;background:var(--card);color:var(--text);font-size:.9rem}
 .tabs label:hover{outline:1px solid var(--accent)}
+.pnav{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:0 0 18px}
+.pnav button,.pnav input{font:inherit;font-size:.9rem;color:var(--text);background:var(--card);border:1px solid var(--line);
+border-radius:8px;padding:5px 12px;color-scheme:light dark}
+.pnav button{cursor:pointer}.pnav button:hover:not(:disabled){outline:1px solid var(--accent)}
+.pnav button:disabled{opacity:.4;cursor:default}
 .tab:focus-visible~.tabs label{outline:1px dashed var(--line)}
 .now{display:flex;gap:14px;align-items:center;max-width:1040px;margin:16px auto 0;padding:10px 14px;
 background:var(--card);border-radius:12px;border:1px solid var(--line)}
@@ -238,7 +243,7 @@ background:var(--card);border-radius:12px;border:1px solid var(--line)}
 @media print{:root{--bg:#fff;--card:#f1f1f5;--line:#dcdce4;--text:#1c1c22;--dim:#6a6a78;--up:#1f8f4d;--down:#c0392b;
 --accent:#614d8f;--h0:#ececf2;--h1:#d9d0ee;--h2:#bba9e0;--h3:#8e73c4;--h4:#614d8f}
 .retro{padding:0}.card,.top li,.chart,.col,.pie{break-inside:avoid}
-.tabs{display:none}.retro .period{display:block!important}.period+.period{break-before:page}}
+.tabs,.pnav{display:none}.retro .period{display:block!important}.period+.period{break-before:page}}
 """
 
 
@@ -274,6 +279,22 @@ def _thumb_jpeg(p, size=COVER_THUMB, quality=85):
         return out.getvalue()
     except Exception:
         return None
+
+
+_URI_CACHE = {}
+
+
+def _cover_ref(path, reg):
+    """Jaquette d'une période archivée : un renvoi `data-c` vers une table unique de data-URI (`reg`,
+    liste), au lieu de répéter l'image dans chaque période."""
+    uri = _URI_CACHE.get(path)
+    if uri is None:
+        uri = _URI_CACHE[path] = _cover_uri(path)
+    if not uri:
+        return ""
+    if uri not in reg:
+        reg.append(uri)
+    return reg.index(uri)
 
 
 def _cover_uri(path):
@@ -349,15 +370,20 @@ def _cards(d):
         f'<span class="delta {cls}">{_e(text)}</span></div>' for label, value, small, (text, cls) in items)
 
 
-def _top(d):
+def _top(d, reg=None):
     top = d["top"]["top"]
     if not top:
         return f'<p class="sub">{_e(tr("Nothing played"))}</p>'
     out = ['<ol class="top">']
     for i, g in enumerate(top):
         color = PIE_COLORS[i % len(PIE_COLORS)]
-        uri = _cover_uri(d["covers"][g["name"]]) if g["name"] in d["covers"] else ""
-        img = f'<img src="{uri}" alt="">' if uri else '<div class="nocover"></div>'
+        path = d["covers"].get(g["name"])
+        if reg is not None:
+            ref = _cover_ref(path, reg) if path else ""
+            img = f'<img data-c="{ref}" alt="">' if ref != "" else '<div class="nocover"></div>'
+        else:
+            uri = _cover_uri(path) if path else ""
+            img = f'<img src="{uri}" alt="">' if uri else '<div class="nocover"></div>'
         rd, cls = rank_delta(g)
         out.append(
             f'<li><span class="rank">{g["rank"]}</span>{img}'
@@ -414,7 +440,7 @@ def _timeline(d):
     return "".join(out)
 
 
-def render_body(d):
+def render_body(d, reg=None):
     """Contenu de la page (tout ce qui est dans <main>) : c'est aussi ce que Ludodex publie pour la
     version « en direct » de la page (`core.live`), qui le remplace sans recharger."""
     hours = [f"{h:02d}h" for h in range(24)]
@@ -425,7 +451,7 @@ def render_body(d):
 <p class="sub">{_e(sub)}</p>
 </header>
 <section><h2>{_e(tr('Summary'))}</h2><div class="cards">{_cards(d)}</div></section>
-<section><h2>{_e(tr('What — time breakdown'))}</h2>{_pie(d)}{_top(d)}</section>
+<section><h2>{_e(tr('What — time breakdown'))}</h2>{_pie(d)}{_top(d, reg)}</section>
 <section><h2>{_e(tr('When — hours & days'))}</h2><div class="charts">
 {_bars(d['hours'], hours, tr('Hours'), 3)}
 {_bars(d['weekdays'], weekday_labels(), tr('Weekdays'))}
@@ -436,22 +462,26 @@ def render_body(d):
 """
 
 
+def _panel(p):
+    return f'<div class="period" id="p-{p["kind"]}">\n<div class="pnav"></div>\n<div class="pbody">\n{render_body(p)}</div>\n</div>\n'
+
+
 def _periods_html(d, periods):
     """Une période par panneau ; à plusieurs, des onglets en CSS seul (boutons radio) : la page statique
     reste sans script. Le panneau de `d` est ouvert au départ."""
     if len(periods) == 1:
-        return f'<div class="period" id="p-{d["kind"]}">\n{render_body(d)}</div>\n'
+        return _panel(d)
     radios = "".join(f'<input type="radio" name="period" class="tab" id="t-{p["kind"]}"'
                      f'{" checked" if p["kind"] == d["kind"] else ""}>' for p in periods)
     tabs = "".join(f'<label for="t-{p["kind"]}">{_e(p["title"])}</label>' for p in periods)
-    panels = "".join(f'<div class="period" id="p-{p["kind"]}">\n{render_body(p)}</div>\n' for p in periods)
+    panels = "".join(_panel(p) for p in periods)
     rules = "".join(f'#t-{k}:checked~#p-{k}{{display:block}}'
                     f'#t-{k}:checked~.tabs label[for=t-{k}]{{background:var(--accent);color:#fff}}'
                     for k in (p["kind"] for p in periods))
     return f'<style>.retro .period{{display:none}}{rules}</style>\n{radios}<nav class="tabs">{tabs}</nav>\n{panels}'
 
 
-def render_html(d, css_href=None, live_url="", periods=None):
+def render_html(d, css_href=None, live_url="", periods=None, archive=None):
     """Page HTML complète ; `css_href` = lien vers la feuille de style, sinon le CSS est intégré.
 
     `periods` : rétrospectives (`collect`) de chaque période à proposer en onglets, `d` compris ; seule `d`
@@ -459,7 +489,7 @@ def render_html(d, css_href=None, live_url="", periods=None):
     en cours et, sans filtre de jeu, remplace chaque période par la dernière publiée par Ludodex."""
     periods = periods or [d]
     style = (f'<link rel="stylesheet" href="{_e(css_href)}">' if css_href else f"<style>\n{CSS}</style>")
-    live = _live_script(d, live_url) if live_url else ""
+    live = (_nav_script(periods, archive) if archive else "") + (_live_script(d, live_url) if live_url else "")
     return f"""<!doctype html>
 <html lang="{_e(get_lang())}">
 <head>
@@ -475,6 +505,125 @@ def render_html(d, css_href=None, live_url="", periods=None):
 {_periods_html(d, periods)}</main>
 {live}</body>
 </html>
+"""
+
+
+def archive(con, periods, now=None, game=None):
+    """Toutes les périodes passées de chaque onglet, pour que la page puisse en changer sans serveur :
+    {"periods": {kind: {début ISO: contenu}}, "covers": [data-URI], "min", "max", …}. Les périodes sans
+    session sont omises (la page affiche « Rien joué »). None si l'historique est vide."""
+    first = con.execute("SELECT MIN(started) FROM sessions").fetchone()[0]
+    if not first:
+        return None
+    real = time.time()
+    reg, out, mins, maxs = [], {}, {}, {}
+    for p in periods:
+        k = p["kind"]
+        lo = S.period_bounds(k, first)[0]
+        hi = S.period_bounds(k, real)[0]
+        mins[k], maxs[k] = lo.isoformat(), hi.isoformat()
+        out[k], day = {}, lo
+        while day <= hi:
+            if day != p["start"]:                       # la période ouverte est déjà dans la page
+                d = collect(con, k, now=datetime.datetime.combine(day, datetime.time(12)).timestamp(), game=game)
+                if d["summary"]["sessions"]:
+                    out[k][day.isoformat()] = render_body(d, reg)
+            if k == "week":
+                day += datetime.timedelta(days=7)
+            elif k == "month":
+                day = (day + datetime.timedelta(days=32)).replace(day=1)
+            else:
+                day = day.replace(year=day.year + 1)
+    return {"periods": out, "covers": reg, "min": mins, "max": maxs,
+            "home": {p["kind"]: p["start"].isoformat() for p in periods}}
+
+
+def _nav_script(periods, arch):
+    """Navigation dans la page : précédent / suivant, date libre, retour à la période d'origine. Les
+    contenus viennent de `archive` (déjà échappés par `render_body`) ; les textes propres au script
+    sont posés en texte, jamais en HTML."""
+    cfg = {**arch, "lang": get_lang(), "empty": tr("Nothing played"), "today": tr("Today"),
+           "prev": tr("Previous period"), "next": tr("Next period"), "pick": tr("Pick a date"),
+           "now": datetime.date.today().isoformat(),
+           "current": {p["kind"]: not p.get("past") for p in periods}}
+    data = (json.dumps(cfg, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+            .replace("&", "\\u0026"))
+    return f"""<script type="application/json" id="archive">{data}</script>
+<script>
+"use strict";
+(() => {{
+  const A = JSON.parse(document.getElementById("archive").textContent);
+  const R = window.__retro = {{ cur: {{}}, off: {{}}, setCur(k, html) {{
+    R.cur[k] = html;
+    if (!R.off[k]) show(k, A.home[k], true);
+  }} }};
+  const pad = n => String(n).padStart(2, "0");
+  const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parse = s => {{ const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }};
+  const start = (k, d) => {{
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (k === "week") d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    else if (k === "month") d.setDate(1);
+    else d.setMonth(0, 1);
+    return d;
+  }};
+  const shift = (k, d, n) => {{
+    const e = new Date(d);
+    if (k === "week") e.setDate(e.getDate() + 7 * n);
+    else if (k === "month") e.setMonth(e.getMonth() + n, 1);
+    else e.setFullYear(e.getFullYear() + n);
+    return e;
+  }};
+  const label = (k, d) => {{
+    if (k === "year") return String(d.getFullYear());
+    if (k === "month") return d.toLocaleDateString(A.lang, {{ month: "long", year: "numeric" }});
+    const e = shift("week", d, 0); e.setDate(e.getDate() + 6);
+    return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " – " + pad(e.getDate()) + "/" + pad(e.getMonth() + 1) + "/" + e.getFullYear();
+  }};
+  const ctl = {{}};
+  function show(k, key, keepHome) {{
+    const panel = document.getElementById("p-" + k), body = panel.querySelector(".pbody"), home = A.home[k];
+    R.off[k] = key !== home;
+    if (!R.off[k]) body.innerHTML = R.cur[k];
+    else if (A.periods[k][key]) body.innerHTML = A.periods[k][key];
+    else {{
+      const h = document.createElement("header"), t = document.createElement("h1"), p = document.createElement("p");
+      t.textContent = label(k, parse(key)); p.className = "sub"; p.textContent = A.empty;
+      h.append(t, p); body.replaceChildren(h);
+    }}
+    body.querySelectorAll("img[data-c]").forEach(i => {{ i.src = A.covers[+i.dataset.c]; }});
+    const c = ctl[k];
+    c.key = key; c.input.value = key;
+    c.prev.disabled = key <= A.min[k];
+    c.next.disabled = key >= A.max[k];
+    c.home.hidden = !R.off[k];
+  }}
+  for (const k in A.home) {{
+    const panel = document.getElementById("p-" + k);
+    if (!panel) continue;
+    R.cur[k] = panel.querySelector(".pbody").innerHTML;
+    const nav = panel.querySelector(".pnav"), mk = (tag, txt, title) => {{
+      const e = document.createElement(tag); if (txt) e.textContent = txt; if (title) e.title = title; return e;
+    }};
+    const prev = mk("button", "◀", A.prev), next = mk("button", "▶", A.next), input = mk("input", "", A.pick);
+    const home = mk("button", A.current[k] ? A.today : label(k, parse(A.home[k])));
+    input.type = "date"; input.min = A.min[k]; input.max = A.now;
+    ctl[k] = {{ prev, next, input, home, key: A.home[k] }};
+    prev.onclick = () => show(k, iso(shift(k, parse(ctl[k].key), -1)));
+    next.onclick = () => show(k, iso(shift(k, parse(ctl[k].key), 1)));
+    home.onclick = () => show(k, A.home[k]);
+    input.onchange = () => {{
+      if (!input.value) return;
+      let key = iso(start(k, parse(input.value)));
+      if (key < A.min[k]) key = A.min[k];
+      if (key > A.max[k]) key = A.max[k];
+      show(k, key);
+    }};
+    nav.append(prev, input, home, next);
+    show(k, A.home[k]);
+  }}
+}})();
+</script>
 """
 
 
@@ -522,7 +671,9 @@ def _live_script(d, live_url):
       showNow(live.now);
       if (!C.game && live.retro) for (const k in live.retro) {{
         const panel = document.getElementById("p-" + k);
-        if (panel && typeof live.retro[k] === "string" && live.retro[k]) panel.innerHTML = live.retro[k];
+        if (!panel || typeof live.retro[k] !== "string" || !live.retro[k]) continue;
+        if (window.__retro) window.__retro.setCur(k, live.retro[k]);   // la période affichée n'est pas écrasée
+        else panel.querySelector(".pbody").innerHTML = live.retro[k];
       }}
     }} catch (_) {{ /* hors ligne ou Worker injoignable : la page garde son contenu */ }}
   }}
@@ -550,11 +701,13 @@ def export(con, kind, fmt, path, now=None, game=None, inline=False, theme=None, 
         # Web : les trois périodes en onglets (celles activées dans les réglages, `kind` toujours), `kind` ouverte
         periods = [d if k == kind else collect(con, k, now=now, game=game) for k in KINDS
                    if k == kind or S.retro_enabled(con, k)]
+        arch = archive(con, periods, game=game)
         if inline:
-            path.write_text(render_html(d, live_url=live_url, periods=periods), encoding="utf-8")
+            path.write_text(render_html(d, live_url=live_url, periods=periods, archive=arch), encoding="utf-8")
             return [path]
         css = path.with_suffix(".css")
-        path.write_text(render_html(d, css_href=css.name, live_url=live_url, periods=periods), encoding="utf-8")
+        path.write_text(render_html(d, css_href=css.name, live_url=live_url, periods=periods, archive=arch),
+                        encoding="utf-8")
         css.write_text(CSS, encoding="utf-8")
         return [path, css]
     from . import export_draw            # Cairo : chargé seulement pour PNG / PDF
