@@ -7,6 +7,7 @@ l'aperçu n'est qu'une pose de balises `GtkTextTag`, recalculée à chaque frapp
 et chaque déplacement du curseur. Un sommaire (colonne dépliable à droite de
 l'éditeur, indentation par niveau) permet de naviguer dans la note.
 """
+import datetime
 import math
 import re
 
@@ -73,6 +74,14 @@ class NotesMixin:
         self.notes_installed.connect("toggled", self._on_notes_installed_toggled)
         head = Gtk.Box(spacing=6, margin_top=8, margin_bottom=6, margin_start=12, margin_end=6)
         head.append(Gtk.Label(label=tr("Notes"), xalign=0, hexpand=True, css_classes=["heading"]))
+        backup = Gtk.Button(icon_name="document-save-symbolic", valign=Gtk.Align.CENTER,
+                            tooltip_text=tr("Back up all notes (.zip)"))
+        backup.connect("clicked", self._on_notes_backup)
+        restore = Gtk.Button(icon_name="document-open-symbolic", valign=Gtk.Align.CENTER,
+                             tooltip_text=tr("Restore notes from a backup (.zip)"))
+        restore.connect("clicked", self._on_notes_restore)
+        head.append(restore)
+        head.append(backup)
         head.append(self.notes_installed)
         head.append(self.notes_only)
 
@@ -797,6 +806,60 @@ class NotesMixin:
         return False
 
     # ---------- liste des jeux ----------
+    def _on_notes_backup(self, *_):
+        """Sauvegarde de TOUTES les notes (pas seulement celles de la liste filtrée) : un .zip avec un dossier
+        par jeu, une note Markdown par fichier. La note en cours d'édition est d'abord enregistrée."""
+        from core import notes_backup
+        self._flush_note()
+        dlg = Gtk.FileDialog(title=tr("Back up all notes (.zip)"),
+                             initial_name=f"{tr('Notes').lower()}-{datetime.date.today().isoformat()}.zip")
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            try:
+                games, notes = notes_backup.backup(self.con, path)
+                msg = tr("Backed up {notes} note(s) from {games} game(s): {path}", notes=notes, games=games,
+                         path=path) if notes else tr("No notes to back up")
+            except OSError as e:
+                msg = tr("Failed: {e}", e=e)
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
+        dlg.save(self, None, chosen)
+
+    def _on_notes_restore(self, *_):
+        """Restaure une sauvegarde .zip : les notes sont AJOUTÉES aux jeux reconnus par leur nom, aucune note
+        existante n'est écrasée (cf. core/notes_backup.restore)."""
+        from core import notes_backup
+        self._flush_note()
+        zips = Gtk.FileFilter(name="ZIP")
+        zips.add_pattern("*.zip")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(zips)
+        dlg = Gtk.FileDialog(title=tr("Restore notes from a backup (.zip)"), filters=filters)
+
+        def chosen(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+            try:
+                r = notes_backup.restore(self.con, path)
+            except (ValueError, OSError) as e:
+                return self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(tr("Failed: {e}", e=e))))
+            msg = tr("Restored {added} note(s) in {games} game(s)", added=r["added"], games=r["games"])
+            extra = []
+            if r["skipped"]:
+                extra.append(tr("{n} already present", n=r["skipped"]))
+            if r["unknown"]:
+                extra.append(tr("{n} unknown game folder(s) ignored", n=r["unknown"]))
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(" — ".join([msg] + extra))))
+            self._fill_notes_list()
+            if self.notes_game_id is not None:           # la note affichée est relue (onglets compris)
+                self._show_note(self.notes_game_id)
+        dlg.open(self, None, chosen)
+
     def _refresh_notes(self):
         """Reconstruit la liste (page affichée, import, ajout d'un jeu…)."""
         self._fill_notes_list()

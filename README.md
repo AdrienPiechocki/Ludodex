@@ -33,7 +33,8 @@ Launch the picked game directly, or launch from the library.
 - statuses (`In progress`, `To play`, `Paused`, `Dropped`, `Finished`) with automatic pause after 28 days without a session. A game only moves to `In progress` once a session has lasted **at least 5 minutes**: merely launching it — a 30-second try — no longer promotes it, and a status you set by hand (`Finished`, `Dropped`) is never overwritten;
 - personal tags + store tags (Steam genres, itch.io keywords, Lutris genres), fetchable with the `tags` command;
 - useful session length per game, SteamGridDB covers (optional API key, custom cover supported);
-- manual and automatic collections (per platform), filters, hidden / not installed games.
+- manual and automatic collections (per platform), filters, hidden / not installed games;
+- **web page export** (Library → Share → Export as a web page): a single file with covers, search, sort, status and installed / not installed filters, and the same **collections sidebar** as the app — click isolates a collection, Shift+click excludes it, right click adds or removes it from the selection, "All games" resets. Optionally **live** through a Cloudflare Worker: the page shows which games are installed and refreshes itself after each import or change (see [Cloudflare Worker](#cloudflare-worker-optional)). The same menu gives a short **Ludodex code** to find the games you share with a friend, without revealing names.
 
 ### Retrospective
 - **weekly**, **monthly** and **yearly** timelines (one column per day or per month), each independently toggleable in Settings;
@@ -43,7 +44,8 @@ Launch the picked game directly, or launch from the library.
 ### Notes
 - **several Markdown notes per game** (tabs: add, rename, delete), with a permanent live preview (clickable checkboxes, internal links, Markdown help);
 - the line under the cursor shows the raw source, Obsidian-style;
-- adjustable text size (8–40 pt), auto-save, "only noted games" filter.
+- adjustable text size (8–40 pt), auto-save, "only noted games" filter;
+- **backup** (disk button above the list): every note in one `.zip`, one folder per game and one Markdown file per note (`Hades/Boss.md`). **Restore** (button next to it) reads such a `.zip` back: notes are *added* to the games recognised by folder name, never overwriting anything (identical notes are skipped, a changed note with the same title is added as `title (backup)`).
 
 ### Achievements
 - bring your own achievements for **modded games**: pick a game on the left, then attach a **YAML file** and the game's **log file** to it;
@@ -55,6 +57,7 @@ Launch the picked game directly, or launch from the library.
 - the achievements of a game can be **filtered** (all / unlocked / locked, plus an accent-insensitive search over titles and descriptions) and **sorted** (original order, A→Z, Z→A, unlocked first, locked first); the settings persist across games;
 - a single **refresh** button re-reads the log *and* syncs that game with RetroAchievements (when it is linked) and Steam (when it comes from Steam) — no separate buttons;
 - **auto-refresh**: every 5 seconds the app checks the log file of each tracked game, and re-reads it automatically when it changes — so the achievements update on their own **while you play**; one final re-read happens when the writing stops (the game just closed), and a toast announces any newly unlocked achievements. The same signal also **re-syncs RetroAchievements** for a linked game and **Steam** for a Steam game, and a single toast covers the unlocks of all three sources. Each kind of game is watched through its own file, updated while you play — same principle, no process inspection: a YAML-tracked game through its log, a RetroArch game through its per-game runtime file (`…/playlists/logs/<core>/<game>.lrtl`), a Steam game through `steamapps/appmanifest_<appid>.acf`, where Steam writes `LastPlayed`. Nothing runs when no game is writing: the check is a single `stat()` per watched game.
+- **web page export** (the disk button above the game list): all tracked games and their achievements in a single file. Optionally **live** through a Cloudflare Worker: Ludodex publishes whenever an achievement is unlocked or the list changes (reset, game added or removed, source switched on or off…) and the page refreshes itself;
 - a **reset** button (with confirmation) clears a game's progress without recounting the log lines already read; on a game followed *only* through a downloaded source (RetroAchievements or Steam) it instead **removes the game from the list** (unlinks the account and purges the downloaded cache), since there is no local progress to clear;
 - **RetroAchievements sync**: your username and Web API key live in the global app settings (Settings → Achievements), where "Sync account" links your games to their RetroAchievements entries by title and stores their achievements (badges, points, unlock dates). This is how RetroArch achievements show up, since RetroArch keeps them on the RetroAchievements servers. RetroAchievements are listed **inline with the tracked ones** (no separate section header): the counter under the game title is the combined total, above the search bar;
 - **RetroAchievements on/off**: the same page has a *Use RetroAchievements* switch. When it is off, RetroAchievements are hidden everywhere (list, detail, counter), games known only through RetroAchievements leave the game list, no API call is made — and YAML-tracked achievements keep working as usual;
@@ -183,13 +186,15 @@ python3 picker.py tracker status "OpenMW"
 
 ## Cloudflare Worker (optional)
 
-A single Worker serves both web exports: the **price proxy** of the wishlist web page and the **live**
-retrospective web page. Nothing to build, only to deploy; the free Cloudflare plan is enough.
+A single Worker serves all the web exports: the **price proxy** of the wishlist web page and the **live**
+pages of the retrospective, the library and the achievements. Nothing to build, only to deploy; the free
+Cloudflare plan is enough. Each live page is opt-in at its own export: the same address and token are reused,
+and an empty address gives a static page and stops publishing that page only.
 
 ### 1. Get the template
 
-In Ludodex, **Wishlist → Export → Web page** or **Retrospective → Export → Web page**, then **Download the
-Worker template**. It is also in the repository: `share/workers/ludodex-worker.js`.
+In Ludodex, the **Export → Web page** dialog of the wishlist, the retrospective, the library or the achievements,
+then **Download the Worker template**. It is also in the repository: `share/workers/ludodex-worker.js`.
 
 ### 2. Create the Worker (enough for the wishlist)
 
@@ -204,9 +209,9 @@ In Ludodex, when exporting the wishlist web page, use as proxy:
 https://ludodex.<your-account>.workers.dev/?url={url}
 ```
 
-The Worker only relays Steam and GOG price addresses; it is not an open proxy.
+The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours (counted from the last refresh in that browser, or from the export).
 
-### 3. Add the live retrospective
+### 3. Add the live pages (retrospective, library, achievements)
 
 1. **Storage & Databases → KV → Create**, e.g. `ludodex-live`.
 2. In the Worker: **Settings → Bindings → Add → KV namespace**, variable name exactly **`LIVE`**, namespace
@@ -215,9 +220,17 @@ The Worker only relays Steam and GOG price addresses; it is not an open proxy.
 4. In the Worker: **Settings → Variables and Secrets → Add**, type **Secret**, name **`LIVE_TOKEN`**, value = the
    token (then **Deploy** if asked).
 
-In Ludodex: **Retrospective → Export → Web page**, Worker address `https://ludodex.<your-account>.workers.dev`
-(without `/?url=`) and the same token. Ludodex publishes right away, then at each start and end of a game
-session.
+In Ludodex: the **Web page** export of **Retrospective**, **Library** (Share) or **Achievements**, Worker address
+`https://ludodex.<your-account>.workers.dev` (without `/?url=`) and the same token. Ludodex publishes right away,
+then:
+
+- **retrospective** (`/live`): at each start and end of a game session;
+- **library** (`/library`): after each import or change of the library (installed / not installed, added or
+  removed games, collections);
+- **achievements** (`/achievements`): whenever an achievement is unlocked or the list changes.
+
+The pages read their channel every minute and when the tab becomes visible again. Update the Worker code with the
+latest template if you deployed it before the library and achievements pages existed.
 
 ### 4. Check
 
@@ -225,15 +238,16 @@ session.
 # proxy: should return Steam JSON
 curl "https://ludodex.<your-account>.workers.dev/?url=https%3A%2F%2Fstore.steampowered.com%2Fapi%2Fappdetails%3Fappids%3D620%26cc%3DFR"
 
-# live: should return what Ludodex published (after a retrospective "Web page" export)
+# live: should return what Ludodex published (after a "Web page" export with the Worker);
+# same for /library and /achievements (null until something is published)
 curl "https://ludodex.<your-account>.workers.dev/live"
 ```
 
 - `KV namespace LIVE not bound` → the binding of step 3.2 is missing or not named `LIVE`.
 - `Unauthorized` when publishing → the token in Ludodex differs from `LIVE_TOKEN`.
 
-⚠ Anyone who knows the Worker address can read what is published on `/live` (game being played, play
-times). Only the token holder can write to it.
+⚠ Anyone who knows the Worker address can read what is published on `/live`, `/library` and `/achievements`
+(game being played, play times, game names, achievements). Only the token holder can write to them.
 
 ## Data
 
@@ -255,7 +269,8 @@ picker.py     facade: re-exports core/* (used by gui and the CLI) and the CLI en
 i18n.py       translation engine (tr, detection, set_lang)
 core/         logic: db, platform, sources, importers, steam, tags, covers,
               launch, stats, pick, game_collections, tracker, rules, ra, hltb,
-              community, export, export_draw, migrations, cli
+              community, export, export_draw, library_share, wishlist_web,
+              achievements_web, live, notes_backup, migrations, cli
 overlay/      in-game overlay (separate process): app, config, data, shortcut
 overlay_main.py  `ludodex-overlay` entry (--game ID | --toggle | --quit)
 ui/           GTK4 interface: main, theme, pickview, library, retrospec,
@@ -265,7 +280,7 @@ achievements/ community YAML files, one folder per game + index.json (SHA-256)
 tools/        build_index.py (regenerates achievements/index.json; CI checks it)
 tests/        pytest suite (migrations, rules, covers, hltb, community, export)
 share/        application logo: master PNG, hicolor sizes; workers/ludodex-worker.js
-              (Cloudflare Worker template: price proxy for the web wishlist, live retrospective)
+              (Cloudflare Worker template: price proxy for the web wishlist, live retrospective, library and achievements)
 local.ludodex.desktop  Linux launcher (installed to ~/.local/share/applications)
 build.sh      standalone PyInstaller build (ludodex.spec)
 requirements.txt   the only pip dependency (PyYAML); gi/cairo come from the OS

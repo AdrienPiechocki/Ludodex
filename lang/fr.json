@@ -796,5 +796,14 @@
   "Updated {date}": "Mis à jour le {date}",
   "Updated by Ludodex on {date}": "Mis à jour par Ludodex le {date}",
   "Optional: with the address and token of a Cloudflare Worker, the page shows which games are installed and refreshes itself, as Ludodex publishes your library to it after each import or change. Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l'adresse et le jeton d'un Worker Cloudflare, la page indique quels jeux sont installés et se met à jour, car Ludodex y publie ta bibliothèque après chaque import ou changement. Quiconque connaît l'adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à déployer peut être téléchargé ci-dessous.",
-  "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as Ludodex publishes your achievements to it whenever one is unlocked or the list changes (reset, game added…). Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l'adresse et le jeton d'un Worker Cloudflare, la page se met à jour, car Ludodex y publie tes succès dès que l'un est débloqué ou que la liste change (remise à zéro, jeu ajouté…). Quiconque connaît l'adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à déployer peut être téléchargé ci-dessous."
+  "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as Ludodex publishes your achievements to it whenever one is unlocked or the list changes (reset, game added…). Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l'adresse et le jeton d'un Worker Cloudflare, la page se met à jour, car Ludodex y publie tes succès dès que l'un est débloqué ou que la liste change (remise à zéro, jeu ajouté…). Quiconque connaît l'adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à déployer peut être téléchargé ci-dessous.",
+  "Back up all notes (.zip)": "Sauvegarder toutes les notes (.zip)",
+  "Backed up {notes} note(s) from {games} game(s): {path}": "{notes} note(s) de {games} jeu(x) sauvegardée(s) : {path}",
+  "No notes to back up": "Aucune note à sauvegarder",
+  "Restore notes from a backup (.zip)": "Restaurer les notes depuis une sauvegarde (.zip)",
+  "Restored {added} note(s) in {games} game(s)": "{added} note(s) restaurée(s) dans {games} jeu(x)",
+  "{n} already present": "{n} déjà présente(s)",
+  "{n} unknown game folder(s) ignored": "{n} dossier(s) de jeu inconnu(s) ignoré(s)",
+  "backup": "sauvegarde",
+  "too many files": "trop de fichiers"
 }
