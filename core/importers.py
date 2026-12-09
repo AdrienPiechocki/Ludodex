@@ -342,6 +342,7 @@ def import_all(con):
     print(tr("Import: {res}", res=", ".join(res) or tr("nothing found")))
     from . import live                     # page Web « en direct » de la bibliothèque (installé ou non)
     live.notify(con, "library")
+    live.notify(con)                       # rétrospective : l'import peut ajouter des sessions
     return auto_tidy(con)
 
 

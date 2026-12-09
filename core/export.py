@@ -681,7 +681,7 @@ def _live_script(d, live_url):
     """Script de la version « en direct » : relit le Worker toutes les minutes. Le contenu publié vient de
     Ludodex lui-même (`render_body`, déjà échappé) ; le jeu en cours est inséré en texte, jamais en HTML."""
     cfg = {"url": live_url.rstrip("/") + "/live", "game": bool(d["game"]),
-           "every": LIVE_REFRESH_SEC * 1000, "lang": get_lang(),
+           "every": LIVE_REFRESH_SEC * 1000, "lang": get_lang(), "built": int(time.time()),
            "playing": tr("Playing now"), "since": tr("for {time}")}
     data = (json.dumps(cfg, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
             .replace("&", "\\u0026"))
@@ -710,22 +710,35 @@ def _live_script(d, live_url):
     box.hidden = false;
     tick();
   }}
+  // Dernière version publiée gardée dans ce navigateur : au rechargement la page repart d'elle (pas de retour,
+  // un instant, au contenu de l'export). Une copie plus ancienne que le fichier est ignorée.
+  const LK = "ludodex-live:" + C.url;
+  let lastApplied = 0;
+  function apply(live) {{
+    if (!live || !(live.updated >= C.built) || live.updated === lastApplied) return false;
+    lastApplied = live.updated;
+    showNow(live.now);
+    if (!C.game && live.retro) for (const k in live.retro) {{
+      const panel = document.getElementById("p-" + k);
+      if (!panel || typeof live.retro[k] !== "string" || !live.retro[k]) continue;
+      if (window.__retro) window.__retro.setCur(k, live.retro[k]);   // la période affichée n'est pas écrasée
+      else panel.querySelector(".pbody").innerHTML = live.retro[k];
+    }}
+    return true;
+  }}
   async function load() {{
     try {{
       const r = await fetch(C.url, {{ cache: "no-store", credentials: "omit" }});
       if (!r.ok) return;
       const live = await r.json();
-      showNow(live.now);
-      if (!C.game && live.retro) for (const k in live.retro) {{
-        const panel = document.getElementById("p-" + k);
-        if (!panel || typeof live.retro[k] !== "string" || !live.retro[k]) continue;
-        if (window.__retro) window.__retro.setCur(k, live.retro[k]);   // la période affichée n'est pas écrasée
-        else panel.querySelector(".pbody").innerHTML = live.retro[k];
-      }}
+      if (apply(live)) try {{ localStorage.setItem(LK, JSON.stringify(live)); }} catch (_) {{ /* stockage plein */ }}
     }} catch (_) {{ /* hors ligne ou Worker injoignable : la page garde son contenu */ }}
   }}
+  try {{ apply(JSON.parse(localStorage.getItem(LK))); }} catch (_) {{ /* pas de copie */ }}
   load();
-  setInterval(load, C.every);
+  setInterval(() => {{ if (!document.hidden) load(); }}, C.every);   // sans rechargement de la page
+  document.addEventListener("visibilitychange", () => {{ if (!document.hidden) load(); }});
+  addEventListener("online", load);
   setInterval(tick, 30000);
 }})();
 </script>

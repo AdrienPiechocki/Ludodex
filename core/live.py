@@ -132,8 +132,8 @@ def push(con, fetch=None, channel="live", force=True):
     """Envoie le contenu d'un canal au Worker (PUT /<canal>). Lève OSError/HTTPError en cas d'échec.
     Sans `force`, un contenu identique au dernier envoyé n'est pas renvoyé (None)."""
     data = payload_for(con, channel)
-    dig = _digest(data) if channel != "live" else None
-    if not force and dig is not None and _digests.get(channel) == dig:
+    dig = _digest(data)
+    if not force and _digests.get(channel) == dig:
         return None
     body = json.dumps(data, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(live_url(con) + "/" + channel, data=body, method="PUT", headers={
@@ -144,8 +144,7 @@ def push(con, fetch=None, channel="live", force=True):
     else:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as r:
             res = r.status
-    if dig is not None:
-        _digests[channel] = dig
+    _digests[channel] = dig
     return res
 
 
@@ -171,6 +170,7 @@ def _run(channel="live"):
 _ACH_KEYS = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_enabled", "steam_enabled", "gog_enabled",
              "ach_show_hidden")
 _LIB_KEYS = ("import_off",)
+_RETRO_KEYS = ("retro_hide_min", "retro_hide_short", "retro_enable_")
 
 
 def setting_changed(con, key):
@@ -180,6 +180,8 @@ def setting_changed(con, key):
         notify(con, "achievements")
     elif key in _LIB_KEYS:
         notify(con, "library")
+    elif key.startswith(_RETRO_KEYS):                       # seuil des sessions courtes, périodes affichées
+        notify(con, "live")
 
 
 def notify(con, channel="live"):

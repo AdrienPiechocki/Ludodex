@@ -162,3 +162,17 @@ def test_live_pages_embed_worker_url(con):
 def test_worker_template_serves_the_three_channels():
     text = live.worker_template().read_text(encoding="utf-8")
     assert all(c in text for c in ('"/live"', '"/library"', '"/achievements"'))
+
+
+def test_retro_settings_notify_and_unchanged_retro_is_not_resent(con, monkeypatch):
+    from core.db import set_setting
+    live.set_config(con, "https://w.example", "tok")
+    started = _timers(monkeypatch)
+    set_setting(con, "retro_hide_min", "5")
+    set_setting(con, "retro_enable_week", "0")
+    assert started == [("live",)] * 2
+    live._digests.clear()
+    sent = []
+    live.push(con, fetch=sent.append, force=False)
+    live.push(con, fetch=sent.append, force=False)                  # rien n'a changé : pas de second envoi
+    assert len(sent) == 1
