@@ -270,7 +270,6 @@
   "restrict the draw to collection(s) (name; repeatable, or comma-separated)": "limiter le tirage à une ou plusieurs collections (nom ; répétable, ou séparé par des virgules)",
   "Automatic collection": "Collection automatique",
   "Automatic": "Automatique",
-  "Automatic collections": "Collections automatiques",
   "Platforms to import": "Plateformes à importer",
   "Uncheck a platform to hide its games everywhere; nothing is deleted.": "Décoche une plateforme pour masquer ses jeux partout ; rien n'est supprimé.",
   "platform disabled": "plateforme désactivée",

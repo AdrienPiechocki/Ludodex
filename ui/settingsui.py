@@ -114,9 +114,9 @@ class SettingsMixin:
             setattr(self, f"_{attr}_sw", sw)  # références pour les tests
         page.add(lib_group)
 
-        self._auto_group = auto_group = Adw.PreferencesGroup(title=tr("Automatic collections"))
+        self._auto_group = auto_group = Adw.PreferencesGroup(title=tr("Collections"))
         self._auto_rows = {}
-        for src, label in P.AUTO_SOURCES + P.AUTO_FEATURES:
+        for src, label in sorted(P.AUTO_SOURCES + P.AUTO_FEATURES, key=lambda sl: sl[0] != "favorite"):   # Favoris en tête
             sw = Adw.SwitchRow(title=tr(label), active=P.auto_collection_enabled(self.con, src))
             sw.connect("notify::active", self._on_auto_collection, src)
             auto_group.add(sw)
