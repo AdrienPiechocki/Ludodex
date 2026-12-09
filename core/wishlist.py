@@ -13,7 +13,7 @@ import json, re, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 from i18n import get_lang, tr
 from .db import get_setting, set_setting
-from .tags import clean_tags
+from .tags import GOG_EA_API, clean_tags, parse_itch_in_development
 from .gog import GogError, GogAuthError, gog_access_token, gog_logged_in, _gog_get
 from .steam import steam_id64
 from . import platform
@@ -129,6 +129,10 @@ def _prune(con, source, keep_ids):
             con.execute("DELETE FROM wishlist WHERE id=?", (r["id"],))
 
 
+def _set_early_access(con, source, ext_id, early):
+    con.execute("UPDATE wishlist SET early_access=? WHERE source=? AND ext_id=?", (int(bool(early)), source, ext_id))
+
+
 # ---------- Steam ----------
 def parse_steam_wishlist(data):
     """[(appid, date_ajout)] d'une réponse IWishlistService/GetWishlist."""
@@ -234,6 +238,7 @@ def sync_steam(con, fetch=None):
                   added.get(appid, 0), p, reg, disc, cur, release=rel, release_text=rtext,
                   tags=clean_tags(tagnames.get(t) for t in it.get("tagids") or []),
                   image=steam_image(it, appid), demo=steam_demo_url(it))
+            _set_early_access(con, "steam", appid, (it.get("release") or {}).get("is_early_access"))
             n += 1
         con.commit()
     _prune(con, "steam", {a for a, _ in wished})
@@ -304,6 +309,20 @@ def gog_catalog_release(pid, name, fetch=None):
     return 0
 
 
+def gog_early_access_ids(fetch=None):
+    """Identifiants des jeux GOG en accès anticipé (catalogue public) ; None s'il est injoignable."""
+    ids, page, pages = set(), 1, 1
+    try:
+        while page <= pages and page <= 20:
+            d = _json(GOG_EA_API.format(page), {"User-Agent": ITCH_UA}, fetch=fetch)
+            pages = int(d.get("pages") or 1)
+            ids.update(str(p["id"]) for p in d.get("products") or [] if p.get("id"))
+            page += 1
+    except WishlistError:
+        return None
+    return ids
+
+
 def sync_gog(con, fetch=None):
     if not gog_logged_in(con):
         return 0
@@ -344,6 +363,10 @@ def sync_gog(con, fetch=None):
               demo=demo or (old["demo_url"] if old else ""))
         con.commit()          # pas de verrou d'écriture gardé pendant les requêtes réseau suivantes
         n += 1
+    early = gog_early_access_ids(fetch) if ids else None
+    if early is not None:
+        for pid in ids:
+            _set_early_access(con, "gog", pid, pid in early)
     _prune(con, "gog", set(ids))
     con.commit()
     return n
@@ -598,10 +621,13 @@ def parse_itch_release(html):
     return 0
 
 
-def fill_itch_releases(con, fetch=None, limit=60, delay=0.5):
-    """Date de sortie des jeux itch.io (lue sur leur page, une seule fois ; « - » quand la page n'en donne pas)."""
-    rows = con.execute("SELECT id, url FROM wishlist WHERE source='itch' AND release=0 AND release_text='' "
-                       "AND url != '' LIMIT ?", (limit,)).fetchall()
+def fill_itch_releases(con, fetch=None, limit=300, delay=0.5):
+    """Date de sortie et accès anticipé (« In development ») des jeux itch.io, lus sur leur page : une fois
+    (« - » quand elle ne donne pas de date), puis tous les 7 jours tant que le jeu est en développement."""
+    now = int(time.time())
+    rows = con.execute("SELECT id, url, release, early_access FROM wishlist WHERE source='itch' AND url != '' AND "
+                       "(ea_fetched=0 OR (release=0 AND release_text='') OR (early_access=1 AND ea_fetched < ?)) "
+                       "ORDER BY ea_fetched LIMIT ?", (now - 7 * 86400, limit)).fetchall()
     n = 0
     for r in rows:
         try:
@@ -612,8 +638,11 @@ def fill_itch_releases(con, fetch=None, limit=60, delay=0.5):
             raw = b""
         except (urllib.error.URLError, TimeoutError, OSError):
             break
-        rel = parse_itch_release(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
-        con.execute("UPDATE wishlist SET release=?, release_text=? WHERE id=?", (rel, "" if rel else "-", r["id"]))
+        page = raw if isinstance(raw, str) else raw.decode("utf-8", "replace")
+        rel = parse_itch_release(page) or r["release"]
+        early = parse_itch_in_development(page)          # None : page non reconnue, on garde l'ancien état
+        con.execute("UPDATE wishlist SET release=?, release_text=?, early_access=?, ea_fetched=? WHERE id=?",
+                    (rel, "" if rel else "-", r["early_access"] if early is None else int(early), now, r["id"]))
         con.commit()
         n += 1
         time.sleep(delay)
@@ -651,9 +680,13 @@ def sync_itch(con, fetch=None):
         if not more:
             break
     cur = currency(con)
+    # la collection ne donne pas les dates : on garde celles déjà lues sur les pages des jeux
+    dates = {r["ext_id"]: (r["release"], r["release_text"]) for r in
+             con.execute("SELECT ext_id, release, release_text FROM wishlist WHERE source='itch'")}
     for u, (t, g, im, pr, sa) in games.items():
         price, regular, disc, pcur = itch_price(unescape(pr), unescape(sa), cur)
-        _save(con, "itch", u, unescape(t), u, 0, price, regular, disc, pcur,
+        rel, rtext = dates.get(u, (0, ""))
+        _save(con, "itch", u, unescape(t), u, 0, price, regular, disc, pcur, release=rel, release_text=rtext,
               tags=clean_tags([unescape(g)] if g else []),
               image=im if im.startswith("https://") else "")
     _prune(con, "itch", set(games))
@@ -856,6 +889,7 @@ def wishlist_groups(con):
         g["best"] = min(priced, key=lambda e: e["price"]) if priced else None
         g["discount"] = max((e["discount"] for e in g["entries"]), default=0)
         g["owned"] = g["key"] in owned
+        g["early_access"] = any(e["early_access"] for e in g["entries"])
         g["entries"].sort(key=lambda e: (e["price"] < 0, e["price"]))
         out.append(g)
     return out

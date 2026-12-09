@@ -255,7 +255,8 @@ class WishlistMixin:
 
     def _wl_row(self, g, cur):
         win = P.strictly_best(g)
-        subtitle = tr("In your library") if g["owned"] else ""
+        subtitle = " · ".join(([tr("Early Access")] if g["early_access"] else [])
+                              + ([tr("In your library")] if g["owned"] else []))
         row = Adw.ActionRow(title=GLib.markup_escape_text(g["name"]), subtitle=subtitle,
                             title_lines=1, subtitle_lines=1)
         if g["owned"]:

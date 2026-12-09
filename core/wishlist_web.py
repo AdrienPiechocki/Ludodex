@@ -19,7 +19,7 @@ from .wishlist import STORE_LABEL, group_demo, group_image, group_release, relea
 _LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "Date added", "Release date",
            "All stores",
            "Refresh prices", "Country", "Free", "Free to play", "Pay what you want",
-           "In your library", "Demo", "not in your wishlist there", "No link",
+           "In your library", "Early Access", "Demo", "not in your wishlist there", "No link",
            "Prices from {date}", "Prices refreshed on {date}", "Refreshing… {done}/{total}",
            "Refresh failed: {e}", "Next refresh available on {date}", "{n} game(s)", "{shown} of {total} game(s)")
 
@@ -38,6 +38,7 @@ def _entry(e):
 def _game(g):
     date, undated = group_release(g)
     return {"name": g["name"], "owned": bool(g["owned"]), "added": g["added"], "date": date, "undated": undated,
+            "early": g["early_access"],
             "image": group_image(g).split("|")[0], "demo": group_demo(g),
             "entries": [_entry(e) for e in g["entries"]]}
 
@@ -291,8 +292,9 @@ function card(g) {
   const cover = g.image ? el("img", { className: "cover", src: g.image, alt: "", loading: "lazy" })
                         : el("div", { className: "cover" });
   if (g.image) cover.onerror = () => cover.replaceWith(el("div", { className: "cover" }));
+  const sub = [g.early ? t("Early Access") : "", g.owned ? t("In your library") : ""].filter(Boolean).join(" · ");
   const info = el("div", { className: "info" }, el("div", { className: "name", textContent: g.name, title: g.name }),
-                  g.owned ? el("div", { className: "sub", textContent: t("In your library") }) : null);
+                  sub ? el("div", { className: "sub", textContent: sub }) : null);
   const stores = el("div", { className: "stores" });
   for (const e of g.entries) {
     const price = [priceText(e), e.release].filter(Boolean).join(" · ");

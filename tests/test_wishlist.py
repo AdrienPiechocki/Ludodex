@@ -571,3 +571,24 @@ def test_web_export_can_sort_by_release_date(con):
     games = {g["name"]: (g["date"], g["undated"]) for g in games_data(W.wishlist_groups(con))}
     assert games == {"Dated": (4_000_000_000, False), "Undated": (0, True), "Unknown": (0, False)}
     assert '["release", "Release date"]' in wishlist_html(W.wishlist_groups(con))
+
+
+def test_itch_sync_keeps_release_dates_already_read(con):
+    W.set_itch_collection(con, "5000")
+    page = '<a class="game_title" href="https://dev.itch.io/one">One</a>'
+    fetch = lambda url, h=None: page if "/c/" in url else ""
+    W.sync_itch(con, fetch=fetch)
+    con.execute("UPDATE wishlist SET release=1564490400, release_text=''")
+    W.sync_itch(con, fetch=fetch)
+    assert con.execute("SELECT release FROM wishlist").fetchone()[0] == 1564490400
+
+
+def test_early_access_from_itch_page_reaches_the_web_export(con):
+    from core.wishlist_web import games_data
+    W.set_itch_collection(con, "5000")
+    listing = '<a class="game_title" href="https://dev.itch.io/one">One</a>'
+    game = ('<div class="game_info_panel_widget"><table><tr><td>Status</td>'
+            '<td><a href="#">In development</a></td></tr></table></div>')
+    W.sync_itch(con, fetch=lambda url, h=None: listing if "/c/" in url else game)
+    groups = W.wishlist_groups(con)
+    assert groups[0]["early_access"] and games_data(groups)[0]["early"]
