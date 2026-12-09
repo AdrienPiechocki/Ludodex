@@ -5,6 +5,9 @@ actualiser les prix Steam et GOG depuis le navigateur. Ces magasins n'autorisent
 d'une autre page (CORS) : l'actualisation passe par un proxy, choisi à l'export par celui qui partage la page
 (sans proxy, la page n'offre pas d'actualisation). Epic (session nécessaire) et itch.io (page entière à lire)
 gardent les prix de l'export.
+
+Facultativement « en direct » (Worker Cloudflare, cf. core/live.py) : la page relit la liste que Ludodex y publie
+après chaque synchronisation, et se met à jour sans être réexportée.
 """
 import json
 import time
@@ -31,16 +34,26 @@ def _entry(e):
             "listed": bool(e["listed"]), "id": ext if refreshable else "", "release": release_label(e)}
 
 
+def games_data(groups):
+    return [{"name": g["name"], "owned": bool(g["owned"]), "added": g["added"],
+             "image": group_image(g).split("|")[0], "demo": group_demo(g),
+             "entries": [_entry(e) for e in g["entries"]]} for g in groups]
+
+
 def page_data(groups, now=None, country="FR", currency="EUR", proxy=""):
     """Données embarquées dans la page (sérialisables en JSON)."""
     return {
         "exported": int(now or time.time()), "lang": get_lang(), "country": country, "currency": currency,
-        "proxy": proxy or "", "countries": list(COUNTRIES),
+        "proxy": proxy or "", "countries": list(COUNTRIES), "live": "",
         "labels": {k: tr(k) for k in _LABELS},
-        "games": [{"name": g["name"], "owned": bool(g["owned"]), "added": g["added"],
-                   "image": group_image(g).split("|")[0], "demo": group_demo(g),
-                   "entries": [_entry(e) for e in g["entries"]]} for g in groups],
+        "games": games_data(groups),
     }
+
+
+def live_data(con, now=None):
+    """Ce que Ludodex publie sur le Worker : toute la liste (la page filtre et trie elle-même)."""
+    from .wishlist import currency, wishlist_groups
+    return {"updated": int(now or time.time()), "currency": currency(con), "games": games_data(wishlist_groups(con))}
 
 
 def _json_for_script(obj):
@@ -49,9 +62,12 @@ def _json_for_script(obj):
             .replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
-def wishlist_html(groups, now=None, country="FR", currency="EUR", proxy=""):
-    """Page HTML complète, autonome (aucune ressource locale), pour les jeux `groups` dans cet ordre."""
+def wishlist_html(groups, now=None, country="FR", currency="EUR", proxy="", live_url=""):
+    """Page HTML complète, autonome (aucune ressource locale), pour les jeux `groups` dans cet ordre.
+    `live_url` (adresse du Worker) : la page relit toutes les 15 s la liste publiée par Ludodex."""
     data = page_data(groups, now, country, currency, proxy)
+    if live_url:
+        data["live"] = live_url.rstrip("/") + "/wishlist"
     title = tr("Wishlist")
     return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", title)
             .replace("__DATA__", _json_for_script(data)))
@@ -136,6 +152,7 @@ let refreshedAt = 0;
 function loadCache() {
   try { const c = JSON.parse(store("prices:" + country) || "{}"); cache = c.prices || {}; refreshedAt = c.at || 0; }
   catch (_) { cache = {}; refreshedAt = 0; }
+  if (refreshedAt < D.exported) { cache = {}; refreshedAt = 0; }   // plus ancienne que la liste : périmée
 }
 function saveCache() { store("prices:" + country, JSON.stringify({ at: refreshedAt, prices: cache })); }
 
@@ -183,6 +200,13 @@ function bestOf(entries) {
 }
 
 const SORTS = [["name", "Name"], ["price", "Price"], ["discount", "Discount"], ["added", "Date added"]];
+function fillStores() {
+  const sel = $("store"), keep = sel.value;
+  sel.replaceChildren(new Option(t("All stores"), ""));
+  const stores = [...new Set(D.games.flatMap(g => g.entries.filter(e => e.listed).map(e => e.store)))].sort();
+  for (const s of stores) sel.add(new Option(s, s));
+  sel.value = stores.includes(keep) ? keep : "";
+}
 function fillControls() {
   document.title = "Ludodex — " + t("Wishlist");
   $("title").textContent = t("Wishlist");
@@ -190,9 +214,7 @@ function fillControls() {
   $("sort").title = t("Sort");
   for (const [k, l] of SORTS) $("sort").add(new Option(t(l), k));
   $("sort").value = store("sort") || "name";
-  $("store").add(new Option(t("All stores"), ""));
-  const stores = [...new Set(D.games.flatMap(g => g.entries.filter(e => e.listed).map(e => e.store)))].sort();
-  for (const s of stores) $("store").add(new Option(s, s));
+  fillStores();
   $("country").title = t("Country");
   for (const c of D.countries.includes(country) ? D.countries : [country, ...D.countries])
     $("country").add(new Option(c, c));
@@ -347,9 +369,40 @@ async function refresh() {
   render();
 }
 
+// Version « en direct » (Worker) : Ludodex y publie la liste après chaque synchronisation. Dernière version
+// gardée dans ce navigateur : au rechargement la page repart d'elle, sans retour aux valeurs de l'export.
+const LK = "ludodex-live:" + D.live;
+const readCache = () => { try { return JSON.parse(localStorage.getItem(LK)); } catch (_) { return null; } };
+const writeCache = X => { try { localStorage.setItem(LK, JSON.stringify(X)); } catch (_) { /* stockage plein ou refusé */ } };
+let lastApplied = 0;
+function applyLive(X) {
+  if (!X || !Array.isArray(X.games) || !(X.updated >= D.exported) || X.updated === lastApplied) return false;
+  lastApplied = X.updated;
+  D.games = X.games;
+  D.exported = X.updated;
+  if (X.currency) D.currency = X.currency;
+  loadCache();
+  fillStores();
+  render();
+  return true;
+}
+async function pull() {
+  try {
+    const r = await fetch(D.live, { cache: "no-store", credentials: "omit" });
+    if (r.ok) { const X = await r.json(); if (applyLive(X)) writeCache(X); }
+  } catch (_) { /* hors ligne ou Worker injoignable : la page garde son contenu */ }
+}
+
 loadCache();
 fillControls();
+if (D.live) { const c = readCache(); if (c) applyLive(c); }    // copie locale, avant le premier affichage
 render();
+if (D.live) {
+  pull();
+  setInterval(() => { if (!document.hidden) pull(); }, 15000);   // sans rechargement de la page
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+  addEventListener("online", pull);
+}
 </script>
 </body>
 </html>

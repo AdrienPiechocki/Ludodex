@@ -8,6 +8,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 import picker as P
+from core import live as LIVE
 from core import wishlist_web as W
 from i18n import tr
 
@@ -204,40 +205,31 @@ class WishlistMixin:
         dlg.save(self, None, chosen)
 
     def _on_wl_export_web(self):
-        """Page Web autonome des jeux affichés. Le proxy (facultatif) sert au bouton « Actualiser les prix » de
-        la page : Steam et GOG refusent les requêtes d'une autre page Web. Il est retenu pour la fois suivante."""
-        entry = Gtk.Entry(text=P.get_setting(self.con, "wishlist_web_proxy"), hexpand=True,
-                          placeholder_text="https://….workers.dev/?url={url}")
-        dlg = Adw.AlertDialog(heading=tr("Export as a web page"),
-                              body=tr("To refresh Steam and GOG prices, the page needs a proxy (stores block "
-                                      "other websites). Optional: leave empty to export the current prices "
-                                      "only. A ready-made Cloudflare Worker can be downloaded below."))
-        tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START,
-                         css_classes=["flat"])
-        tpl.connect("clicked", lambda *_: self._save_worker_template(
-            lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))))
-        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        extra.append(entry)
-        extra.append(tpl)
-        dlg.set_extra_child(extra)
-        dlg.add_response("cancel", tr("Cancel"))
-        dlg.add_response("export", tr("Export"))
-        dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
-        dlg.set_default_response("export")
-        dlg.set_close_response("cancel")
+        """Page Web autonome, facultativement « en direct » via un Worker : Ludodex y publie la liste après chaque
+        synchronisation. Le proxy (facultatif) sert au bouton « Actualiser les prix » de la page : Steam et GOG
+        refusent les requêtes d'une autre page Web ; avec un Worker, c'est lui le proxy si le champ reste vide."""
+        proxy = Gtk.Entry(text=P.get_setting(self.con, "wishlist_web_proxy"), hexpand=True,
+                          placeholder_text=tr("Price proxy: https://….workers.dev/?url={url}"))
 
-        def on_resp(_d, resp):
-            if resp != "export":
-                return
-            proxy = entry.get_text().strip()
-            P.set_setting(self.con, "wishlist_web_proxy", proxy)
-            html = W.wishlist_html(self._wl_shown(), country=P.country(self.con),
-                                   currency=P.currency(self.con), proxy=proxy)
-            self._wl_save_file(html, "html")
-        dlg.connect("response", on_resp)
-        dlg.present(self)
+        def ready(live_url=""):
+            px = proxy.get_text().strip()
+            if not px and live_url:
+                px = live_url + "/?url={url}"
+            P.set_setting(self.con, "wishlist_web_proxy", proxy.get_text().strip())
+            self._wl_export_web_file(px, live_url)
+        self._ask_worker_export("wishlist", tr(
+            "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as "
+            "Ludodex publishes your wishlist to it after each synchronisation. The Worker also refreshes "
+            "Steam and GOG prices (stores block other websites); without a Worker, a price proxy can be "
+            "given instead. Anyone with the Worker address can read what is published. Leave empty for a "
+            "static page. A ready-made Worker can be downloaded below."), ready, extra_widgets=(proxy,))
 
-    def _wl_save_file(self, text, ext):
+    def _wl_export_web_file(self, proxy, live_url):
+        html = W.wishlist_html(self._wl_shown(), country=P.country(self.con), currency=P.currency(self.con),
+                               proxy=proxy, live_url=live_url)
+        self._wl_save_file(html, "html", live=bool(live_url))
+
+    def _wl_save_file(self, text, ext, live=False):
         dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Wishlist').lower()}.{ext}")
 
         def chosen(d, res):
@@ -251,6 +243,21 @@ class WishlistMixin:
                 msg = tr("Exported: {path}", path=path)
             except OSError as e:
                 msg = tr("Failed: {e}", e=e)
+            else:
+                if live:                 # la page relit tout de suite la liste à jour
+                    def publish():
+                        try:
+                            con = P.db()
+                            try:
+                                LIVE.push(con, channel="wishlist")
+                            finally:
+                                con.close()
+                            err = ""
+                        except Exception as e:
+                            err = tr("publishing failed: {e}", e=e)
+                        if err:
+                            GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(err))) and False)
+                    threading.Thread(target=publish, daemon=True).start()
             self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg)))
         dlg.save(self, None, chosen)
 

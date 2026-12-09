@@ -176,3 +176,28 @@ def test_retro_settings_notify_and_unchanged_retro_is_not_resent(con, monkeypatc
     live.push(con, fetch=sent.append, force=False)
     live.push(con, fetch=sent.append, force=False)                  # rien n'a changé : pas de second envoi
     assert len(sent) == 1
+
+
+# ---------- souhaits en direct ----------
+def test_wishlist_channel_push_notify_and_page(con, monkeypatch):
+    from core import wishlist_web as WW
+    from core.db import set_setting
+    con.execute("INSERT INTO wishlist (source, ext_id, name, url, added, price, regular, discount, currency, "
+                "fetched, listed, tags) VALUES ('steam','620','Portal','',1,100,200,50,'EUR',1,1,'')")
+    con.commit()
+    live.set_channel(con, "wishlist", "https://w.example", "tok")
+    assert live.enabled(con, "wishlist") and not live.enabled(con, "library")
+    live._digests.clear()
+    sent = []
+    live.push(con, fetch=sent.append, channel="wishlist")
+    assert sent[0].full_url == "https://w.example/wishlist"
+    data = json.loads(sent[0].data)
+    assert data["games"][0]["name"] == "Portal" and data["games"][0]["entries"][0]["price"] == 100
+    assert live.push(con, fetch=sent.append, channel="wishlist", force=False) is None
+    started = _timers(monkeypatch)
+    set_setting(con, "wishlist_synced", "1")
+    assert started == [("wishlist",)]
+    html = WW.wishlist_html([], live_url="https://w.example/")
+    assert '"live":"https://w.example/wishlist"' in html.replace(" ", "")
+    assert '"live":""' in WW.wishlist_html([]).replace(" ", "")
+    assert '"/wishlist"' in live.worker_template().read_text(encoding="utf-8")

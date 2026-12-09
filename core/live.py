@@ -1,18 +1,19 @@
 """live.py — pages Web « en direct » : Ludodex publie ses données sur un Worker Cloudflare.
 
-Un même Worker (adresse + jeton) sert trois canaux, chacun activé à part, à l'export de la page
+Un même Worker (adresse + jeton) sert quatre canaux, chacun activé à part, à l'export de la page
 correspondante :
   - « live » : la rétrospective (le jeu en cours et chaque période), publiée quand une session s'ouvre
     ou se ferme ;
   - « library » : la bibliothèque, avec l'état installé / non installé de chaque jeu, publiée après
     un import ou tout changement de la bibliothèque ;
   - « achievements » : les succès, publiés quand un succès est obtenu ou que la liste change
-    (remise à zéro, jeu ajouté ou retiré, source activée ou non…).
+    (remise à zéro, jeu ajouté ou retiré, source activée ou non…) ;
+  - « wishlist » : la liste de souhaits, publiée après chaque synchronisation des magasins ou import.
 Les données ne vivent que dans la base locale, d'où ce sens unique : Ludodex écrit (jeton secret),
 la page lit (sans jeton). Cf. share/workers/ludodex-worker.js (`worker_template`).
 
 La publication est regroupée sur quelques secondes (`notify`) : lancer un jeu ferme la session
-précédente puis ouvre la nouvelle, un seul envoi suffit. Pour la bibliothèque et les succès, rien
+précédente puis ouvre la nouvelle, un seul envoi suffit. Pour la bibliothèque, les succès et les souhaits, rien
 n'est envoyé si le contenu n'a pas changé depuis le dernier envoi. Rien n'est envoyé tant que
 l'adresse et le jeton ne sont pas réglés, ni pour un canal dont l'export n'a pas choisi le Worker.
 """
@@ -31,8 +32,9 @@ TOKEN = "live_token"              # nom keystore : le jeton reste hors de la bas
 DEBOUNCE_SEC = 3
 TIMEOUT_SEC = 15
 
-CHANNELS = ("live", "library", "achievements")
-_FLAG = {"live": "live_retro", "library": "live_library", "achievements": "live_achievements"}
+CHANNELS = ("live", "library", "achievements", "wishlist")
+_FLAG = {"live": "live_retro", "library": "live_library", "achievements": "live_achievements",
+         "wishlist": "live_wishlist"}
 
 _lock = threading.Lock()
 _timers = {}                      # canal → minuteur en attente
@@ -73,7 +75,7 @@ def set_config(con, url, token=None):
 
 def enabled(con, channel="live"):
     """Ludodex publie-t-il ce canal ? Le Worker doit être réglé ; la rétrospective publie dès lors (sauf
-    refus explicite à son export), la bibliothèque et les succès seulement si leur export l'a choisi."""
+    refus explicite à son export), les autres canaux seulement si leur export l'a choisi."""
     if not configured(con):
         return False
     flag = get_setting(con, _FLAG[channel])
@@ -82,7 +84,7 @@ def enabled(con, channel="live"):
 
 def set_channel(con, channel, url, token=None):
     """Réglage fait à l'export d'une page : adresse non vide → le canal publie (adresse et jeton, communs aux
-    trois canaux, sont retenus) ; vide → page statique, ce canal ne publie plus, les autres ne changent pas."""
+    quatre canaux, sont retenus) ; vide → page statique, ce canal ne publie plus, les autres ne changent pas."""
     url = (url or "").strip().rstrip("/")
     if url:
         set_config(con, url, token)
@@ -116,6 +118,9 @@ def payload_for(con, channel="live"):
         from . import library_share as LS
         d = LS.page_data(con, covers=False)
         return {"updated": d["exported"], "collections": d["collections"], "games": d["games"]}
+    if channel == "wishlist":
+        from . import wishlist_web as WW
+        return WW.live_data(con)
     if channel == "achievements":
         from . import achievements_web as AW
         d = AW.page_data(con, covers=False)
@@ -170,6 +175,7 @@ def _run(channel="live"):
 _ACH_KEYS = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_enabled", "steam_enabled", "gog_enabled",
              "ach_show_hidden")
 _LIB_KEYS = ("import_off",)
+_WISH_KEYS = ("wishlist_synced", "wishlist_itch_collection", "wishlist_country")
 _RETRO_KEYS = ("retro_hide_min", "retro_hide_short", "retro_enable_")
 
 
@@ -180,6 +186,9 @@ def setting_changed(con, key):
         notify(con, "achievements")
     elif key in _LIB_KEYS:
         notify(con, "library")
+        notify(con, "wishlist")                              # « dans ta bibliothèque » en dépend
+    elif key in _WISH_KEYS:
+        notify(con, "wishlist")
     elif key.startswith(_RETRO_KEYS):                       # seuil des sessions courtes, périodes affichées
         notify(con, "live")
 
