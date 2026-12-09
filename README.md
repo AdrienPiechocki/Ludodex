@@ -187,7 +187,7 @@ python3 picker.py tracker status "OpenMW"
 ## Cloudflare Worker (optional)
 
 A single Worker serves all the web exports: the **price proxy** of the wishlist web page and the **live**
-pages of the retrospective, the library and the achievements. Nothing to build, only to deploy; the free
+pages of the retrospective, the library, the achievements and the wishlist. Nothing to build, only to deploy; the free
 Cloudflare plan is enough. Each live page is opt-in at its own export: the same address and token are reused,
 and an empty address gives a static page and stops publishing that page only.
 
@@ -211,7 +211,7 @@ https://ludodex.<your-account>.workers.dev/?url={url}
 
 The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours (counted from the last refresh in that browser, or from the export).
 
-### 3. Add the live pages (retrospective, library, achievements)
+### 3. Add the live pages (retrospective, library, achievements, wishlist)
 
 1. **Storage & Databases → KV → Create**, e.g. `ludodex-live`.
 2. In the Worker: **Settings → Bindings → Add → KV namespace**, variable name exactly **`LIVE`**, namespace
@@ -220,17 +220,18 @@ The Worker only relays Steam and GOG price addresses; it is not an open proxy. O
 4. In the Worker: **Settings → Variables and Secrets → Add**, type **Secret**, name **`LIVE_TOKEN`**, value = the
    token (then **Deploy** if asked).
 
-In Ludodex: the **Web page** export of **Retrospective**, **Library** (Share) or **Achievements**, Worker address
+In Ludodex: the **Web page** export of **Retrospective**, **Library** (Share), **Achievements** or **Wishlist**, Worker address
 `https://ludodex.<your-account>.workers.dev` (without `/?url=`) and the same token. Ludodex publishes right away,
 then:
 
 - **retrospective** (`/live`): at each start and end of a game session;
 - **library** (`/library`): after each import or change of the library (installed / not installed, added or
   removed games, collections);
-- **achievements** (`/achievements`): whenever an achievement is unlocked or the list changes.
+- **achievements** (`/achievements`): whenever an achievement is unlocked or the list changes;
+- **wishlist** (`/wishlist`): after each synchronisation of the stores, and after an import (the "in your library" mention). If the price proxy field is left empty, the Worker itself is used to refresh Steam and GOG prices.
 
 The pages read their channel every 15 seconds (and when the tab becomes visible again), so they update without being reloaded; Cloudflare KV can delay a published change by up to about a minute. Update the Worker code with the
-latest template if you deployed it before the library and achievements pages existed.
+latest template if you deployed it before the library, achievements and wishlist pages existed.
 
 ### 4. Check
 
@@ -239,15 +240,15 @@ latest template if you deployed it before the library and achievements pages exi
 curl "https://ludodex.<your-account>.workers.dev/?url=https%3A%2F%2Fstore.steampowered.com%2Fapi%2Fappdetails%3Fappids%3D620%26cc%3DFR"
 
 # live: should return what Ludodex published (after a "Web page" export with the Worker);
-# same for /library and /achievements (null until something is published)
+# same for /library, /achievements and /wishlist (null until something is published)
 curl "https://ludodex.<your-account>.workers.dev/live"
 ```
 
 - `KV namespace LIVE not bound` → the binding of step 3.2 is missing or not named `LIVE`.
 - `Unauthorized` when publishing → the token in Ludodex differs from `LIVE_TOKEN`.
 
-⚠ Anyone who knows the Worker address can read what is published on `/live`, `/library` and `/achievements`
-(game being played, play times, game names, achievements). Only the token holder can write to them.
+⚠ Anyone who knows the Worker address can read what is published on `/live`, `/library`, `/achievements` and `/wishlist`
+(game being played, play times, game names, achievements, wishlist). Only the token holder can write to them.
 
 ## Data
 
@@ -280,7 +281,7 @@ achievements/ community YAML files, one folder per game + index.json (SHA-256)
 tools/        build_index.py (regenerates achievements/index.json; CI checks it)
 tests/        pytest suite (migrations, rules, covers, hltb, community, export)
 share/        application logo: master PNG, hicolor sizes; workers/ludodex-worker.js
-              (Cloudflare Worker template: price proxy for the web wishlist, live retrospective, library and achievements)
+              (Cloudflare Worker template: price proxy for the web wishlist, live retrospective, library, achievements and wishlist)
 local.ludodex.desktop  Linux launcher (installed to ~/.local/share/applications)
 build.sh      standalone PyInstaller build (ludodex.spec)
 requirements.txt   the only pip dependency (PyYAML); gi/cairo come from the OS
