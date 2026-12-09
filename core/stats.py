@@ -243,6 +243,28 @@ def previous_bounds(kind, now=None):
     return start.replace(year=start.year - 1), end.replace(year=end.year - 1)
 
 
+def period_label(kind, start, end):
+    """Dates d'une période passée : « 09/11 – 15/11/2026 », « Novembre 2026 », « 2025 »."""
+    if kind == "year":
+        return str(start.year)
+    if kind == "month":
+        return f"{month_name(start)} {start.year}"
+    return f"{start.strftime('%d/%m')} – {end.strftime('%d/%m/%Y')}"
+
+
+def anchor_now(kind, now=None):
+    """`now` à donner aux fonctions de période pour afficher celle qui contient `now` : l'instant
+    réel pour la période en cours, sinon la fin de la période (tous ses jours sont alors passés,
+    aucun « à venir »)."""
+    real = time.time()
+    if now is None or now >= real:
+        return real
+    end = period_bounds(kind, now)[1]
+    if end >= datetime.date.fromtimestamp(real):
+        return real
+    return datetime.datetime.combine(end, datetime.time(23, 59, 59)).timestamp()
+
+
 def _entries(con, start, end, game=None, now=None):
     """Entrées fusionnées + seuil appliqué sur [start, end], colonnes d'un jour."""
     buckets, _, _ = _timeline(con, start, end, lambda d: d, end, game, now)

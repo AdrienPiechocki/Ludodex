@@ -95,7 +95,9 @@ def collect(con, kind, now=None, game=None, top=7):
     """Toutes les données d'une rétrospective (week | month | year) en un dictionnaire."""
     if kind not in KINDS:
         raise ValueError(f"kind: {KINDS}")
-    now = time.time() if now is None else now
+    real = time.time()
+    now = S.anchor_now(kind, now)        # n'importe quel jour de la période : on affiche toute la période
+    past = datetime.date.fromtimestamp(now) < datetime.date.fromtimestamp(real)
     game = game or None
     tl = _TIMELINES[kind](con, now=now, game=game)
     start, end = S.period_bounds(kind, now)
@@ -109,10 +111,11 @@ def collect(con, kind, now=None, game=None, top=7):
             covers[t["name"]] = str(f)
     return {
         "kind": kind, "now": now, "start": start, "end": end, "game": game or "",
-        "title": tr(_TITLES[kind]),
+        "title": S.period_label(kind, start, end) if past else tr(_TITLES[kind]),
+        "past": past,
         "head": tr(head, date=S._head_date(kind, tl["start"]), n=tl["game_count"],
                    time=S.fmt_minutes(tl["total_minutes"])),
-        "vs": vs_label(kind, now),
+        "vs": vs_label(kind, now) if not past or kind != "week" else S.previous_bounds(kind, now)[0].strftime("%d/%m"),
         "summary": S.period_summary(con, kind, now, game),
         "top": top_data, "covers": covers,
         "hours": S.hours_histogram(con, kind, now, game)["current"],
@@ -120,7 +123,7 @@ def collect(con, kind, now=None, game=None, top=7):
         "regularity": S.regularity(con, kind, now, game),
         "heatmap": S.heatmap(con, kind, now, game),
         "columns": _columns(kind, tl),
-        "generated": datetime.datetime.fromtimestamp(now),
+        "generated": datetime.datetime.fromtimestamp(real),
     }
 
 

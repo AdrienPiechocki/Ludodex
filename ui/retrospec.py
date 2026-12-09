@@ -51,6 +51,18 @@ class RetroMixin:
                          margin_top=18, margin_start=18, margin_end=18)
         self._retro_switcher = Gtk.Box(spacing=4, css_classes=["linked"], halign=Gtk.Align.CENTER)
         header.append(self._retro_switcher)
+        # Navigation : période précédente / suivante, retour à la période en cours.
+        self._retro_ref = None        # un jour de la période affichée ; None = période en cours
+        self._retro_prev = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=tr("Previous period"))
+        self._retro_next = Gtk.Button(icon_name="go-next-symbolic", tooltip_text=tr("Next period"))
+        self._retro_now_btn = Gtk.Button(label=tr("Today"), tooltip_text=tr("Back to the current period"))
+        self._retro_prev.connect("clicked", lambda *_: self._retro_step(-1))
+        self._retro_next.connect("clicked", lambda *_: self._retro_step(1))
+        self._retro_now_btn.connect("clicked", lambda *_: self._retro_goto(None))
+        nav = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        for w in (self._retro_prev, self._build_date_picker(), self._retro_now_btn, self._retro_next):
+            nav.append(w)
+        header.append(nav)
         # Recherche par jeu : filtre TOUTE la rétrospective (stats + frise) sur les jeux
         # dont le nom contient la saisie (casse ignorée, correspondances cumulées).
         self._retro_game = ""
@@ -129,9 +141,14 @@ class RetroMixin:
         """Exporte la période et le filtre affichés ; réseau inutile, dessin hors du fil principal.
         « web » passe d'abord par la fenêtre du Worker, facultatif (`_ask_web_export`)."""
         if fmt == "web":
+            if self._retro_nowts() is not None:      # période passée : page statique (le live afficherait le présent)
+                self.toasts.add_toast(Adw.Toast.new(tr("Past period: the page is exported static, without live updates")))
+                return self._export_retro("html")
             return self._ask_web_export()
         kind, game = self._retro_kind, self._retro_game or None
-        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind, fmt=fmt)}.{fmt}")
+        now = None if self._retro_nowts() is None else datetime.datetime.combine(
+            self._retro_ref, datetime.time(12)).timestamp()      # un jour de la période : l'export la prend en entier
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{E.filename(kind, now, fmt=fmt)}.{fmt}")
 
         def chosen(d, res):
             try:
@@ -144,7 +161,7 @@ class RetroMixin:
                 try:
                     con = P.db()
                     # HTML : un seul fichier, CSS intégré
-                    files = E.export(con, kind, fmt, path, game=game, inline=True, live_url=live_url)
+                    files = E.export(con, kind, fmt, path, now=now, game=game, inline=True, live_url=live_url)
                     msg = tr("Exported: {path}", path=files[0])
                     if live_url:                 # la page relit tout de suite des données à jour
                         try:
@@ -231,9 +248,62 @@ class RetroMixin:
             self._retro_kind = kind
             self._refresh_retro()
 
+    # ---------- navigation entre périodes ----------
+    def _build_date_picker(self):
+        """Sélecteur libre : un jour au calendrier → la période (semaine / mois / année) qui le contient."""
+        cal = Gtk.Calendar()
+        go = Gtk.Button(label=tr("Show this period"), css_classes=["suggested-action"])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_bottom=6,
+                      margin_start=6, margin_end=6)
+        box.append(cal)
+        box.append(go)
+        pop = Gtk.Popover(child=box)
+
+        def sync(*_):
+            d = self._retro_ref or datetime.date.today()
+            cal.select_day(GLib.DateTime.new_local(d.year, d.month, d.day, 12, 0, 0))
+
+        def chosen(*_):
+            g = cal.get_date()
+            pop.popdown()
+            self._retro_goto(datetime.date(g.get_year(), g.get_month(), g.get_day_of_month()))
+        pop.connect("show", sync)
+        go.connect("clicked", chosen)
+        return Gtk.MenuButton(icon_name="x-office-calendar-symbolic", popover=pop,
+                              tooltip_text=tr("Pick a date"))
+
+    def _retro_nowts(self, kind=None):
+        """`now` à passer aux fonctions de stats : None pour la période en cours ; sinon la fin de la
+        période affichée (tous ses jours sont alors passés, aucun « à venir »)."""
+        if self._retro_ref is None:
+            return None
+        end = P.period_bounds(kind or self._retro_kind,
+                              datetime.datetime.combine(self._retro_ref, datetime.time(12)).timestamp())[1]
+        if end >= datetime.date.today():
+            return None
+        return datetime.datetime.combine(end, datetime.time(23, 59, 59)).timestamp()
+
+    def _retro_goto(self, ref):
+        self._retro_ref = ref if ref is not None and ref < datetime.date.today() else None
+        self._refresh_retro()
+
+    def _retro_step(self, delta):
+        kind = self._retro_kind
+        ts = self._retro_nowts(kind)
+        start, end = P.period_bounds(kind, ts)
+        self._retro_goto(start - datetime.timedelta(days=1) if delta < 0 else end + datetime.timedelta(days=1))
+
+    def _retro_update_nav(self, kind):
+        ts = self._retro_nowts(kind)
+        start, _ = P.period_bounds(kind, ts)
+        oldest = datetime.date.today() - datetime.timedelta(days=P.RETRO_KEEP_DAYS)  # au-delà : données purgées
+        self._retro_prev.set_sensitive(P.previous_bounds(kind, ts)[1] >= oldest)
+        self._retro_next.set_sensitive(ts is not None)
+        self._retro_now_btn.set_sensitive(ts is not None)
+
     def _retro_timeline(self, kind):
         return {"week": P.week_timeline, "month": P.month_timeline,
-                "year": P.year_timeline}[kind](self.con, game=self._retro_game or None)
+                "year": P.year_timeline}[kind](self.con, now=self._retro_nowts(kind), game=self._retro_game or None)
 
     def _on_retro_search(self, entry):
         """Filtre la rétrospective sur la saisie (vide = vue complète)."""
@@ -241,6 +311,12 @@ class RetroMixin:
         if q != self._retro_game:
             self._retro_game = q
             self._refresh_retro()
+
+    def _retro_title(self, kind, tl):
+        """« Cette semaine » pour la période en cours ; sinon ses dates."""
+        if self._retro_nowts(kind) is None:
+            return tr(dict((k, t) for k, t, _ in self._RETRO_PERIODS)[kind])
+        return P.period_label(kind, *P.period_bounds(kind, self._retro_nowts(kind)))
 
     def _retro_head_text(self, kind, tl):
         fmt = dict((k, f) for k, _, f in self._RETRO_PERIODS)[kind]
@@ -269,11 +345,13 @@ class RetroMixin:
     # ---------- comparaison à la période précédente ----------
     def _vs_label(self, kind):
         """Référence affichée dans les deltas : « vs 2025 », « vs Octobre », « vs Semaine dernière »."""
+        ts = self._retro_nowts(kind)
+        pstart, pend = P.previous_bounds(kind, ts)
         if kind == "year":
-            return str(P.previous_bounds(kind)[1].year)
+            return str(pend.year)
         if kind == "month":
-            return P.month_name(P.previous_bounds(kind)[0])
-        return tr("Last week")
+            return P.month_name(pstart)
+        return tr("Last week") if ts is None else pstart.strftime("%d/%m")
 
     @staticmethod
     def _delta(cur, prev, minutes=False, vs=None, invert=False):
@@ -310,7 +388,7 @@ class RetroMixin:
         self._clear(box)
         box.append(Gtk.Label(label=tr("Summary"), css_classes=["heading"], xalign=0))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, homogeneous=True, spacing=8)
-        s = P.period_summary(self.con, kind, game=self._retro_game or None)
+        s = P.period_summary(self.con, kind, now=self._retro_nowts(kind), game=self._retro_game or None)
         prev, vs = s["prev"], self._vs_label(kind)
         tip = ""
         if s["longest"]:
@@ -344,7 +422,7 @@ class RetroMixin:
     def _refresh_retro_quoi(self, kind):
         box = self._retro_section_boxes["quoi"]
         self._clear(box)
-        top = P.top_games(self.con, kind, limit=5, game=self._retro_game or None)
+        top = P.top_games(self.con, kind, now=self._retro_nowts(kind), limit=5, game=self._retro_game or None)
         vs = self._vs_label(kind)
         self._game_rows = {}
         slices = []
@@ -523,8 +601,8 @@ class RetroMixin:
     def _refresh_retro_quand(self, kind):
         box = self._retro_section_boxes["quand"]
         self._clear(box)
-        hours = P.hours_histogram(self.con, kind, game=self._retro_game or None)
-        days = P.weekdays_histogram(self.con, kind, game=self._retro_game or None)
+        hours = P.hours_histogram(self.con, kind, now=self._retro_nowts(kind), game=self._retro_game or None)
+        days = P.weekdays_histogram(self.con, kind, now=self._retro_nowts(kind), game=self._retro_game or None)
         monday = datetime.date(2024, 1, 1)  # lundi générique (ancre fixe pour les libellés)
         letters = [P.weekday_short(monday + datetime.timedelta(days=i))[:1].upper() for i in range(7)]
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, homogeneous=True, spacing=14,
@@ -580,7 +658,7 @@ class RetroMixin:
     def _refresh_retro_regularity(self, kind):
         box = self._retro_section_boxes["reg"]
         self._clear(box)
-        r = P.regularity(self.con, kind, game=self._retro_game or None)
+        r = P.regularity(self.con, kind, now=self._retro_nowts(kind), game=self._retro_game or None)
         prev, vs = r["prev"], self._vs_label(kind)
         cards = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, homogeneous=True, spacing=8)
         dsub, dcss = self._delta(r["days_played"], prev["days_played"], vs=vs)
@@ -603,9 +681,9 @@ class RetroMixin:
                                      *self._delta(r["longest_gap"], prev["longest_gap"], invert=True)))
         box.append(cards)
 
-        cells = P.heatmap(self.con, kind, game=self._retro_game or None)
+        cells = P.heatmap(self.con, kind, now=self._retro_nowts(kind), game=self._retro_game or None)
         maxm = max([(c["minutes"] or 0) for c in cells] + [1])
-        start, end = P.period_bounds(kind)
+        start, end = P.period_bounds(kind, self._retro_nowts(kind))
         if kind == "year":
             x = str(start.year)
         elif kind == "month":
@@ -766,18 +844,19 @@ class RetroMixin:
             self._retro_cols_box.remove(c)
         self._retro_columns = []
         columns = tl["months"] if kind == "year" else tl["days"]
+        live = self._retro_nowts(kind) is None      # période passée : rien d'« aujourd'hui » ni d'« à venir »
         for col in columns:
-            future = col["date"] > tl["today"]
+            future = live and col["date"] > tl["today"]
             if kind == "year":
                 # colonnes = 1er du mois : le mois en cours est le « jour » d'aujourd'hui
                 label = self._month_label(col["date"])
-                is_today = col["date"].month == tl["today"].month and col["date"].year == tl["today"].year
+                is_today = live and col["date"].month == tl["today"].month and col["date"].year == tl["today"].year
             elif kind == "month":
                 label = str(col["date"].day)  # un jour du mois porte son numéro
-                is_today = col["date"] == tl["today"]
+                is_today = live and col["date"] == tl["today"]
             else:
                 label = self._day_label(col["date"])
-                is_today = col["date"] == tl["today"]
+                is_today = live and col["date"] == tl["today"]
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0,
                           width_request=120, valign=Gtk.Align.START, css_classes=["retro-col"])
             header = Gtk.Label(label=label, css_classes=["heading"])
@@ -827,7 +906,8 @@ class RetroMixin:
         self._rebuild_retro_switcher()
         kind = self._retro_kind
         tl = self._retro_timeline(kind)
-        self.retro_head_title.set_text(tr(dict((k, t) for k, t, _ in self._RETRO_PERIODS)[kind]))
+        self.retro_head_title.set_text(self._retro_title(kind, tl))
+        self._retro_update_nav(kind)
         self.retro_head_desc.set_text(self._retro_head_text(kind, tl))
         self._refresh_retro_summary(kind)
         self._refresh_retro_quoi(kind)
