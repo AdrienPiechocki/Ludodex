@@ -208,7 +208,7 @@ def year_timeline(con, now=None, game=None):
     today = datetime.date.fromtimestamp(now)
     jan1 = today.replace(month=1, day=1)
     months = [datetime.date(today.year, m, 1) for m in range(1, 13)]
-    buckets, ngames, total = _timeline(con, jan1, months[-1], lambda d: d.replace(day=1), today, game, now)
+    buckets, ngames, total = _timeline(con, jan1, today.replace(month=12, day=31), lambda d: d.replace(day=1), today, game, now)
     return {"start": jan1, "today": today,
             "months": [{"date": m, "entries": _public(buckets.get(m, []))} for m in months],
             "game_count": ngames, "total_minutes": total}

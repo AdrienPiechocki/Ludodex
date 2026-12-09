@@ -154,3 +154,21 @@ def test_web_export_has_every_period_as_tabs(con, tmp_path):
     con.execute("INSERT INTO settings (key, value) VALUES ('retro_enable_year', '0')")
     (p,) = export.export(con, "week", "html", tmp_path / "s.html", now=NOW, inline=True)
     assert 'id="p-year"' not in p.read_text()                               # période masquée : absente
+
+
+def test_year_timeline_includes_whole_december():
+    """Régression : une session du 7 déc. (vue année) était écartée car la borne de fin était le 1er déc."""
+    from core import stats
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    migrate(c)
+    c.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'a', 'Hades')")
+    start = int(datetime.datetime(2026, 12, 7, 20, 0).timestamp())
+    c.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (1,?,?,0)", (start, start + 3600))
+    c.commit()
+    now = datetime.datetime(2026, 12, 9, 12, 0).timestamp()
+    tl = stats.year_timeline(c, now=now)
+    assert tl["total_minutes"] == 60
+    assert tl["months"][11]["entries"][0]["name"] == "Hades"
+    d = export.collect(c, "year", now=now)
+    assert sum(col["total"] for col in d["columns"]) == d["summary"]["total_minutes"] == 60
