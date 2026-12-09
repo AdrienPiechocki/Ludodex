@@ -99,6 +99,18 @@ def test_itch_sync_paginates_and_prunes(con):
     assert {r["name"] for r in con.execute("SELECT name FROM wishlist")} == {"Game & One", "Two", "Three"}
 
 
+def test_itch_sync_keeps_games_when_last_page_announces_a_missing_next(con):
+    import urllib.error
+    W.set_itch_collection(con, "5000")
+    page = '<link rel="next" href="?page=2"/>' + ITCH_PAGE
+
+    def fetch(url, h=None):
+        if "page=" in url:
+            raise urllib.error.HTTPError(url, 404, "nf", {}, None)
+        return page
+    assert W.sync_itch(con, fetch=fetch) == 2
+
+
 def test_itch_private_collection_and_unset(con):
     import urllib.error
     W.set_itch_collection(con, "9")

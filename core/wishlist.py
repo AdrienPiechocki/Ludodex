@@ -609,6 +609,8 @@ def sync_itch(con, fetch=None):
         try:
             raw = (fetch or _fetch)(url, {"User-Agent": ITCH_UA})
         except urllib.error.HTTPError as e:
+            if e.code == 404 and page > 1:
+                break                 # la dernière page annonce une suivante qui n'existe pas : fin de la liste
             if e.code == 404:
                 raise WishlistError(tr("itch.io: collection not found or private")) from e
             raise WishlistError(tr("Wishlist: network error ({code})", code=e.code)) from e
