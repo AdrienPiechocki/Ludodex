@@ -643,6 +643,7 @@
   "not an itch.io collection link (https://itch.io/c/…)": "ce n'est pas l'adresse d'une collection itch.io (https://itch.io/c/…)",
   "itch.io: collection not found or private": "itch.io : collection introuvable ou privée",
   "Releases {date}": "Sortie {date}",
+  "Q{n} {year}": "T{n} {year}",
   "Coming soon": "Prochainement",
   "Free to play": "Free to play",
   "Pay what you want": "Prix libre",

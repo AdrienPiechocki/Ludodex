@@ -72,15 +72,31 @@ def _json(url, headers=None, fetch=None):
 
 
 # ---------- dates de sortie ----------
+# Date approximative : `release` porte un jour arbitraire de la période, `release_text` dit ce qui est annoncé
+RELEASE_PRECISIONS = ("year", "quarter", "month")
+
+
+def _release_date(stamp, precision):
+    """Date de sortie telle qu'annoncée : « 2027 », « T1 2027 », « 03/2027 » ou le jour complet."""
+    d = time.localtime(stamp)
+    if precision == "year":
+        return str(d.tm_year)
+    if precision == "quarter":
+        return tr("Q{n} {year}", n=(d.tm_mon - 1) // 3 + 1, year=d.tm_year)
+    fr = get_lang() == "fr"
+    if precision == "month":
+        return time.strftime("%m/%Y" if fr else "%Y-%m", d)
+    return time.strftime("%d/%m/%Y" if fr else "%Y-%m-%d", d)
+
+
 def release_label(e, now=None):
     """Sortie PRÉVUE d'une entrée sans prix ou gratuite (« Releases 12/03/2027 », « Coming soon »), '' sinon :
     une sortie déjà passée, ou un jeu qui a un prix, n'affiche rien."""
     if e["price"] > 0:
         return ""
     if e["release"] and e["release"] > (now or time.time()):
-        d = time.localtime(e["release"])
-        return tr("Releases {date}", date=time.strftime("%d/%m/%Y" if get_lang() == "fr" else "%Y-%m-%d", d))
-    if e["release_text"] and e["release_text"] != "-":
+        return tr("Releases {date}", date=_release_date(e["release"], e["release_text"]))
+    if e["release_text"] and e["release_text"] not in ("-", *RELEASE_PRECISIONS):
         return tr("Releases {date}", date=e["release_text"]) if e["release_text"] != "Coming soon" else tr("Coming soon")
     return ""
 
@@ -176,8 +192,9 @@ def steam_demo_url(it):
 
 
 def parse_steam_release(it):
-    """(epoch, texte) de sortie d'un élément de GetItems : la date si Steam la donne, sinon son message
-    libre (« Q4 2026 »), sinon « Coming soon » pour un jeu annoncé sans date."""
+    """(epoch, texte) de sortie d'un élément de GetItems : la date si Steam la donne (le texte dit alors sa
+    précision quand ce n'est qu'une année, un trimestre ou un mois), sinon son message libre (« Q4 2026 »),
+    sinon « Coming soon » pour un jeu annoncé sans date."""
     rel = it.get("release") or {}
     try:
         stamp = int(rel.get("steam_release_date") or 0)
@@ -186,6 +203,9 @@ def parse_steam_release(it):
     text = " ".join(str(rel.get("custom_release_date_message") or "").split())[:60]
     if not stamp and not text and (it.get("is_coming_soon") or rel.get("is_coming_soon")):
         text = "Coming soon"
+    precision = str(rel.get("coming_soon_display") or "").removeprefix("date_")
+    if stamp and precision in RELEASE_PRECISIONS:
+        text = precision
     return stamp, text
 
 

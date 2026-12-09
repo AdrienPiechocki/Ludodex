@@ -550,3 +550,14 @@ def test_compare_hides_prices_of_unreleased_games(con, when):
     W.compare_prices(con, fetch=lambda u, h=None: {}, delay=0)
     epic = next(e for g in W.wishlist_groups(con) for e in g["entries"] if e["source"] == "epic")
     assert epic["price"] == -1 and W.price_label(epic) == W.release_label(epic) != ""
+
+
+@pytest.mark.parametrize("display", ["date_year", "date_quarter", "date_month", "date_full"])
+def test_steam_approximate_release_date(display):
+    stamp = 4_000_000_000       # octobre 2096
+    rel, text = W.parse_steam_release({"release": {"steam_release_date": stamp, "coming_soon_display": display}})
+    label = W.release_label({"price": -1, "release": rel, "release_text": text}, now=0)
+    assert "2096" in label
+    full = "02/10/" in label or "-10-02" in label
+    assert full == (display == "date_full")
+    assert W.release_label({"price": -1, "release": rel, "release_text": text}, now=stamp + 1) == ""
