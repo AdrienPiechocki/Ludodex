@@ -9,6 +9,7 @@ from .steam import steam_stats, steam_log_launches, backfill_steam_logs
 
 STATUS_LABELS = {"en_cours": "In progress", "backlog": "To play", "pause": "Paused",
                  "abandonne": "Dropped", "termine": "Finished"}  # libellés affichés (clés de i18n)
+RETRO_KEEP_DAYS = 730  # sessions plus vieilles que N jours : supprimées automatiquement (2 ans)
 PAUSE_AFTER_DAYS = 28  # 'en_cours' sans session depuis N jours -> 'pause' (automatique)
 GROUP_GAP = 300  # frise : sessions successives d'un même jeu fusionnées si séparées de ≤ 5 min
 RETRO_MIN = 10    # frise : seuil historique (l'ancien réglage booléen « retro_hide_short » valait 10 min)
@@ -515,8 +516,21 @@ def year_text(con, now=None):
     return period_text(con, "year", now=now)
 
 
+def purge_old_sessions(con, now=None):
+    """Supprime les sessions terminées commencées il y a plus de RETRO_KEEP_DAYS jours
+    (données de la rétrospective). Les sessions ouvertes (ended=0) sont conservées."""
+    now = int(time.time()) if now is None else int(now)
+    cur = con.execute("DELETE FROM sessions WHERE ended > 0 AND started < ?", (now - RETRO_KEEP_DAYS * 86400,))
+    con.commit()
+    if cur.rowcount > 0:
+        print(tr("→ {n} session(s) older than {days} d deleted", n=cur.rowcount, days=RETRO_KEEP_DAYS))
+    return cur.rowcount
+
+
 def auto_tidy(con):
-    """Rangement automatique : un jeu 'en_cours' inactif depuis PAUSE_AFTER_DAYS passe en 'pause'."""
+    """Rangement automatique : un jeu 'en_cours' inactif depuis PAUSE_AFTER_DAYS passe en 'pause' ;
+    les sessions de plus de RETRO_KEEP_DAYS jours sont supprimées."""
+    purge_old_sessions(con)
     limit = int(time.time()) - PAUSE_AFTER_DAYS * 86400
     rows = con.execute("SELECT id, name FROM games WHERE status='en_cours' AND removed=0 AND last_played > 0 AND last_played < ?",
                        (limit,)).fetchall()

@@ -153,6 +153,7 @@
   "Upcoming": "À venir",
   "Nothing played": "Rien joué",
   "→ paused (inactive for {days} d): {names}": "→ mis en pause (inactifs depuis {days} j) : {names}",
+  "→ {n} session(s) older than {days} d deleted": "→ {n} session(s) de plus de {days} j supprimée(s)",
   "! couldn't launch: {e}": "! lancement impossible : {e}",
   "No eligible game (filters too strict, or library empty).": "Aucun jeu éligible (filtres trop stricts ou bibliothèque vide).",
   "Play? [Y/n] ": "Lancer ? [O/n] ",
