@@ -1506,7 +1506,14 @@ class LibraryMixin:
             col_rows.clear()
             member = P.collections_of_game(self.con, gid)
             for c in P.list_collections(self.con):
-                if c["kind"] == "auto":  # lecture seule : simple indicateur, aucune option cliquable
+                if c["auto_source"] == "favorite":  # la seule collection automatique modifiable : une coche
+                    row = Adw.ActionRow(title=GLib.markup_escape_text(self._col_label(c)))
+                    check = Gtk.CheckButton(active=c["id"] in member, valign=Gtk.Align.CENTER)
+                    check.connect("toggled", lambda b: (P.set_favorite(self.con, gid, b.get_active()),
+                                                        self._build_lib()))   # étoile de la tuile + compteur
+                    row.add_prefix(check)
+                    row.set_activatable_widget(check)
+                elif c["kind"] == "auto":  # lecture seule : simple indicateur, aucune option cliquable
                     if c["id"] not in member:
                         continue
                     row = Adw.ActionRow(title=GLib.markup_escape_text(self._col_label(c)), subtitle=tr("Automatic"))
