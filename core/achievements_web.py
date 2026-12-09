@@ -138,7 +138,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   aside .tools input[type=search] { flex-basis: 100%; }
   aside .tools select { flex: 1 1 0; min-width: 0; }
   button { cursor: pointer; }
-  #games { overflow-y: auto; flex: 1; padding: 0 10px 10px; }
+  #games { overflow-y: auto; flex: 1; padding: 4px 10px 10px; }
   .g { display: flex; gap: 10px; align-items: center; padding: 6px; border-radius: 8px; cursor: pointer; }
   .g:hover { background: var(--card); }
   .g.sel { background: var(--card); outline: 2px solid var(--accent); }
