@@ -496,7 +496,7 @@ def render_html(d, css_href=None, live_url="", periods=None, archive=None):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Ludodex — {_e(tr('Retrospective'))} — {_e(d['head'])}</title>
+<title>Ludodex — {_e(tr('Retrospective'))}</title>
 {style}
 </head>
 <body>
