@@ -582,8 +582,11 @@ class LibraryMixin:
         n_all = self.con.execute(f"SELECT COUNT(*) FROM games {where}").fetchone()[0]
         all_row.add_suffix(Gtk.Label(label=str(n_all), css_classes=["dim-label"], valign=Gtk.Align.CENTER))
         self.col_list.append(all_row)
+        for c in cols:   # « Favoris » : juste sous « Tous les jeux »
+            if c["auto_source"] == "favorite":
+                self.col_list.append(self._make_collection_row(c))
         manual = [c for c in cols if c["kind"] == "manual"]
-        auto = [c for c in cols if c["kind"] == "auto"]
+        auto = [c for c in cols if c["kind"] == "auto" and c["auto_source"] != "favorite"]
         if manual or auto:
             self.col_list.append(self._make_separator_row())
         for c in manual:
