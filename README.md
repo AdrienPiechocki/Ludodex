@@ -196,20 +196,16 @@ and an empty address gives a static page and stops publishing that page only.
 In Ludodex, the **Export → Web page** dialog of the wishlist, the retrospective, the library or the achievements,
 then **Download the Worker template**. It is also in the repository: `share/workers/ludodex-worker.js`.
 
-### 2. Create the Worker (enough for the wishlist)
+### 2. Create the Worker (price proxy)
 
 1. https://dash.cloudflare.com (create an account if needed).
 2. **Workers & Pages → Create → Create Worker**, name it (e.g. `ludodex`), **Deploy**.
 3. **Edit code**, replace all the code with `ludodex-worker.js`, **Deploy**.
 4. Note its address: `https://ludodex.<your-account>.workers.dev`.
 
-In Ludodex, when exporting the wishlist web page, use as proxy:
-
-```
-https://ludodex.<your-account>.workers.dev/?url={url}
-```
-
-The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours per country (counted from the last refresh in that browser for that country, or from the export); switching to another country allows a refresh right away.
+In Ludodex, the wishlist web page export uses the Worker address you give as its price proxy
+(`https://ludodex.<your-account>.workers.dev/?url={url}`, built automatically); without a Worker address, the page
+cannot refresh prices. The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours per country (counted from the last refresh in that browser for that country, or from the export); switching to another country allows a refresh right away.
 
 ### 3. Add the live pages (retrospective, library, achievements, wishlist)
 
@@ -228,7 +224,7 @@ then:
 - **library** (`/library`): after each import or change of the library (installed / not installed, added or
   removed games, collections);
 - **achievements** (`/achievements`): whenever an achievement is unlocked or the list changes;
-- **wishlist** (`/wishlist`): after each synchronisation of the stores, and after an import (the "in your library" mention). If the price proxy field is left empty, the Worker itself is used to refresh Steam and GOG prices.
+- **wishlist** (`/wishlist`): after each synchronisation of the stores, and after an import (the "in your library" mention).
 
 The pages read their channel every 15 seconds (and when the tab becomes visible again), so they update without being reloaded; Cloudflare KV can delay a published change by up to about a minute. Update the Worker code with the
 latest template if you deployed it before the library, achievements and wishlist pages existed.

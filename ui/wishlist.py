@@ -206,23 +206,15 @@ class WishlistMixin:
 
     def _on_wl_export_web(self):
         """Page Web autonome, facultativement « en direct » via un Worker : Ludodex y publie la liste après chaque
-        synchronisation. Le proxy (facultatif) sert au bouton « Actualiser les prix » de la page : Steam et GOG
-        refusent les requêtes d'une autre page Web ; avec un Worker, c'est lui le proxy si le champ reste vide."""
-        proxy = Gtk.Entry(text=P.get_setting(self.con, "wishlist_web_proxy"), hexpand=True,
-                          placeholder_text=tr("Price proxy: https://….workers.dev/?url={url}"))
-
+        synchronisation. Le Worker est aussi le proxy des prix du bouton « Actualiser les prix » de la page
+        (Steam et GOG refusent les requêtes d'une autre page Web) ; sans Worker, la page n'actualise rien."""
         def ready(live_url=""):
-            px = proxy.get_text().strip()
-            if not px and live_url:
-                px = live_url + "/?url={url}"
-            P.set_setting(self.con, "wishlist_web_proxy", proxy.get_text().strip())
-            self._wl_export_web_file(px, live_url)
+            self._wl_export_web_file(live_url + "/?url={url}" if live_url else "", live_url)
         self._ask_worker_export("wishlist", tr(
             "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as "
             "Ludodex publishes your wishlist to it after each synchronisation. The Worker also refreshes "
-            "Steam and GOG prices (stores block other websites); without a Worker, a price proxy can be "
-            "given instead. Anyone with the Worker address can read what is published. Leave empty for a "
-            "static page. A ready-made Worker can be downloaded below."), ready, extra_widgets=(proxy,))
+            "Steam and GOG prices (stores block other websites). Anyone with the Worker address can read "
+            "what is published. Leave empty for a static page. A ready-made Worker can be downloaded below."), ready)
 
     def _wl_export_web_file(self, proxy, live_url):
         html = W.wishlist_html(self._wl_shown(), country=P.country(self.con), currency=P.currency(self.con),

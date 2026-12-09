@@ -541,7 +541,7 @@ class SettingsMixin:
         if hasattr(self, "_refresh_achievements"):
             self._refresh_achievements()
 
-    def _ask_worker_export(self, channel, body, on_ready, extra_widgets=()):
+    def _ask_worker_export(self, channel, body, on_ready):
         """Fenêtre du Worker Cloudflare, facultatif, commune aux exports Web « en direct » (rétrospective,
         bibliothèque, succès, souhaits). Adresse et jeton, communs à tous, sont retenus ; adresse vide : page
         statique, et ce canal-là ne publie plus. `on_ready(live_url)` : l'export proprement dit
@@ -553,7 +553,7 @@ class SettingsMixin:
         tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START, css_classes=["flat"])
         tpl.connect("clicked", lambda *_: self._save_worker_template(toast))
         extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        for w in (url, token, tpl, *extra_widgets):
+        for w in (url, token, tpl):
             extra.append(w)
         dlg = Adw.AlertDialog(heading=tr("Export as a web page"), body=body)
         dlg.set_extra_child(extra)
