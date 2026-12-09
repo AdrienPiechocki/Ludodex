@@ -1,7 +1,6 @@
 """Listes de souhaits : Steam et GOG synchronisés (réseau simulé), saisies manuelles, regroupement."""
 import json
 import sqlite3
-import time
 
 import pytest
 
@@ -544,8 +543,10 @@ def test_pdf_export_paginates_and_links(con, tmp_path):
     assert WP._link_attr("https://www.gog.com/h'q") == "uri='https://www.gog.com/h%27q'"
 
 
-def test_compare_forgets_prices_of_unreleased_games(con):
-    W._save(con, "steam", "1", "Soon", release=int(time.time()) + 86400 * 30)
-    W._save(con, "epic", "ns:1", "Soon", "https://e/p/soon", 0, 8999, 8999, 0, "EUR", listed=0)
+@pytest.mark.parametrize("when", [{"release": 4_000_000_000}, {"release_text": "À déterminer"}])
+def test_compare_hides_prices_of_unreleased_games(con, when):
+    W._save(con, "steam", "1", "Soon", **when)
+    W._save(con, "epic", "ns:1", "Soon", "https://e/p/soon", 0, 899, 899, 0, "EUR", listed=0)
     W.compare_prices(con, fetch=lambda u, h=None: {}, delay=0)
-    assert con.execute("SELECT price FROM wishlist WHERE source='epic'").fetchone()[0] == -1
+    epic = next(e for g in W.wishlist_groups(con) for e in g["entries"] if e["source"] == "epic")
+    assert epic["price"] == -1 and W.price_label(epic) == W.release_label(epic) != ""

@@ -440,16 +440,18 @@ def sync_epic(con, fetch=None):
 
 
 def find_epic_price(name, cc, cur, fetch=None):
-    """(id, url, prix, normal, réduction) du jeu au même titre exact sur l'Epic Games Store, ou None."""
+    """(id, url, prix, normal, réduction) du jeu au même titre exact sur l'Epic Games Store, ou None.
+    Pas encore sorti : prix -1, suivi de la sortie (epoch, texte)."""
     data = _epic_query(EPIC_SEARCH_Q, {"c": cc, "l": "en-US", "k": name}, None, fetch)
     key = norm_name(name)
     for o in ((((data or {}).get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []:
         if norm_name(o.get("title")) != key:
             continue
-        title, url, price, regular, disc, c, *_ = parse_epic_offer(o, cur)
-        if price < 0 or not url:
+        title, url, price, regular, disc, c, rel, rtext, *_ = parse_epic_offer(o, cur)
+        when = (rel, rtext) if rtext or rel > time.time() else ()
+        if not url or (price < 0 and not when):
             return None
-        return f"{o.get('namespace')}:{o.get('id')}", url, price, regular, disc
+        return (f"{o.get('namespace')}:{o.get('id')}", url, price, regular, disc, *when)
     return None
 
 
@@ -693,31 +695,22 @@ def compare_prices(con, fetch=None, limit=300, delay=0.15, progress=None):
     deux jeux différents. Renvoie le nombre de recherches faites."""
     cc, cur, now = country(con), currency(con), int(time.time())
     have = {}                               # (magasin, nom normalisé) → ligne existante
-    for r in con.execute("SELECT id, source, name, price, fetched, listed FROM wishlist"):
+    for r in con.execute("SELECT id, source, name, url, price, fetched, listed FROM wishlist"):
         have.setdefault((r["source"], norm_name(r["name"])), r)
     groups = [g for g in wishlist_groups(con)]
     keys = {g["key"] for g in groups}
     for r in con.execute("SELECT id, source, name, listed FROM wishlist WHERE listed=0").fetchall():
         if norm_name(r["name"]) not in keys:
             con.execute("DELETE FROM wishlist WHERE id=?", (r["id"],))    # plus souhaité nulle part : on oublie
-    # un jeu pas encore sorti (chez l'un des magasins) n'a pas de vrai prix ailleurs : on oublie ceux déjà
-    # enregistrés et on ne les cherche pas
-    unreleased = {norm_name(r["name"]) for r in
-                  con.execute("SELECT name FROM wishlist WHERE release > ?", (now,)).fetchall()}
-    for r in con.execute("SELECT id, name FROM wishlist WHERE listed=0 AND price >= 0").fetchall():
-        if norm_name(r["name"]) in unreleased:
-            con.execute("UPDATE wishlist SET price=-1, regular=-1, discount=0, currency='' WHERE id=?", (r["id"],))
     todo = []
     for g in groups:
-        if g["key"] in unreleased:
-            continue
         for store in COMPARE_STORES:
             row = have.get((store, g["key"]))
             if row is None:
                 todo.append((0, g, store))
             elif not row["listed"]:
                 age = now - row["fetched"]
-                if age > (PRICE_TTL if row["price"] >= 0 else MISS_TTL):
+                if age > (PRICE_TTL if row["price"] >= 0 or row["url"] else MISS_TTL):   # url : fiche trouvée
                     todo.append((1, g, store))
     # tout jeu jamais cherché l'est dans ce passage (sinon la comparaison resterait incomplète pendant des
     # lancements) ; seuls les rafraîchissements de prix sont plafonnés par `limit`
@@ -739,16 +732,39 @@ def compare_prices(con, fetch=None, limit=300, delay=0.15, progress=None):
                 blocked.add(store)
                 continue
         if found:
-            pid, url, price, regular, disc = found
+            pid, url, price, regular, disc, *when = found
+            rel, rtext = when or (0, "")
             con.execute("DELETE FROM wishlist WHERE source=? AND listed=0 AND ext_id LIKE 'n:%' AND name=?",
                         (store, g["name"]))
-            _save(con, store, pid, g["name"], url, 0, price, regular, disc, cur, listed=0)
+            _save(con, store, pid, g["name"], url, 0, price, regular, disc, cur, release=rel, release_text=rtext,
+                  listed=0)
         else:                                # absent (ou titre différent) : on le note pour ne pas redemander
             _save(con, store, "n:" + g["key"], g["name"], "", 0, -1, -1, 0, "", listed=0)
         con.commit()
         done += 1
         time.sleep(delay)
+    _hide_unreleased_prices(con, now)
     return done
+
+
+def _unreleased(e, now):
+    """Sortie future, datée ou non (« À déterminer », « Coming soon »)."""
+    return e["release"] > now if e["release"] else e["release_text"] not in ("", "-")
+
+
+def _hide_unreleased_prices(con, now):
+    """Un jeu pas encore sorti chez l'un des magasins n'a pas de vrai prix ailleurs : les fiches trouvées pour
+    comparer perdent leur prix et reprennent sa sortie (« Bientôt »)."""
+    soon = {}
+    for r in con.execute("SELECT name, release, release_text FROM wishlist ORDER BY listed, release").fetchall():
+        if _unreleased(r, now):
+            soon[norm_name(r["name"])] = (r["release"], r["release_text"])      # la liste souhaitée l'emporte
+    for r in con.execute("SELECT id, name FROM wishlist WHERE listed=0 AND url != ''").fetchall():
+        when = soon.get(norm_name(r["name"]))
+        if when:
+            con.execute("UPDATE wishlist SET price=-1, regular=-1, discount=0, currency='', release=?, "
+                        "release_text=? WHERE id=?", (*when, r["id"]))
+    con.commit()
 
 
 def wishlist_sync_all(con, fetch=None, progress=None):
@@ -807,8 +823,8 @@ def wishlist_groups(con):
     owned = {norm_name(r["name"]) for r in con.execute("SELECT name FROM games")}
     groups, canon = {}, {}      # canon : « rpg » et « RPG » ne font qu'un tag (première graphie rencontrée)
     for r in con.execute("SELECT * FROM wishlist ORDER BY listed DESC, id"):
-        if not r["listed"] and (norm_name(r["name"]) not in groups or r["price"] < 0):
-            continue                # prix de comparaison : seulement pour un jeu réellement souhaité, et trouvé
+        if not r["listed"] and (norm_name(r["name"]) not in groups or (r["price"] < 0 and not release_label(r))):
+            continue                # comparaison : seulement pour un jeu réellement souhaité, avec prix ou sortie
         g = groups.setdefault(norm_name(r["name"]), {"key": norm_name(r["name"]), "name": r["name"],
                                                      "entries": [], "added": 0})
         g["entries"].append(dict(r))
