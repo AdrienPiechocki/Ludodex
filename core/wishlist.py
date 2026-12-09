@@ -405,6 +405,8 @@ def parse_epic_offer(o, cur):
             rel = int(dt.timestamp())
     except ValueError:
         pass
+    if price == 0 and (rtext or rel > time.time()):
+        price, regular, disc, cur = -1, -1, 0, ""    # pas encore sorti : Epic annonce 0, ce n'est pas « Gratuit »
     tags = clean_tags(t.get("name") for t in o.get("tags") or [] if t.get("groupName") == "genre")
     imgs = {i.get("type"): i.get("url") for i in o.get("keyImages") or [] if i.get("url")}
     image = next((imgs[k] for k in ("OfferImageTall", "DieselStoreFrontTall", "Thumbnail") if k in imgs), "")
