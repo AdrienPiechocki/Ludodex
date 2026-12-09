@@ -674,7 +674,7 @@ def _nav_script(periods, arch):
 """
 
 
-LIVE_REFRESH_SEC = 60
+LIVE_REFRESH_SEC = 15
 
 
 def _live_script(d, live_url):

@@ -135,6 +135,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   .kicker { margin: 0; color: var(--dim); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
   h1 { margin: 0; font-size: 1.5em; }
   .stats { color: var(--dim); font-size: .9em; }
+  body.loading main, body.loading nav, body.loading .wrap { visibility: hidden; }
   .wrap { flex: 1; display: grid; grid-template-columns: minmax(240px, 340px) 1fr; min-height: 0; }
   aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .tools { display: flex; gap: 6px; padding: 10px; flex-wrap: wrap; }
@@ -327,7 +328,26 @@ $("gsrc").onchange = () => {
   }
   route();
 };
+// Dernière version publiée gardée dans ce navigateur : au rechargement la page repart d'elle (pas de retour,
+// un instant, aux valeurs de l'export). Sans copie (première visite), la page attend le Worker, 2,5 s au plus.
+const LK = "ludodex-live:" + D.live;
+const readCache = () => { try { return JSON.parse(localStorage.getItem(LK)); } catch (_) { return null; } };
+const writeCache = L => { try { localStorage.setItem(LK, JSON.stringify(L)); } catch (_) { /* stockage plein ou refusé */ } };
+let lastApplied = 0;
+function settle() { document.body.classList.remove("loading"); }
+async function pull() {
+  try {
+    const r = await fetch(D.live, { cache: "no-store", credentials: "omit" });
+    if (r.ok) { const L = await r.json(); if (applyLive(L)) writeCache(L); }
+  } catch (_) { /* hors ligne ou Worker injoignable : la page garde son contenu */ }
+  settle();
+}
+function startLive() {
+  const c = readCache();
+  if (!c || !applyLive(c)) { document.body.classList.add("loading"); setTimeout(settle, 2500); }
+}
 window.addEventListener("hashchange", route);
+if (D.live) startLive();      // copie du dernier état publié, avant le premier affichage
 if (!location.hash && D.games.length && matchMedia("(min-width: 701px)").matches) {
   history.replaceState(null, "", "#g" + firstGame().id);
 }
@@ -337,7 +357,8 @@ route();
 // Les jaquettes de la page sont gardées ; un jeu arrivé depuis l'export n'en a pas. Le jeu affiché n'est
 // redessiné que si ses succès ont changé (la recherche en cours n'est pas perdue).
 function applyLive(L) {
-  if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported)) return;
+  if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported) || L.updated === lastApplied) return false;
+  lastApplied = L.updated;
   const shown = current && current.id, before = current && JSON.stringify(current.achs);
   const covers = new Map(D.games.map(g => [g.id, g.cover]));
   D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "", last: Math.max(0, ...g.achs.map(a => a.at || 0)) }));
@@ -351,17 +372,13 @@ function applyLive(L) {
   renderStats();
   renderGames();
   if (!current || JSON.stringify(current.achs) !== before) renderDetail();
-}
-async function pull() {
-  try {
-    const r = await fetch(D.live, { cache: "no-store", credentials: "omit" });
-    if (r.ok) applyLive(await r.json());
-  } catch (_) { /* hors ligne ou Worker injoignable : la page garde son contenu */ }
+  return true;
 }
 if (D.live) {
   pull();
-  setInterval(() => { if (!document.hidden) pull(); }, 60000);
+  setInterval(() => { if (!document.hidden) pull(); }, 15000);   // sans rechargement de la page
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+  addEventListener("online", pull);
 }
 </script>
 </body>

@@ -187,6 +187,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   .col:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
   .col .n { color: var(--dim); font-size: .85em; }
   .col .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col.empty .l, .col.empty .n { opacity: .45; }
   .col.on { background: var(--accent); color: #fff; }
   .col.on .n { color: inherit; opacity: .8; }
   .col.off { background: color-mix(in srgb, #d33 25%, transparent); }
@@ -203,6 +204,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
            background: var(--line); }
   .name { font-weight: 600; font-size: .9em; margin-top: 6px; overflow: hidden; text-overflow: ellipsis;
           white-space: nowrap; }
+  body.loading main, body.loading nav, body.loading .wrap { visibility: hidden; }
   .game.off .cover { filter: grayscale(1); opacity: .55; }
   .meta { color: var(--dim); font-size: .78em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
@@ -255,8 +257,9 @@ function buildNav() {
   const nav = $("cols");
   nav.title = t("Click: only this collection · Shift+click: exclude it · Right click: add / remove it");
   const row = (cid, name, n) => {
-    const r = el("div", { className: "col", tabIndex: 0 }, el("span", { className: "l", textContent: name }),
-                 el("span", { className: "n", textContent: String(n) }));
+    const num = el("span", { className: "n", textContent: String(n) });
+    const r = el("div", { className: "col", tabIndex: 0 }, el("span", { className: "l", textContent: name }), num);
+    r._n = num;
     r.onclick = e => click(cid, e.shiftKey ? "exclude" : "isolate");
     r.oncontextmenu = e => { e.preventDefault(); click(cid, "toggle"); };
     r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); click(cid, "isolate"); } };
@@ -304,14 +307,20 @@ const when = s => s ? new Date(s * 1000).toLocaleDateString(D.lang) : "";
 function render() {
   const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value, inst = $("instf").value;
   highlight();
-  const games = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
-                                    && (!inst || g.installed === (inst === "1"))
-                                    && (!selected.size || g.cols.some(id => selected.has(id)))
+  // Les compteurs de la barre suivent les filtres (recherche, statut, installé), pas le choix des collections.
+  const base = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
+                                   && (!inst || g.installed === (inst === "1")));
+  const counts = new Map([[null, base.length]]);
+  for (const g of base) for (const id of g.cols) counts.set(id, (counts.get(id) || 0) + 1);
+  for (const [cid, r] of rows) { r._n.textContent = String(counts.get(cid) || 0); r.classList.toggle("empty", !counts.get(cid)); }
+  const games = base.filter(g => (!selected.size || g.cols.some(id => selected.has(id)))
                                     && !g.cols.some(id => excluded.has(id)));
   const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
   const how = $("sort").value;
   games.sort(how === "playtime" ? (a, b) => b.playtime - a.playtime || byName(a, b)
            : how === "last" ? (a, b) => b.last - a.last || byName(a, b) : byName);
+  // jeux installés regroupés devant les non installés (le tri choisi joue à l'intérieur de chaque groupe)
+  games.sort((a, b) => b.installed - a.installed);
   $("list").replaceChildren(...games.map(g => {
     const cover = g.cover ? el("img", { className: "cover", src: g.cover, alt: "", loading: "lazy" })
                           : el("div", { className: "cover" });
@@ -330,7 +339,8 @@ for (const id of ["q", "sort", "statusf", "instf"]) $(id).addEventListener("inpu
 // Version « en direct » (Worker) : Ludodex y publie la bibliothèque à chaque import ou changement. Les jaquettes
 // de la page sont gardées ; un jeu arrivé depuis l'export n'en a pas.
 function applyLive(L) {
-  if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported)) return;
+  if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported) || L.updated === lastApplied) return false;
+  lastApplied = L.updated;
   const covers = new Map(D.games.map(g => [g.id, g.cover]));
   D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "" }));
   D.collections = L.collections || [];
@@ -341,17 +351,32 @@ function applyLive(L) {
   excluded = new Set([...excluded].filter(i => ids.has(i)));
   buildNav();
   render();
+  return true;
 }
+// Dernière version publiée gardée dans ce navigateur : au rechargement la page repart d'elle (pas de retour,
+// un instant, aux valeurs de l'export). Sans copie (première visite), la page attend le Worker, 2,5 s au plus.
+const LK = "ludodex-live:" + D.live;
+const readCache = () => { try { return JSON.parse(localStorage.getItem(LK)); } catch (_) { return null; } };
+const writeCache = L => { try { localStorage.setItem(LK, JSON.stringify(L)); } catch (_) { /* stockage plein ou refusé */ } };
+let lastApplied = 0;
+function settle() { document.body.classList.remove("loading"); }
 async function pull() {
   try {
     const r = await fetch(D.live, { cache: "no-store", credentials: "omit" });
-    if (r.ok) applyLive(await r.json());
+    if (r.ok) { const L = await r.json(); if (applyLive(L)) writeCache(L); }
   } catch (_) { /* hors ligne ou Worker injoignable : la page garde son contenu */ }
+  settle();
+}
+function startLive() {
+  const c = readCache();
+  if (!c || !applyLive(c)) { document.body.classList.add("loading"); setTimeout(settle, 2500); }
 }
 if (D.live) {
+  startLive();
   pull();
-  setInterval(() => { if (!document.hidden) pull(); }, 60000);
+  setInterval(() => { if (!document.hidden) pull(); }, 15000);   // sans rechargement de la page
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+  addEventListener("online", pull);
 }
 const hh = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
 addEventListener("resize", hh);

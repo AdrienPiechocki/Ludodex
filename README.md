@@ -229,7 +229,7 @@ then:
   removed games, collections);
 - **achievements** (`/achievements`): whenever an achievement is unlocked or the list changes.
 
-The pages read their channel every minute and when the tab becomes visible again. Update the Worker code with the
+The pages read their channel every 15 seconds (and when the tab becomes visible again), so they update without being reloaded; Cloudflare KV can delay a published change by up to about a minute. Update the Worker code with the
 latest template if you deployed it before the library and achievements pages existed.
 
 ### 4. Check
