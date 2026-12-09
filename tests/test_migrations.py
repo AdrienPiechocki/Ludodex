@@ -133,7 +133,7 @@ def test_legacy_soft_deleted_games_are_really_deleted(tmp_path):
     con.execute("INSERT INTO settings (key, value) VALUES ('ra_game_1', '5')")
     con.execute("PRAGMA user_version = 19")
     con.commit()
-    assert M.migrate(con, p) == [20, 21]
+    assert M.migrate(con, p) == [20, 21, 22]
     assert [r["name"] for r in con.execute("SELECT name FROM games")] == ["Gardé"]
     assert [r["game_id"] for r in con.execute("SELECT game_id FROM sessions")] == [2]
     assert con.execute("SELECT COUNT(*) FROM settings WHERE key='ra_game_1'").fetchone()[0] == 0

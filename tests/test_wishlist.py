@@ -380,6 +380,19 @@ def test_epic_offer_parsing():
     assert soon[2] == -1 and soon[6:8] == (0, "Coming soon")       # autre devise : pas de prix ; date fictive
 
 
+def test_epic_unreleased_game_is_not_free():
+    """Epic annonce un prix de 0 pour un jeu pas encore sorti : ce n'est pas « Gratuit »."""
+    free = {"discountPrice": 0, "originalPrice": 0, "currencyCode": "EUR"}
+    soon = W.parse_epic_offer({**EPIC_OFFER, "releaseDate": "2099-01-01T00:00:00.000Z",
+                               "price": {"totalPrice": free}}, "EUR")
+    assert soon[2:6] == (-1, -1, 0, "") and soon[7] == "Coming soon"
+    dated = W.parse_epic_offer({**EPIC_OFFER, "releaseDate": "2098-06-01T00:00:00.000Z",
+                                "price": {"totalPrice": free}}, "EUR")
+    assert dated[2] == -1 and dated[6] > 0                       # vraie date future : pas gratuit non plus
+    out = W.parse_epic_offer({**EPIC_OFFER, "price": {"totalPrice": free}}, "EUR")
+    assert out[2] == 0                                           # déjà sorti et gratuit : « Gratuit »
+
+
 def test_epic_sync(con, monkeypatch):
     monkeypatch.setattr(W, "epic_session", lambda: "tok")
     W._save(con, "epic", "ns:old", "Ancien")
