@@ -143,12 +143,16 @@ def heat_level(minutes, maxm):
 
 
 def heat_tooltip(c):
-    d = c["date"].strftime("%d/%m/%Y")
+    """Infobulle d'une case (comme dans Ludodex) : date, total, sessions et jeux joués."""
+    d = c["date"]
+    date_s = f"{d.day} {S.month_name(d)} {d.year}"
     if c["minutes"] is None:
-        return d
+        return date_s
     if not c["minutes"]:
-        return f"{d} · {tr('Nothing played')}"
-    return f"{d} · {S.fmt_minutes(c['minutes'])} · {c['sessions']} {tr('sessions')}"
+        return f"{date_s}\n{tr('Nothing played')}"
+    lines = [f"{date_s} · {S.fmt_minutes(c['minutes'])}", f"{c['sessions']} {tr('sessions')}"]
+    lines += [f"{g['name']} — {S.fmt_minutes(g['minutes'])}" for g in c["games"]]
+    return "\n".join(lines)
 
 
 def filename(kind, now=None, fmt=None):
@@ -205,11 +209,18 @@ border-radius:12px;padding:8px 12px}
 .bars i{display:block;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
 .axis{display:flex;gap:3px;margin-top:4px;color:var(--dim);font-size:.7rem}
 .axis span{flex:1;text-align:center;overflow:hidden}
-.heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:3px;
-overflow-x:auto;padding:4px 0}
-.heat b{display:block;width:14px;height:14px;border-radius:3px;background:var(--h0)}
-.heat .l1{background:var(--h1)}.heat .l2{background:var(--h2)}.heat .l3{background:var(--h3)}.heat .l4{background:var(--h4)}
-.heat .gap{background:transparent}.heat .fut{background:transparent;outline:1px dashed var(--line)}
+.hm-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--dim);font-size:.8rem;margin-bottom:6px}
+.hm-leg{display:flex;align-items:center;gap:4px}
+.hm-leg i{display:block;width:10px;height:10px;border-radius:2px}
+.heat-wrap{overflow-x:auto;padding:4px 0 8px}
+.heat{display:grid;grid-auto-columns:32px;grid-auto-rows:32px;gap:2px;width:max-content;margin:0 auto}
+.heat b{display:block;border-radius:4px;background:var(--h0)}
+.heat .l1,.hm-leg .l1{background:var(--h1)}.heat .l2,.hm-leg .l2{background:var(--h2)}
+.heat .l3,.hm-leg .l3{background:var(--h3)}.heat .l4,.hm-leg .l4{background:var(--h4)}
+.hm-leg .l0{background:var(--h0)}
+.heat .fut{background:transparent;outline:1px dashed var(--line);outline-offset:-1px}
+.heat span{color:var(--dim);font-size:.75rem;line-height:1.2;white-space:nowrap;align-self:start}
+.heat span.wd{text-align:center}
 .timeline{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .col{background:var(--card);border-radius:12px;padding:10px 12px}
 .col.today{outline:2px solid var(--accent)}
@@ -411,16 +422,52 @@ def _bars(data, labels, title, every=1):
 
 
 def _heat(d):
+    """Calendrier de régularité, disposé comme dans Ludodex : semaine = une rangée ; mois = une ligne
+    par semaine, colonnes lundi→dimanche ; année = une colonne par semaine, mois sous la grille."""
     cells = d["heatmap"]
     maxm = max([(c["minutes"] or 0) for c in cells] + [1])
-    out = ['<div class="heat">']
-    out += ['<b class="gap"></b>'] * cells[0]["date"].weekday()          # le 1er jour tombe sur sa ligne
+    kind = d["kind"]
+    first, last = cells[0]["date"], cells[-1]["date"]
+    if kind == "year":
+        x = str(first.year)
+    elif kind == "month":
+        x = S.month_name(first)
+    else:
+        x = f"{first.day}–{last.day} {S.month_short(last)}"
+
+    def pos(c):
+        dt = c["date"]
+        if kind == "week":
+            return dt.weekday(), 0
+        if kind == "month":
+            return dt.weekday(), (first.weekday() + dt.day - 1) // 7
+        return (dt.timetuple().tm_yday - 1 + first.weekday()) // 7, dt.weekday()
+
+    out = []
     for c in cells:
+        col, row = pos(c)
         lvl = heat_level(c["minutes"], maxm)
         cls = "fut" if lvl is None else f"l{lvl}"
-        out.append(f'<b class="{cls}" title="{_e(heat_tooltip(c))}"></b>')
-    out.append("</div>")
-    return "".join(out)
+        out.append(f'<b class="{cls}" style="grid-column:{col + 1};grid-row:{row + 1}" '
+                   f'title="{_e(heat_tooltip(c))}"></b>')
+    if kind == "year":
+        def col_of(dt):
+            return (dt.timetuple().tm_yday - 1 + first.weekday()) // 7
+        for m in range(1, 13):
+            dt = datetime.date(first.year, m, 1)
+            nxt = col_of(datetime.date(first.year, m + 1, 1)) if m < 12 else col_of(last) + 1
+            out.append(f'<span style="grid-column:{col_of(dt) + 1}/{nxt + 1};grid-row:8">'
+                       f'{_e(S.month_short(dt))}</span>')
+    else:
+        bottom = 2 if kind == "week" else max(pos(c)[1] for c in cells) + 2
+        for j in range(7):
+            ex = next(c["date"] for c in cells if c["date"].weekday() == j)
+            out.append(f'<span class="wd" style="grid-column:{j + 1};grid-row:{bottom}">'
+                       f'{_e(S.weekday_short(ex))}</span>')
+    legend = "".join(f'<i class="l{k}"></i>' for k in range(5))
+    return (f'<div class="hm-head"><span>{_e(tr("Calendar {x}", x=x))}</span>'
+            f'<span class="hm-leg">{_e(tr("Less"))}{legend}{_e(tr("More"))}</span></div>'
+            f'<div class="heat-wrap"><div class="heat">{"".join(out)}</div></div>')
 
 
 def _timeline(d):
