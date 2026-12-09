@@ -17,7 +17,7 @@ _LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "
            "Refresh prices", "Country", "Free", "Free to play", "Pay what you want",
            "In your library", "Demo", "not in your wishlist there", "No link",
            "Prices from {date}", "Prices refreshed on {date}", "Refreshing… {done}/{total}",
-           "Refresh failed: {e}", "{n} game(s)", "{shown} of {total} game(s)")
+           "Refresh failed: {e}", "Next refresh available on {date}", "{n} game(s)", "{shown} of {total} game(s)")
 
 COUNTRIES = ("FR", "BE", "DE", "ES", "IT", "NL", "CH", "GB", "US", "CA")
 
@@ -139,6 +139,20 @@ function loadCache() {
 }
 function saveCache() { store("prices:" + country, JSON.stringify({ at: refreshedAt, prices: cache })); }
 
+// Une actualisation par 24 h : la dernière (dans ce navigateur, pour ce pays), sinon l'export lui-même.
+const REFRESH_EVERY = 86400;
+let unlockTimer = 0;
+const nextRefresh = () => (refreshedAt || D.exported) + REFRESH_EVERY;
+function updateRefreshButton() {
+  clearTimeout(unlockTimer);
+  const wait = nextRefresh() * 1000 - Date.now();
+  const btn = $("refresh");
+  btn.disabled = wait > 0;
+  btn.title = wait > 0 ? t("Next refresh available on {date}", { date: new Date(nextRefresh() * 1000)
+                              .toLocaleString(D.lang, { dateStyle: "short", timeStyle: "short" }) }) : "";
+  if (wait > 0) unlockTimer = setTimeout(updateRefreshButton, Math.min(wait + 500, 2 ** 31 - 1));
+}
+
 function money(cents, cur) {
   try { return new Intl.NumberFormat(D.lang, { style: "currency", currency: cur }).format(cents / 100); }
   catch (_) { return (cents / 100).toFixed(2) + " " + cur; }
@@ -218,6 +232,7 @@ function render() {
   const count = games.length === all.length ? t("{n} game(s)", { n: all.length })
                                             : t("{shown} of {total} game(s)", { shown: games.length, total: all.length });
   const when = d => new Date(d * 1000).toLocaleString(D.lang, { dateStyle: "short", timeStyle: "short" });
+  updateRefreshButton();
   status(count + " — " + (refreshedAt ? t("Prices refreshed on {date}", { date: when(refreshedAt) })
                                       : t("Prices from {date}", { date: when(D.exported) })));
 }
@@ -289,6 +304,7 @@ function gogPrice(data, cur) {
 
 async function refresh() {
   const btn = $("refresh");
+  if (Date.now() < nextRefresh() * 1000) return updateRefreshButton();
   btn.disabled = true;
   const ids = { steam: new Set(), gog: new Set() };
   for (const g of D.games) for (const e of g.entries) if (e.id) ids[e.source].add(e.id);
@@ -318,8 +334,8 @@ async function refresh() {
     } catch (e) { lastErr = e; }
     step();
   });
-  btn.disabled = false;
   if (!ok) {
+    updateRefreshButton();
     render();
     status(t("Refresh failed: {e}", { e: lastErr ? lastErr.message : "?" }));
     return;
@@ -327,6 +343,7 @@ async function refresh() {
   cache = Object.assign(cache, fresh);
   refreshedAt = Math.floor(Date.now() / 1000);
   saveCache();
+  updateRefreshButton();
   render();
 }
 
