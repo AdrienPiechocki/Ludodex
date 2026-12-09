@@ -1510,7 +1510,7 @@ class LibraryMixin:
                 col_group.remove(w)
             col_rows.clear()
             member = P.collections_of_game(self.con, gid)
-            for c in P.list_collections(self.con):
+            for c in sorted(P.list_collections(self.con), key=lambda c: c["auto_source"] != "favorite"):   # Favoris en tête
                 if c["auto_source"] == "favorite":  # la seule collection automatique modifiable : une coche
                     row = Adw.ActionRow(title=GLib.markup_escape_text(self._col_label(c)))
                     check = Gtk.CheckButton(active=c["id"] in member, valign=Gtk.Align.CENTER)
