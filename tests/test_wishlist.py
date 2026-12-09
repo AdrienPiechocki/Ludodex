@@ -561,3 +561,13 @@ def test_steam_approximate_release_date(display):
     full = "02/10/" in label or "-10-02" in label
     assert full == (display == "date_full")
     assert W.release_label({"price": -1, "release": rel, "release_text": text}, now=stamp + 1) == ""
+
+
+def test_web_export_can_sort_by_release_date(con):
+    from core.wishlist_web import games_data, wishlist_html
+    W._save(con, "steam", "1", "Dated", release=4_000_000_000)
+    W._save(con, "steam", "2", "Undated", release_text="Coming soon")
+    W._save(con, "steam", "3", "Unknown")
+    games = {g["name"]: (g["date"], g["undated"]) for g in games_data(W.wishlist_groups(con))}
+    assert games == {"Dated": (4_000_000_000, False), "Undated": (0, True), "Unknown": (0, False)}
+    assert '["release", "Release date"]' in wishlist_html(W.wishlist_groups(con))

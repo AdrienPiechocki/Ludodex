@@ -13,10 +13,11 @@ import json
 import time
 
 from i18n import get_lang, tr
-from .wishlist import STORE_LABEL, group_demo, group_image, release_label
+from .wishlist import STORE_LABEL, group_demo, group_image, group_release, release_label
 
 # Libellés traduits au moment de l'export : la page n'a pas accès au module i18n.
-_LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "Date added", "All stores",
+_LABELS = ("Wishlist", "Search games…", "Sort", "Name", "Price", "Discount", "Date added", "Release date",
+           "All stores",
            "Refresh prices", "Country", "Free", "Free to play", "Pay what you want",
            "In your library", "Demo", "not in your wishlist there", "No link",
            "Prices from {date}", "Prices refreshed on {date}", "Refreshing… {done}/{total}",
@@ -34,10 +35,15 @@ def _entry(e):
             "listed": bool(e["listed"]), "id": ext if refreshable else "", "release": release_label(e)}
 
 
+def _game(g):
+    date, undated = group_release(g)
+    return {"name": g["name"], "owned": bool(g["owned"]), "added": g["added"], "date": date, "undated": undated,
+            "image": group_image(g).split("|")[0], "demo": group_demo(g),
+            "entries": [_entry(e) for e in g["entries"]]}
+
+
 def games_data(groups):
-    return [{"name": g["name"], "owned": bool(g["owned"]), "added": g["added"],
-             "image": group_image(g).split("|")[0], "demo": group_demo(g),
-             "entries": [_entry(e) for e in g["entries"]]} for g in groups]
+    return [_game(g) for g in groups]
 
 
 def page_data(groups, now=None, country="FR", currency="EUR", proxy=""):
@@ -201,7 +207,8 @@ function bestOf(entries) {
   return { best: winners[0], strict: winners.length === 1 ? winners[0] : null };
 }
 
-const SORTS = [["name", "Name"], ["price", "Price"], ["discount", "Discount"], ["added", "Date added"]];
+const SORTS = [["name", "Name"], ["price", "Price"], ["discount", "Discount"], ["added", "Date added"],
+               ["release", "Release date"]];
 function fillStores() {
   const sel = $("store"), keep = sel.value;
   sel.replaceChildren(new Option(t("All stores"), ""));
@@ -231,6 +238,13 @@ function fillControls() {
   $("refresh").onclick = refresh;
 }
 
+// Tri par sortie, comme dans Ludodex : à venir (le plus proche d'abord), à venir sans date précise, déjà sorti
+// (le plus récent d'abord), puis inconnu.
+function releaseRank(g, now) {
+  if (g.date) return g.date > now ? [0, g.date] : [2, -g.date];
+  return [g.undated ? 1 : 3, 0];
+}
+
 function view() {
   return D.games.map(g => {
     const entries = g.entries.map(current).sort((a, b) => (a.price < 0) - (b.price < 0) || a.price - b.price);
@@ -248,7 +262,13 @@ function render() {
                               (!st || g.entries.some(e => e.store === st && e.listed)));
   const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
   const how = $("sort").value;
-  games.sort(how === "price" ? (a, b) => (!a.best) - (!b.best) || (a.best && b.best ? a.best.price - b.best.price : 0) || byName(a, b)
+  const now = Date.now() / 1000;
+  const byRelease = (a, b) => {
+    const x = releaseRank(a, now), y = releaseRank(b, now);
+    return x[0] - y[0] || x[1] - y[1] || byName(a, b);
+  };
+  games.sort(how === "release" ? byRelease
+           : how === "price" ? (a, b) => (!a.best) - (!b.best) || (a.best && b.best ? a.best.price - b.best.price : 0) || byName(a, b)
            : how === "discount" ? (a, b) => b.discount - a.discount || byName(a, b)
            : how === "added" ? (a, b) => b.added - a.added || byName(a, b) : byName);
   const list = $("list");

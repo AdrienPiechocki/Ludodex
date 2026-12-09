@@ -959,16 +959,20 @@ def filter_groups(groups, query="", tags=(), demo_only=False, store=None):
             and (not store or any(e["source"] == store and e["listed"] for e in g["entries"]))]
 
 
+def group_release(g):
+    """(date, sans_date) d'un jeu : la première date de sortie connue (0 sinon), et s'il est annoncé sans
+    date précise (« À déterminer », « Coming soon »)."""
+    date = min((e["release"] for e in g["entries"] if e["release"] > 0), default=0)
+    return date, not date and any(e["release_text"] and e["release_text"] != "-" for e in g["entries"])
+
+
 def _release_rank(g, now):
     """(rang, date) d'un jeu pour le tri par sortie : à venir (le plus proche d'abord), à venir sans date
     précise (« Q4 2026 », « Coming soon »), puis déjà sorti (le plus récent d'abord), puis inconnu."""
-    dates = [e["release"] for e in g["entries"] if e["release"] > 0]
-    if dates:
-        d = min(dates)
+    d, undated = group_release(g)
+    if d:
         return (0, d) if d > now else (2, -d)
-    if any(e["release_text"] and e["release_text"] != "-" for e in g["entries"]):
-        return (1, 0)
-    return (3, 0)
+    return (1, 0) if undated else (3, 0)
 
 
 def sort_groups(groups, how="name", now=None):
