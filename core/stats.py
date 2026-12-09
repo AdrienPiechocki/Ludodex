@@ -377,11 +377,11 @@ def _streak_ending(played, cutoff):
     return n
 
 
-def _longest_streak(played, until):
-    """Plus longue série de jours consécutifs joués parmi les jours ≤ until."""
+def _longest_streak(played, start, end):
+    """Plus longue série de jours consécutifs joués dans [start, end]."""
     best = run = 0
     prev = None
-    for d in sorted(x for x in played if x <= until):
+    for d in sorted(x for x in played if start <= x <= end):
         run = run + 1 if prev is not None and (d - prev).days == 1 else 1
         best = max(best, run)
         prev = d
@@ -389,18 +389,23 @@ def _longest_streak(played, until):
 
 
 def _longest_gap(played, start, end):
-    """Plus long arrêt (jours non joués) entre deux jours joués, dans [start, end]."""
-    days = sorted(d for d in played if start <= d <= end)
-    return max(((b - a).days - 1 for a, b in zip(days, days[1:])), default=0)
+    """Plus long arrêt (jours consécutifs non joués) dans [start, end], bords de période inclus."""
+    best, run, d = 0, 0, start
+    one = datetime.timedelta(days=1)
+    while d <= end:
+        run = 0 if d in played else run + 1
+        best = max(best, run)
+        d += one
+    return best
 
 
 def regularity(con, kind, now=None, game=None):
     """Régularité : jours joués, série en cours, plus longue série et plus long arrêt.
 
-    Les séries se mesurent sur toute l'histoire des jours joués jusqu'à la fin de la période
-    (bornée à aujourd'hui si la période est en cours) ; « prev » reprend les mêmes mesures
-    arrêtées à la fin de la période précédente. Le « plus long arrêt » ne compte qu'à
-    l'intérieur de la période, entre deux jours joués. `game` filtre sur le nom."""
+    La série en cours remonte dans l'histoire jusqu'à la fin de la période (bornée à
+    aujourd'hui si elle est en cours). La « plus longue série » et le « plus long arrêt »
+    se mesurent à l'intérieur de la période (jours futurs exclus), le second bords compris ;
+    « prev » reprend les mêmes mesures sur la période précédente. `game` filtre sur le nom."""
     now = time.time() if now is None else now
     today = datetime.date.fromtimestamp(now)
     start, end = period_bounds(kind, now)
@@ -411,7 +416,7 @@ def regularity(con, kind, now=None, game=None):
         return {"days_played": len([d for d in played if s <= d <= e]),
                 "period_days": (e - s).days + 1,
                 "streak": _streak_ending(played, cutoff),
-                "longest_streak": _longest_streak(played, cutoff),
+                "longest_streak": _longest_streak(played, s, cutoff),
                 "longest_gap": _longest_gap(played, s, cutoff)}
 
     return {**_agg(min(end, today), start, end), "prev": _agg(pend, pstart, pend)}
