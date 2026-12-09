@@ -9,10 +9,12 @@ gardent les prix de l'export.
 Facultativement « en direct » (Worker Cloudflare, cf. core/live.py) : la page relit la liste que Ludodex y publie
 après chaque synchronisation, et se met à jour sans être réexportée.
 """
+import html
 import json
 import time
 
 from i18n import get_lang, tr
+from .owner import owned
 from .wishlist import STORE_LABEL, group_demo, group_image, group_release, release_label
 
 # Libellés traduits au moment de l'export : la page n'a pas accès au module i18n.
@@ -47,12 +49,18 @@ def games_data(groups):
     return [_game(g) for g in groups]
 
 
-def page_data(groups, now=None, country="FR", currency="EUR", proxy=""):
+# Libellés qui désignent le propriétaire de la liste : (texte sans nom, texte avec son nom).
+_OWNED = {"Wishlist": ("Wishlist", "{name}’s wishlist"),
+          "In your library": ("In your library", "In {name}’s library"),
+          "not in your wishlist there": ("not in your wishlist there", "not in {name}’s wishlist there")}
+
+
+def page_data(groups, now=None, country="FR", currency="EUR", proxy="", owner=""):
     """Données embarquées dans la page (sérialisables en JSON)."""
     return {
         "exported": int(now or time.time()), "lang": get_lang(), "country": country, "currency": currency,
         "proxy": proxy or "", "countries": list(COUNTRIES), "live": "",
-        "labels": {k: tr(k) for k in _LABELS},
+        "labels": {k: owned(owner, *_OWNED[k]) if k in _OWNED else tr(k) for k in _LABELS},
         "games": games_data(groups),
     }
 
@@ -69,13 +77,13 @@ def _json_for_script(obj):
             .replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
-def wishlist_html(groups, now=None, country="FR", currency="EUR", proxy="", live_url=""):
+def wishlist_html(groups, now=None, country="FR", currency="EUR", proxy="", live_url="", owner=""):
     """Page HTML complète, autonome (aucune ressource locale), pour les jeux `groups` dans cet ordre.
     `live_url` (adresse du Worker) : la page relit toutes les 15 s la liste publiée par Ludodex."""
-    data = page_data(groups, now, country, currency, proxy)
+    data = page_data(groups, now, country, currency, proxy, owner)
     if live_url:
         data["live"] = live_url.rstrip("/") + "/wishlist"
-    title = tr("Wishlist")
+    title = html.escape(data["labels"]["Wishlist"])
     return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", title)
             .replace("__DATA__", _json_for_script(data)))
 

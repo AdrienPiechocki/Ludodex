@@ -9,12 +9,14 @@ Les icônes Steam, GOG et RetroAchievements restent sur les serveurs des magasin
 charge à l'affichage) ; seules les jaquettes des jeux, petites, sont embarquées.
 """
 import base64
+import html
 import json
 import time
 
 from i18n import get_lang, tr
 from .covers import cover_file
 from .export import _thumb_jpeg
+from .owner import owned, owner
 from . import tracker as T
 
 RA_BADGE = "https://media.retroachievements.org/Badge/{}.png"
@@ -91,8 +93,10 @@ def page_data(con, now=None, covers=True):
     present = {a["src"] for g in games for a in g["achs"]}
     sources = [[k, l] for k, l in (("ra", tr("RetroAchievements")), ("steam", tr("Steam")), ("gog", "GOG"),
                                    ("custom", tr("Custom achievements"))) if k in present]
+    texts = {k: tr(k) for k in labels}
+    texts["Achievements"] = owned(owner(con), "Achievements", "{name}’s achievements")
     return {"exported": int(now or time.time()), "lang": get_lang(), "live": "",
-            "labels": {k: tr(k) for k in labels}, "sources": sources, "games": games}
+            "labels": texts, "sources": sources, "games": games}
 
 
 def _json_for_script(obj):
@@ -109,7 +113,7 @@ def achievements_html(con, now=None, covers=True, live_url=""):
     data = page_data(con, now, covers)
     if live_url:
         data["live"] = live_url.rstrip("/") + "/achievements"
-    return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", tr("Achievements"))
+    return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", html.escape(data["labels"]["Achievements"]))
             .replace("__DATA__", _json_for_script(data)))
 
 

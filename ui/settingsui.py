@@ -10,6 +10,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 import picker as P
 from core import hltb as H
 from core import live as LIVE
+from core.owner import MAX_LEN, owner, set_owner
 from i18n import available, get_lang, tr
 
 
@@ -547,13 +548,15 @@ class SettingsMixin:
         statique, et ce canal-là ne publie plus. `on_ready(live_url)` : l'export proprement dit
         (`live_url` vaut '' pour une page statique)."""
         toast = lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))
+        name = Gtk.Entry(text=owner(self.con), max_length=MAX_LEN,
+                         placeholder_text=tr("Name shown on the page (optional)"))
         url = Gtk.Entry(text=LIVE.live_url(self.con), hexpand=True, placeholder_text="https://….workers.dev")
         token = Gtk.PasswordEntry(text=LIVE.keystore.read(LIVE.TOKEN), show_peek_icon=True,
                                   placeholder_text="LIVE_TOKEN")
         tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START, css_classes=["flat"])
         tpl.connect("clicked", lambda *_: self._save_worker_template(toast))
         extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        for w in (url, token, tpl):
+        for w in (name, url, token, tpl):
             extra.append(w)
         dlg = Adw.AlertDialog(heading=tr("Export as a web page"), body=body)
         dlg.set_extra_child(extra)
@@ -573,6 +576,7 @@ class SettingsMixin:
                 LIVE.set_channel(self.con, channel, address, token.get_text() if address else None)
             except ValueError:
                 return toast(tr("The Worker address must start with https://"))
+            set_owner(self.con, name.get_text())
             on_ready(LIVE.live_url(self.con) if address else "")
         dlg.connect("response", on_resp)
         dlg.present(self)

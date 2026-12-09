@@ -10,6 +10,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 import picker as P
 from core import live as LIVE
 from core import wishlist_web as W
+from core.owner import owner
 from i18n import tr
 
 SORTS = [("name", "Name"), ("discount", "Discount"), ("price", "Price"), ("added", "Date added"), ("release", "Release date")]
@@ -218,7 +219,7 @@ class WishlistMixin:
 
     def _wl_export_web_file(self, proxy, live_url):
         html = W.wishlist_html(self._wl_shown(), country=P.country(self.con), currency=P.currency(self.con),
-                               proxy=proxy, live_url=live_url)
+                               proxy=proxy, live_url=live_url, owner=owner(self.con))
         self._wl_save_file(html, "html", live=bool(live_url))
 
     def _wl_save_file(self, text, ext, live=False):

@@ -26,6 +26,7 @@ import time
 from i18n import get_lang, tr
 from . import stats as S
 from .covers import cover_file
+from .owner import owned, owner
 
 KINDS = ("week", "month", "year")
 FORMATS = ("html", "png", "pdf")
@@ -110,6 +111,7 @@ def collect(con, kind, now=None, game=None, top=7):
         if f:
             covers[t["name"]] = str(f)
     return {
+        "owner": owner(con),
         "kind": kind, "now": now, "start": start, "end": end, "game": game or "",
         "title": S.period_label(kind, start, end) if past else tr(_TITLES[kind]),
         "past": past,
@@ -487,13 +489,17 @@ def _timeline(d):
     return "".join(out)
 
 
+def _retro_title(d):
+    return owned(d.get("owner"), "Retrospective", "{name}’s retrospective")
+
+
 def render_body(d, reg=None):
     """Contenu de la page (tout ce qui est dans <main>) : c'est aussi ce que Ludodex publie pour la
     version « en direct » de la page (`core.live`), qui le remplace sans recharger."""
     hours = [f"{h:02d}h" for h in range(24)]
     sub = d["head"] + (f" · {tr('Game')}: {d['game']}" if d["game"] else "")
     return f"""<header>
-<p class="kicker">Ludodex · {_e(tr('Retrospective'))}</p>
+<p class="kicker">Ludodex · {_e(_retro_title(d))}</p>
 <h1>{_e(d['title'])}</h1>
 <p class="sub">{_e(sub)}</p>
 </header>
@@ -543,7 +549,7 @@ def render_html(d, css_href=None, live_url="", periods=None, archive=None):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Ludodex — {_e(tr('Retrospective'))}</title>
+<title>Ludodex — {_e(_retro_title(d))}</title>
 {style}
 </head>
 <body>

@@ -189,7 +189,7 @@ def setting_changed(con, key):
         notify(con, "wishlist")                              # « dans ta bibliothèque » en dépend
     elif key in _WISH_KEYS:
         notify(con, "wishlist")
-    elif key.startswith(_RETRO_KEYS):                       # seuil des sessions courtes, périodes affichées
+    elif key.startswith(_RETRO_KEYS) or key == "web_owner":  # seuil des sessions courtes, périodes, nom affiché
         notify(con, "live")
 
 

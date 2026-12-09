@@ -10,6 +10,7 @@ Le code est autonome (aucun serveur) : « LDX1. » suivi des empreintes triées,
 """
 import base64
 import hashlib
+import html
 import json
 import time
 
@@ -17,6 +18,7 @@ from i18n import get_lang, tr
 from .covers import cover_file
 from .db import AUTO_SOURCES
 from .export import _thumb_jpeg
+from .owner import owned, owner
 from .stats import fmt_minutes, playtimes, status_label
 from .wishlist import norm_name
 
@@ -129,8 +131,10 @@ def page_data(con, now=None, covers=True):
               "Copy", "Copied", "Last played: {date}", "Installed", "Not installed", "All",
               "Updated {date}",
               "Click: only this collection · Shift+click: exclude it · Right click: add / remove it")
+    texts = {k: tr(k) for k in labels}
+    texts["Library"] = owned(owner(con), "Library", "{name}’s library")
     return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con), "live": "",
-            "labels": {k: tr(k) for k in labels}, "collections": cols, "games": games}
+            "labels": texts, "collections": cols, "games": games}
 
 
 def _json_for_script(obj):
@@ -146,7 +150,7 @@ def library_html(con, now=None, covers=True, live_url=""):
     data = page_data(con, now, covers)
     if live_url:
         data["live"] = live_url.rstrip("/") + "/library"
-    return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", tr("Library"))
+    return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", html.escape(data["labels"]["Library"]))
             .replace("__DATA__", _json_for_script(data)))
 
 
