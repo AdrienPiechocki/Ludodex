@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """covers.py — couvertures de jeux : SteamGridDB, CDN de Steam, puis IGDB en dernier recours."""
-import json, os, pathlib, re, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, os, pathlib, re, secrets, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 from i18n import tr
 from .db import DB_PATH
@@ -294,7 +294,9 @@ def _ecrire(g, url, ua, fetch=None):
     if not data:
         return ""
     ext = pathlib.Path(urllib.parse.urlparse(url).path).suffix.lower() or ".png"
-    dest = covers_dir() / f"{g['id']}{ext}"
+    # Nom unique (id + jeton) : l'id seul se répète d'une base à l'autre (base supprimée puis recréée, ou
+    # restaurée) et la nouvelle base écrasait les jaquettes de l'ancienne, qui montrait alors d'autres jeux.
+    dest = covers_dir() / f"{g['id']}-{secrets.token_hex(4)}{ext}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
     return dest.name
@@ -539,9 +541,10 @@ def fetch_cover(con, g, fetch=None):
         except NETWORK_ERRORS:
             name = src = ""
     if name:  # remplacement : le fichier d'une autre extension ne doit pas survivre
-        for f in covers_dir().glob(f"{g['id']}.*"):
-            if f.name != name:
-                f.unlink(missing_ok=True)
+        # Seule l'ancienne jaquette DE CE JEU est retirée (jamais un fichier « du même id » : il peut être
+        # celui d'une autre base).
+        if ancien and ancien != name:
+            (covers_dir() / ancien).unlink(missing_ok=True)
     con.execute("UPDATE games SET cover_path=?, cover_fetched=?, sgdb_id=?, cover_src=? WHERE id=?",
                 (name, int(time.time()), sid or 0, src, g["id"]))
     con.commit()
