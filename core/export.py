@@ -152,10 +152,10 @@ def heat_tooltip(c):
 
 
 def filename(kind, now=None, fmt=None):
-    """Nom de fichier par défaut : ludodex-retro-week-2026-11-18 ; sans la période pour le HTML
-    (ludodex-retro-2026-11-18), qui réunit semaine, mois et année."""
+    """Nom de fichier par défaut : ludodex-retro-week-2026-11-18 ; « retrospective » pour le HTML,
+    qui réunit semaine, mois et année."""
     d = datetime.date.fromtimestamp(time.time() if now is None else now)
-    return f"ludodex-retro-{d.isoformat()}" if fmt == "html" else f"ludodex-retro-{kind}-{d.isoformat()}"
+    return "retrospective" if fmt == "html" else f"ludodex-retro-{kind}-{d.isoformat()}"
 
 
 # ---------- HTML + CSS ----------
