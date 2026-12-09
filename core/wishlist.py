@@ -700,8 +700,17 @@ def compare_prices(con, fetch=None, limit=300, delay=0.15, progress=None):
     for r in con.execute("SELECT id, source, name, listed FROM wishlist WHERE listed=0").fetchall():
         if norm_name(r["name"]) not in keys:
             con.execute("DELETE FROM wishlist WHERE id=?", (r["id"],))    # plus souhaité nulle part : on oublie
+    # un jeu pas encore sorti (chez l'un des magasins) n'a pas de vrai prix ailleurs : on oublie ceux déjà
+    # enregistrés et on ne les cherche pas
+    unreleased = {norm_name(r["name"]) for r in
+                  con.execute("SELECT name FROM wishlist WHERE release > ?", (now,)).fetchall()}
+    for r in con.execute("SELECT id, name FROM wishlist WHERE listed=0 AND price >= 0").fetchall():
+        if norm_name(r["name"]) in unreleased:
+            con.execute("UPDATE wishlist SET price=-1, regular=-1, discount=0, currency='' WHERE id=?", (r["id"],))
     todo = []
     for g in groups:
+        if g["key"] in unreleased:
+            continue
         for store in COMPARE_STORES:
             row = have.get((store, g["key"]))
             if row is None:
