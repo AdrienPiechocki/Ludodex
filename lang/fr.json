@@ -766,7 +766,6 @@
   "Download the Worker template": "Télécharger le modèle de Worker",
   "Play time": "Temps de jeu",
   "All statuses": "Tous les statuts",
-  "All platforms": "Toutes les plateformes",
   "Ludodex code": "Code Ludodex",
   "Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.": "Colle ce code dans Ludodex (Bibliothèque → Partager → Comparer) pour voir les jeux que vous avez en commun.",
   "Copy": "Copier",
@@ -786,9 +785,10 @@
   "{n} game(s) in common": "{n} jeu(x) en commun",
   "Your library: {mine} · their code: {theirs}": "Ta bibliothèque : {mine} · son code : {theirs}",
   "No game in common": "Aucun jeu en commun",
-  "All collections": "Toutes les collections",
   "Games completed: {n}": "Jeux terminés à 100 % : {n}",
   "Recently unlocked": "Débloqués récemment",
   "Choose a game": "Choisis un jeu",
-  "Optional: with the address and token of a Cloudflare Worker, the page shows the game being played and refreshes itself, as Ludodex publishes to it at each start and end of a game session. Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l'adresse et le jeton d'un Worker Cloudflare, la page affiche le jeu en cours et se met à jour, car Ludodex y publie à chaque début et fin de session de jeu. Quiconque connaît l'adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à déployer peut être téléchargé ci-dessous."
+  "Optional: with the address and token of a Cloudflare Worker, the page shows the game being played and refreshes itself, as Ludodex publishes to it at each start and end of a game session. Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l'adresse et le jeton d'un Worker Cloudflare, la page affiche le jeu en cours et se met à jour, car Ludodex y publie à chaque début et fin de session de jeu. Quiconque connaît l'adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à déployer peut être téléchargé ci-dessous.",
+  "Click: only this collection · Shift+click: exclude it · Right click: add / remove it": "Clic : isoler cette collection · Maj+clic : l'exclure · Clic droit : l'ajouter / la retirer",
+  "Next refresh available on {date}": "Prochaine actualisation possible le {date}"
 }
