@@ -92,13 +92,13 @@ def _cover_uri(g):
 def shared_collections(con, games):
     """[{id, name, n}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
 
-    Manuelles, puis automatiques « de nature » (démos, accès anticipé) ; les collections par plateforme
+    « Favoris » en tête, puis manuelles, puis automatiques « de nature » (démos, accès anticipé) ; les collections par plateforme
     sont laissées de côté, le filtre « plateforme » de la page fait déjà ce travail. Une collection sans
     aucun jeu partagé (tous masqués, par ex.) n'est pas proposée."""
     from .game_collections import collection_game_ids, list_collections
     shared = {g["id"] for g in games}
     cols, of_game = [], {}
-    for c in list_collections(con):
+    for c in sorted(list_collections(con), key=lambda c: c["auto_source"] != "favorite"):   # « Favoris » en tête
         if c["kind"] == "auto" and c["auto_source"] not in _FEATURE_SOURCES:
             continue
         ids = collection_game_ids(con, c["id"]) & shared
