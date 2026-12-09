@@ -209,7 +209,7 @@ In Ludodex, when exporting the wishlist web page, use as proxy:
 https://ludodex.<your-account>.workers.dev/?url={url}
 ```
 
-The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours (counted from the last refresh in that browser, or from the export).
+The Worker only relays Steam and GOG price addresses; it is not an open proxy. On the exported page, prices can be refreshed once every 24 hours per country (counted from the last refresh in that browser for that country, or from the export); switching to another country allows a refresh right away.
 
 ### 3. Add the live pages (retrospective, library, achievements, wishlist)
 

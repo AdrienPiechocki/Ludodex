@@ -156,10 +156,12 @@ function loadCache() {
 }
 function saveCache() { store("prices:" + country, JSON.stringify({ at: refreshedAt, prices: cache })); }
 
-// Une actualisation par 24 h : la dernière (dans ce navigateur, pour ce pays), sinon l'export lui-même.
+// Une actualisation par 24 h et par pays : la dernière (dans ce navigateur, pour ce pays), sinon l'export lui-même
+// s'il porte sur ce pays. Un pays jamais actualisé et différent de celui de l'export n'attend pas.
 const REFRESH_EVERY = 86400;
 let unlockTimer = 0;
-const nextRefresh = () => (refreshedAt || D.exported) + REFRESH_EVERY;
+const nextRefresh = () => refreshedAt ? refreshedAt + REFRESH_EVERY
+                                      : country === D.country ? D.exported + REFRESH_EVERY : 0;
 function updateRefreshButton() {
   clearTimeout(unlockTimer);
   const wait = nextRefresh() * 1000 - Date.now();
