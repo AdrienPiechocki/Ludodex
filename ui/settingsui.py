@@ -541,6 +541,42 @@ class SettingsMixin:
         if hasattr(self, "_refresh_achievements"):
             self._refresh_achievements()
 
+    def _ask_worker_export(self, channel, body, on_ready):
+        """Fenêtre du Worker Cloudflare, facultatif, commune aux exports Web « en direct » (rétrospective,
+        bibliothèque, succès). Adresse et jeton, communs aux trois, sont retenus ; adresse vide : page
+        statique, et ce canal-là ne publie plus. `on_ready(live_url)` : l'export proprement dit
+        (`live_url` vaut '' pour une page statique)."""
+        toast = lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))
+        url = Gtk.Entry(text=LIVE.live_url(self.con), hexpand=True, placeholder_text="https://….workers.dev")
+        token = Gtk.PasswordEntry(text=LIVE.keystore.read(LIVE.TOKEN), show_peek_icon=True,
+                                  placeholder_text="LIVE_TOKEN")
+        tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START, css_classes=["flat"])
+        tpl.connect("clicked", lambda *_: self._save_worker_template(toast))
+        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        for w in (url, token, tpl):
+            extra.append(w)
+        dlg = Adw.AlertDialog(heading=tr("Export as a web page"), body=body)
+        dlg.set_extra_child(extra)
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("export", tr("Export"))
+        dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("export")
+        dlg.set_close_response("cancel")
+
+        def on_resp(_d, resp):
+            if resp != "export":
+                return
+            address = url.get_text().strip()
+            if address and not token.get_text().strip():
+                return toast(tr("Set the Worker address and token first"))
+            try:
+                LIVE.set_channel(self.con, channel, address, token.get_text() if address else None)
+            except ValueError:
+                return toast(tr("The Worker address must start with https://"))
+            on_ready(LIVE.live_url(self.con) if address else "")
+        dlg.connect("response", on_resp)
+        dlg.present(self)
+
     def _save_worker_template(self, toast):
         """Enregistre le modèle de Worker Cloudflare (proxy des prix + page en direct) où l'on veut.
         `toast` affiche le résultat là où le bouton a été cliqué (fenêtre ou dialogue de réglages)."""

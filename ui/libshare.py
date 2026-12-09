@@ -8,6 +8,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 
 import picker as P
 from core import library_share as LS
+from core import live as LIVE
 from i18n import tr
 
 
@@ -31,8 +32,16 @@ class LibShareMixin:
 
     # ---------- page Web ----------
     def _on_lib_export_web(self):
-        """Page Web autonome de la bibliothèque ; les jaquettes (une vignette par jeu) se préparent hors du
-        fil principal, sur une connexion à part."""
+        """Page Web autonome de la bibliothèque, facultativement « en direct » via un Worker : Ludodex y
+        publie la bibliothèque (jeux installés ou non) après chaque import ou changement."""
+        self._ask_worker_export("library", tr(
+            "Optional: with the address and token of a Cloudflare Worker, the page shows which games are "
+            "installed and refreshes itself, as Ludodex publishes your library to it after each import or "
+            "change. Anyone with the Worker address can read what is published. Leave empty for a static "
+            "page. A ready-made Worker can be downloaded below."), self._export_lib_web)
+
+    def _export_lib_web(self, live_url=""):
+        """Les jaquettes (une vignette par jeu) se préparent hors du fil principal, sur une connexion à part."""
         dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Library').lower()}.html")
 
         def chosen(d, res):
@@ -46,12 +55,17 @@ class LibShareMixin:
                 try:
                     con = P.db()
                     try:
-                        html = LS.library_html(con)
+                        html = LS.library_html(con, live_url=live_url)
+                        with open(path, "w", encoding="utf-8") as f:
+                            f.write(html)
+                        msg = tr("Exported: {path}", path=path)
+                        if live_url:             # la page relit tout de suite des données à jour
+                            try:
+                                LIVE.push(con, channel="library")
+                            except Exception as e:
+                                msg += " — " + tr("publishing failed: {e}", e=e)
                     finally:
                         con.close()
-                    with open(path, "w", encoding="utf-8") as f:
-                        f.write(html)
-                    msg = tr("Exported: {path}", path=path)
                 except Exception as e:
                     msg = tr("Failed: {e}", e=e)
                 GLib.idle_add(lambda: self._share_toast(msg) and False)

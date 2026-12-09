@@ -77,3 +77,88 @@ def test_worker_template_is_shipped():
     assert f is not None and f.name == "ludodex-worker.js"
     text = f.read_text(encoding="utf-8")
     assert "LIVE_TOKEN" in text and "/?url=" in text          # proxy des prix + page en direct
+
+
+# ---------- bibliothèque et succès en direct ----------
+def _timers(monkeypatch):
+    started = []
+
+    class T:
+        def __init__(self, delay, fn, args=()):
+            self.args, self.daemon = args, False
+            started.append(args)
+
+        def start(self): pass
+        def cancel(self): pass
+    monkeypatch.setattr(live.threading, "Timer", T)
+    live._timers.clear()
+    return started
+
+
+def test_channels_are_opt_in_per_export(con, monkeypatch):
+    live.set_config(con, "https://w.example", "tok")
+    assert live.enabled(con, "live")                          # rétrospective : dès que le Worker est réglé
+    assert not live.enabled(con, "library") and not live.enabled(con, "achievements")
+    live.set_channel(con, "library", "https://w.example", "tok")
+    assert live.enabled(con, "library") and not live.enabled(con, "achievements")
+    live.set_channel(con, "library", "")                      # page statique : ce canal seul s'arrête
+    assert not live.enabled(con, "library") and live.enabled(con, "live") and live.configured(con)
+    live.set_channel(con, "live", "")
+    assert not live.enabled(con, "live")
+
+
+def test_push_library_and_achievements_paths_and_dedupe(con):
+    live.set_config(con, "https://w.example", "s3cret")
+    live._digests.clear()
+    sent = []
+    live.push(con, fetch=sent.append, channel="library")
+    live.push(con, fetch=sent.append, channel="achievements")
+    assert [r.full_url for r in sent] == ["https://w.example/library", "https://w.example/achievements"]
+    lib = json.loads(sent[0].data)
+    assert lib["games"][0]["name"] == EVIL and lib["games"][0]["installed"] is True
+    assert "cover" in lib["games"][0] and lib["games"][0]["cover"] == ""      # pas de jaquette publiée
+    assert live.push(con, fetch=sent.append, channel="library", force=False) is None   # inchangé : rien d'envoyé
+    con.execute("UPDATE games SET installed=0")
+    con.commit()
+    live.push(con, fetch=sent.append, channel="library", force=False)
+    assert len(sent) == 3 and json.loads(sent[2].data)["games"][0]["installed"] is False
+
+
+def test_notify_only_for_enabled_channel(con, monkeypatch):
+    started = _timers(monkeypatch)
+    live.set_config(con, "https://w.example", "tok")
+    live.notify(con, "library")
+    assert started == []
+    live.set_channel(con, "library", "https://w.example")
+    live.notify(con, "library")
+    assert started == [("library",)]
+
+
+def test_settings_and_scan_trigger_achievements(con, monkeypatch, tmp_path):
+    from core import tracker as T
+    from core.db import set_setting
+    live.set_channel(con, "achievements", "https://w.example", "tok")
+    started = _timers(monkeypatch)
+    set_setting(con, "ach_show_hidden", "1")
+    set_setting(con, "ra_enabled", "0")
+    set_setting(con, "unrelated", "x")
+    assert started == [("achievements",)] * 2
+    gid = con.execute("SELECT id FROM games").fetchone()[0]
+    T.reset(con, gid)
+    assert len(started) == 3
+    started.clear()
+    set_setting(con, "import_off", "steam")                  # bibliothèque : pas activée → rien
+    assert started == []
+
+
+def test_live_pages_embed_worker_url(con):
+    from core import achievements_web as AW, library_share as LS
+    for html, path in ((LS.library_html(con, covers=False, live_url="https://w.example/"), "/library"),
+                       (AW.achievements_html(con, covers=False, live_url="https://w.example/"), "/achievements")):
+        assert f'"live":"https://w.example{path}"' in html.replace(" ", "")
+    assert '"live":""' in LS.library_html(con, covers=False).replace(" ", "")
+
+
+def test_worker_template_serves_the_three_channels():
+    text = live.worker_template().read_text(encoding="utf-8")
+    assert all(c in text for c in ('"/live"', '"/library"', '"/achievements"'))

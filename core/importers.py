@@ -340,6 +340,8 @@ def import_all(con):
     con.commit()
     refresh_stats(con, logs=True)
     print(tr("Import: {res}", res=", ".join(res) or tr("nothing found")))
+    from . import live                     # page Web « en direct » de la bibliothèque (installé ou non)
+    live.notify(con, "library")
     return auto_tidy(con)
 
 

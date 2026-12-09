@@ -293,6 +293,11 @@ def parse_gog_achievements(data):
     return out
 
 
+def _notify_achievements(con):
+    from . import live          # import tardif : live dépend de db
+    live.notify(con, "achievements")
+
+
 # ---------- stockage ----------
 def save_gog_achievements(con, gid, achievements):
     con.execute("DELETE FROM gog_achievements WHERE game_id=?", (gid,))
@@ -303,6 +308,7 @@ def save_gog_achievements(con, gid, achievements):
             (gid, a["ach_id"], a["title"], a["description"], a.get("icon", ""),
              int(a.get("hidden") or 0), a["earned_at"]))
     con.commit()
+    _notify_achievements(con)
 
 
 def gog_achievements(con, gid):
@@ -320,6 +326,7 @@ def has_gog(con, gid):
 def forget_gog(con, gid):
     con.execute("DELETE FROM gog_achievements WHERE game_id=?", (gid,))
     con.commit()
+    _notify_achievements(con)
 
 
 # ---------- synchronisation ----------

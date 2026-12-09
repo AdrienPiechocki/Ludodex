@@ -178,43 +178,12 @@ class RetroMixin:
     def _ask_web_export(self):
         """Page Web, comme l'export Web des souhaits : un Worker facultatif. Avec son adresse et son jeton
         (retenus pour les publications suivantes, à chaque début et fin de session), la page affiche le jeu
-        en cours et se met à jour ; adresse vide, la page est statique et Ludodex ne publie plus rien."""
-        url = Gtk.Entry(text=LIVE.live_url(self.con), hexpand=True, placeholder_text="https://….workers.dev")
-        token = Gtk.PasswordEntry(text=LIVE.keystore.read(LIVE.TOKEN), show_peek_icon=True,
-                                  placeholder_text="LIVE_TOKEN")
-        tpl = Gtk.Button(label=tr("Download the Worker template"), halign=Gtk.Align.START, css_classes=["flat"])
-        tpl.connect("clicked", lambda *_: self._save_worker_template(
-            lambda m: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(m)))))
-        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        for w in (url, token, tpl):
-            extra.append(w)
-        dlg = Adw.AlertDialog(heading=tr("Export as a web page"),
-                              body=tr("Optional: with the address and token of a Cloudflare Worker, the page "
-                                      "shows the game being played and refreshes itself, as Ludodex publishes "
-                                      "to it at each start and end of a game session. Anyone with the Worker "
-                                      "address can read what is published. Leave empty for a static page. A "
-                                      "ready-made Worker can be downloaded below."))
-        dlg.set_extra_child(extra)
-        dlg.add_response("cancel", tr("Cancel"))
-        dlg.add_response("export", tr("Export"))
-        dlg.set_response_appearance("export", Adw.ResponseAppearance.SUGGESTED)
-        dlg.set_default_response("export")
-        dlg.set_close_response("cancel")
-
-        def on_resp(_d, resp):
-            if resp != "export":
-                return
-            address = url.get_text().strip()
-            if address and not token.get_text().strip():
-                return self.toasts.add_toast(Adw.Toast.new(tr("Set the Worker address and token first")))
-            try:
-                # adresse vide : page statique, plus aucune publication (le jeton reste, pour plus tard)
-                LIVE.set_config(self.con, address, token.get_text() if address else None)
-            except ValueError:
-                return self.toasts.add_toast(Adw.Toast.new(tr("The Worker address must start with https://")))
-            self._export_retro("html", live_url=LIVE.live_url(self.con))
-        dlg.connect("response", on_resp)
-        dlg.present(self)
+        en cours et se met à jour ; adresse vide, la page est statique et Ludodex ne publie plus la rétrospective."""
+        self._ask_worker_export("live", tr(
+            "Optional: with the address and token of a Cloudflare Worker, the page shows the game being played "
+            "and refreshes itself, as Ludodex publishes to it at each start and end of a game session. Anyone "
+            "with the Worker address can read what is published. Leave empty for a static page. A ready-made "
+            "Worker can be downloaded below."), lambda address: self._export_retro("html", live_url=address))
 
     def _retro_kinds(self):
         """Périodes affichées, dans l'ordre : celles qui sont activées (toutes par défaut)."""

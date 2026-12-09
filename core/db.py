@@ -139,6 +139,8 @@ def set_setting(con, key, value):
     con.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (key, value))
     con.commit()
+    from . import live                     # import tardif : live dépend de ce module
+    live.setting_changed(con, key)         # pages Web « en direct » (succès, bibliothèque)
 
 
 # ---------- notes (plusieurs par jeu : table game_notes) ----------

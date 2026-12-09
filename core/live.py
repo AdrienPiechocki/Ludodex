@@ -1,14 +1,22 @@
-"""live.py — rétrospective « en direct » : Ludodex publie ses données sur un Worker Cloudflare.
+"""live.py — pages Web « en direct » : Ludodex publie ses données sur un Worker Cloudflare.
 
-Une page de rétrospective exportée avec l'adresse du Worker (`export(..., live_url=…)`) relit
-régulièrement ce que Ludodex y a publié : le jeu en cours et la rétrospective de chaque période.
-Les sessions ne vivent que dans la base locale, d'où ce sens unique : Ludodex écrit (jeton secret),
+Un même Worker (adresse + jeton) sert trois canaux, chacun activé à part, à l'export de la page
+correspondante :
+  - « live » : la rétrospective (le jeu en cours et chaque période), publiée quand une session s'ouvre
+    ou se ferme ;
+  - « library » : la bibliothèque, avec l'état installé / non installé de chaque jeu, publiée après
+    un import ou tout changement de la bibliothèque ;
+  - « achievements » : les succès, publiés quand un succès est obtenu ou que la liste change
+    (remise à zéro, jeu ajouté ou retiré, source activée ou non…).
+Les données ne vivent que dans la base locale, d'où ce sens unique : Ludodex écrit (jeton secret),
 la page lit (sans jeton). Cf. share/workers/ludodex-worker.js (`worker_template`).
 
-La publication a lieu quand une session s'ouvre ou se ferme (`notify`), regroupée sur quelques
-secondes : lancer un jeu ferme la session précédente puis ouvre la nouvelle, un seul envoi suffit.
-Rien n'est envoyé tant que l'adresse et le jeton ne sont pas réglés.
+La publication est regroupée sur quelques secondes (`notify`) : lancer un jeu ferme la session
+précédente puis ouvre la nouvelle, un seul envoi suffit. Pour la bibliothèque et les succès, rien
+n'est envoyé si le contenu n'a pas changé depuis le dernier envoi. Rien n'est envoyé tant que
+l'adresse et le jeton ne sont pas réglés, ni pour un canal dont l'export n'a pas choisi le Worker.
 """
+import hashlib
 import json
 import threading
 import time
@@ -23,8 +31,12 @@ TOKEN = "live_token"              # nom keystore : le jeton reste hors de la bas
 DEBOUNCE_SEC = 3
 TIMEOUT_SEC = 15
 
+CHANNELS = ("live", "library", "achievements")
+_FLAG = {"live": "live_retro", "library": "live_library", "achievements": "live_achievements"}
+
 _lock = threading.Lock()
-_timer = None
+_timers = {}                      # canal → minuteur en attente
+_digests = {}                     # canal → empreinte du dernier contenu envoyé (library, achievements)
 last_error = ""                   # dernière erreur d'envoi ('' si le dernier envoi a réussi)
 
 
@@ -59,6 +71,24 @@ def set_config(con, url, token=None):
         keystore.write(TOKEN, token)
 
 
+def enabled(con, channel="live"):
+    """Ludodex publie-t-il ce canal ? Le Worker doit être réglé ; la rétrospective publie dès lors (sauf
+    refus explicite à son export), la bibliothèque et les succès seulement si leur export l'a choisi."""
+    if not configured(con):
+        return False
+    flag = get_setting(con, _FLAG[channel])
+    return flag != "0" if channel == "live" else flag == "1"
+
+
+def set_channel(con, channel, url, token=None):
+    """Réglage fait à l'export d'une page : adresse non vide → le canal publie (adresse et jeton, communs aux
+    trois canaux, sont retenus) ; vide → page statique, ce canal ne publie plus, les autres ne changent pas."""
+    url = (url or "").strip().rstrip("/")
+    if url:
+        set_config(con, url, token)
+    set_setting(con, _FLAG[channel], "1" if url else "0")
+
+
 def now_playing(con):
     """Jeu de la session ouverte (la plus récente), ou None."""
     from .export import _cover_uri          # import tardif : export tire GTK/Pillow au besoin
@@ -79,28 +109,56 @@ def payload(con, now=None):
             "retro": {k: E.render_body(E.collect(con, k, now=now)) for k in E.KINDS}}
 
 
-def push(con, fetch=None):
-    """Envoie `payload` au Worker (PUT /live). Lève OSError/HTTPError en cas d'échec."""
-    body = json.dumps(payload(con), ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(live_url(con) + "/live", data=body, method="PUT", headers={
+def payload_for(con, channel="live"):
+    """Contenu publié sur un canal. Bibliothèque et succès : les mêmes données que la page, sans jaquettes
+    (celles de la page exportée sont gardées ; un jeu arrivé depuis n'en a pas)."""
+    if channel == "library":
+        from . import library_share as LS
+        d = LS.page_data(con, covers=False)
+        return {"updated": d["exported"], "collections": d["collections"], "games": d["games"]}
+    if channel == "achievements":
+        from . import achievements_web as AW
+        d = AW.page_data(con, covers=False)
+        return {"updated": d["exported"], "sources": d["sources"], "games": d["games"]}
+    return payload(con)
+
+
+def _digest(data):
+    body = {k: v for k, v in data.items() if k != "updated"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def push(con, fetch=None, channel="live", force=True):
+    """Envoie le contenu d'un canal au Worker (PUT /<canal>). Lève OSError/HTTPError en cas d'échec.
+    Sans `force`, un contenu identique au dernier envoyé n'est pas renvoyé (None)."""
+    data = payload_for(con, channel)
+    dig = _digest(data) if channel != "live" else None
+    if not force and dig is not None and _digests.get(channel) == dig:
+        return None
+    body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(live_url(con) + "/" + channel, data=body, method="PUT", headers={
         "Content-Type": "application/json", "Authorization": "Bearer " + keystore.read(TOKEN),
         "User-Agent": "Ludodex"})
     if fetch is not None:
-        return fetch(req)
-    with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as r:
-        return r.status
+        res = fetch(req)
+    else:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as r:
+            res = r.status
+    if dig is not None:
+        _digests[channel] = dig
+    return res
 
 
-def _run():
-    global _timer, last_error
+def _run(channel="live"):
+    global last_error
     with _lock:
-        _timer = None
+        _timers.pop(channel, None)
     from .db import db
     try:
         con = db()
         try:
-            if configured(con):
-                push(con)
+            if enabled(con, channel):
+                push(con, channel=channel, force=False)
                 last_error = ""
         finally:
             con.close()
@@ -110,20 +168,35 @@ def _run():
         last_error = str(e)
 
 
-def notify(con):
-    """Une session vient de s'ouvrir ou de se fermer : publication dans quelques secondes.
+_ACH_KEYS = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_enabled", "steam_enabled", "gog_enabled",
+             "ach_show_hidden")
+_LIB_KEYS = ("import_off",)
+
+
+def setting_changed(con, key):
+    """Appelé à chaque réglage écrit : ceux qui changent ce que montrent les succès (suivi d'un jeu, lien RA,
+    source activée, succès cachés) ou la bibliothèque (plateforme importée ou non) relancent la publication."""
+    if key.startswith(_ACH_KEYS):
+        notify(con, "achievements")
+    elif key in _LIB_KEYS:
+        notify(con, "library")
+
+
+def notify(con, channel="live"):
+    """Un canal a changé (session ouverte ou fermée, import, succès…) : publication dans quelques secondes.
 
     Le fil n'est pas un démon : quitter l'application ou la commande juste après attend la fin de
-    l'envoi (borné par TIMEOUT_SEC), sinon la fin de session ne serait jamais publiée."""
-    global _timer
+    l'envoi (borné par TIMEOUT_SEC), sinon la dernière modification ne serait jamais publiée."""
     try:
-        if not configured(con):
+        if not enabled(con, channel):
             return
     except Exception:
         return
     with _lock:
-        if _timer is not None:
-            _timer.cancel()
-        _timer = threading.Timer(DEBOUNCE_SEC, _run)
-        _timer.daemon = False
-        _timer.start()
+        old = _timers.get(channel)
+        if old is not None:
+            old.cancel()
+        timer = threading.Timer(DEBOUNCE_SEC, _run, (channel,))
+        timer.daemon = False
+        _timers[channel] = timer
+        timer.start()

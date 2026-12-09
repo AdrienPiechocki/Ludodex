@@ -16,6 +16,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 
 import picker as P
 from core import community
+from core import live as LIVE
 from overlay.data import icon_url as ACH_ICON_URL          # URL Steam / GOG, ou badge RetroAchievements
 from overlay.rewind import cached_icon as ACH_ICON_CACHE   # cache d'icônes partagé avec l'overlay
 from i18n import tr
@@ -422,8 +423,16 @@ class AchievementsMixin:
             self._ach_filling = False
 
     def _export_achievements_web(self):
-        """Page Web autonome des succès de tous les jeux suivis ; préparée hors du fil principal
-        (connexion à part : jaquettes à réduire, une par jeu)."""
+        """Page Web autonome des succès de tous les jeux suivis, facultativement « en direct » via un Worker :
+        Ludodex y publie les succès à chaque succès obtenu ou changement de la liste."""
+        self._ask_worker_export("achievements", tr(
+            "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as "
+            "Ludodex publishes your achievements to it whenever one is unlocked or the list changes (reset, "
+            "game added…). Anyone with the Worker address can read what is published. Leave empty for a static "
+            "page. A ready-made Worker can be downloaded below."), self._export_achievements_file)
+
+    def _export_achievements_file(self, live_url=""):
+        """Préparée hors du fil principal (connexion à part : jaquettes à réduire, une par jeu)."""
         dlg = Gtk.FileDialog(title=tr("Export"), initial_name=f"{tr('Achievements').lower()}.html")
 
         def chosen(d, res):
@@ -438,12 +447,17 @@ class AchievementsMixin:
                 try:
                     con = P.db()
                     try:
-                        html = achievements_web.achievements_html(con)
+                        html = achievements_web.achievements_html(con, live_url=live_url)
+                        with open(path, "w", encoding="utf-8") as f:
+                            f.write(html)
+                        msg = tr("Exported: {path}", path=path)
+                        if live_url:             # la page relit tout de suite des données à jour
+                            try:
+                                LIVE.push(con, channel="achievements")
+                            except Exception as e:
+                                msg += " — " + tr("publishing failed: {e}", e=e)
                     finally:
                         con.close()
-                    with open(path, "w", encoding="utf-8") as f:
-                        f.write(html)
-                    msg = tr("Exported: {path}", path=path)
                 except Exception as e:
                     msg = tr("Failed: {e}", e=e)
                 GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(msg))) and False)

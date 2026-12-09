@@ -117,6 +117,7 @@ def page_data(con, now=None, covers=True):
     for g in rows:
         pt = pts.get(g["id"], g["playtime_min"])
         games.append({
+            "id": g["id"], "installed": bool(g["installed"]),
             "name": g["name"], "source": SOURCE_LABELS.get(g["source"], g["source"]),
             "status": g["status"], "statusLabel": status_label(g["status"]),
             "playtime": pt, "playtimeLabel": fmt_minutes(pt) if pt else "",
@@ -125,9 +126,10 @@ def page_data(con, now=None, covers=True):
     labels = ("Library", "Search games…", "Sort", "Name", "Play time", "Last played", "All statuses",
               "All games", "Collections", "{n} game(s)", "{shown} of {total} game(s)", "Ludodex code",
               "Paste this code in Ludodex (Library → Share → Compare) to see the games you have in common.",
-              "Copy", "Copied", "Last played: {date}",
+              "Copy", "Copied", "Last played: {date}", "Installed", "Not installed", "All",
+              "Updated {date}",
               "Click: only this collection · Shift+click: exclude it · Right click: add / remove it")
-    return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con),
+    return {"exported": int(now or time.time()), "lang": get_lang(), "code": make_code(con), "live": "",
             "labels": {k: tr(k) for k in labels}, "collections": cols, "games": games}
 
 
@@ -136,9 +138,14 @@ def _json_for_script(obj):
             .replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
-def library_html(con, now=None, covers=True):
-    """Page HTML autonome de la bibliothèque (jaquettes embarquées), avec son code Ludodex."""
+def library_html(con, now=None, covers=True, live_url=""):
+    """Page HTML autonome de la bibliothèque (jaquettes embarquées), avec son code Ludodex.
+
+    `live_url` (adresse du Worker, cf. core/live.py) : la page relit régulièrement la bibliothèque que Ludodex
+    y publie — jeux installés ou non, jeux ajoutés ou retirés — et se met à jour sans être réexportée."""
     data = page_data(con, now, covers)
+    if live_url:
+        data["live"] = live_url.rstrip("/") + "/library"
     return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", tr("Library"))
             .replace("__DATA__", _json_for_script(data)))
 
@@ -196,6 +203,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
            background: var(--line); }
   .name { font-weight: 600; font-size: .9em; margin-top: 6px; overflow: hidden; text-overflow: ellipsis;
           white-space: nowrap; }
+  .game.off .cover { filter: grayscale(1); opacity: .55; }
   .meta { color: var(--dim); font-size: .78em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -207,6 +215,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <input type="search" id="q">
     <select id="sort"></select>
     <select id="statusf"></select>
+    <select id="instf"></select>
   </div>
   <details><summary id="codeh"></summary><p id="codehelp"></p>
     <textarea id="code" readonly></textarea> <button id="copy"></button></details>
@@ -235,7 +244,9 @@ $("sort").title = t("Sort");
 for (const [k, l] of [["name", "Name"], ["playtime", "Play time"], ["last", "Last played"]]) $("sort").add(new Option(t(l), k));
 const statuses = new Map(D.games.map(g => [g.status, g.statusLabel]));
 fill($("statusf"), t("All statuses"), [...statuses].sort((a, b) => a[1].localeCompare(b[1], D.lang)));
-const colName = new Map(D.collections.map(c => [c.id, c.name]));
+const instOpts = [["", "All"], ["1", "Installed"], ["0", "Not installed"]];
+for (const [v, l] of instOpts) $("instf").add(new Option(t(l), v));
+let colName = new Map(D.collections.map(c => [c.id, c.name]));
 // Même comportement que la barre latérale de Ludodex : clic = isoler, Maj+clic = exclure,
 // clic droit = ajouter / retirer de la sélection ; « Tous les jeux » réinitialise.
 let selected = new Set(), excluded = new Set();
@@ -252,6 +263,7 @@ function buildNav() {
     rows.set(cid, r);
     return r;
   };
+  rows.clear();
   const kids = [el("h2", { textContent: t("Collections") }), row(null, t("All games"), D.games.length)];
   let prev = "fav";
   for (const c of D.collections) {
@@ -261,6 +273,7 @@ function buildNav() {
   }
   nav.replaceChildren(...kids);
   nav.hidden = !D.collections.length;
+  highlight();
 }
 function click(cid, how) {
   if (cid === null) { selected = new Set(); excluded = new Set(); }
@@ -289,9 +302,10 @@ $("copy").onclick = async () => {
 };
 const when = s => s ? new Date(s * 1000).toLocaleDateString(D.lang) : "";
 function render() {
-  const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value;
+  const q = $("q").value.trim().toLocaleLowerCase(), st = $("statusf").value, inst = $("instf").value;
   highlight();
   const games = D.games.filter(g => (!q || g.name.toLocaleLowerCase().includes(q)) && (!st || g.status === st)
+                                    && (!inst || g.installed === (inst === "1"))
                                     && (!selected.size || g.cols.some(id => selected.has(id)))
                                     && !g.cols.some(id => excluded.has(id)));
   const byName = (a, b) => a.name.localeCompare(b.name, D.lang, { sensitivity: "base" });
@@ -301,16 +315,44 @@ function render() {
   $("list").replaceChildren(...games.map(g => {
     const cover = g.cover ? el("img", { className: "cover", src: g.cover, alt: "", loading: "lazy" })
                           : el("div", { className: "cover" });
-    const meta = [g.source, g.statusLabel, g.playtimeLabel].filter(Boolean).join(" · ");
+    const meta = [g.source, g.installed ? "" : t("Not installed"), g.statusLabel, g.playtimeLabel].filter(Boolean).join(" · ");
     const cols = g.cols.map(id => colName.get(id)).filter(Boolean).join(", ");
     const tip = [g.name, meta, cols, g.last ? t("Last played: {date}", { date: when(g.last) }) : ""].filter(Boolean).join("\n");
-    return el("div", { className: "game", title: tip }, cover, el("div", { className: "name", textContent: g.name }),
+    return el("div", { className: "game" + (g.installed ? "" : " off"), title: tip }, cover, el("div", { className: "name", textContent: g.name }),
               el("div", { className: "meta", textContent: meta }));
   }));
-  $("count").textContent = games.length === D.games.length ? t("{n} game(s)", { n: D.games.length })
-    : t("{shown} of {total} game(s)", { shown: games.length, total: D.games.length });
+  $("count").textContent = (D.live ? t("Updated {date}", { date: new Date(D.exported * 1000).toLocaleString(D.lang) }) + " — " : "")
+    + (games.length === D.games.length ? t("{n} game(s)", { n: D.games.length })
+    : t("{shown} of {total} game(s)", { shown: games.length, total: D.games.length }));
 }
-for (const id of ["q", "sort", "statusf"]) $(id).addEventListener("input", render);
+for (const id of ["q", "sort", "statusf", "instf"]) $(id).addEventListener("input", render);
+
+// Version « en direct » (Worker) : Ludodex y publie la bibliothèque à chaque import ou changement. Les jaquettes
+// de la page sont gardées ; un jeu arrivé depuis l'export n'en a pas.
+function applyLive(L) {
+  if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported)) return;
+  const covers = new Map(D.games.map(g => [g.id, g.cover]));
+  D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "" }));
+  D.collections = L.collections || [];
+  D.exported = L.updated;
+  colName = new Map(D.collections.map(c => [c.id, c.name]));
+  const ids = new Set(D.collections.map(c => c.id));
+  selected = new Set([...selected].filter(i => ids.has(i)));
+  excluded = new Set([...excluded].filter(i => ids.has(i)));
+  buildNav();
+  render();
+}
+async function pull() {
+  try {
+    const r = await fetch(D.live, { cache: "no-store", credentials: "omit" });
+    if (r.ok) applyLive(await r.json());
+  } catch (_) { /* hors ligne ou Worker injoignable : la page garde son contenu */ }
+}
+if (D.live) {
+  pull();
+  setInterval(() => { if (!document.hidden) pull(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+}
 const hh = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
 addEventListener("resize", hh);
 hh();

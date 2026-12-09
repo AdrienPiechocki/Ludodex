@@ -569,6 +569,7 @@ class LibraryMixin:
                 self.lib_flow.select_child(tile)
         self._apply_filter()
         self._refresh_collections()
+        LIVE.notify(self.con, "library")     # page Web « en direct » : import, installation, masquage… (sans effet si rien n'a changé)
         GLib.idle_add(self._load_covers_step, self._lib_gen, priority=GLib.PRIORITY_LOW)
 
         def restore():

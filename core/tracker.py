@@ -137,7 +137,13 @@ def reset(con, gid):
         con.execute("UPDATE tracker_logs SET yaml=? WHERE game_id=? AND log_path=?",
                     (fp, gid, str(log_path)))
     con.commit()
+    _notify_live(con)
     return n
+
+
+def _notify_live(con):
+    from . import live          # import tardif : live dépend de db
+    live.notify(con, "achievements")
 
 
 def tracked_games(con):
@@ -531,6 +537,8 @@ def scan(con, gid, now=None):
             start = row["offset"]
         f.seek(start)
         data = f.read(max(0, size - start))  # jamais au-delà de la taille mémorisée
+    before = {r["ach_id"]: (r["count"], r["unlocked_at"], r["state"]) for r in con.execute(
+        "SELECT ach_id, count, unlocked_at, state FROM achievements WHERE game_id=?", (gid,))}
     if changed:
         # On recompte tout avec les nouvelles définitions : conserver l'état
         # additionnerait aux compteurs déjà posés.
@@ -565,6 +573,10 @@ def scan(con, gid, now=None):
         "prefix=excluded.prefix, yaml=excluded.yaml",
         (gid, str(log_path), size, size, prefix, fp))
     con.commit()
+    after = {r["ach_id"]: (r["count"], r["unlocked_at"], r["state"]) for r in con.execute(
+        "SELECT ach_id, count, unlocked_at, state FROM achievements WHERE game_id=?", (gid,))}
+    if after != before:                  # succès obtenu ou progression : la page en direct suit
+        _notify_live(con)
 
     return _state_list(defs, states)
 

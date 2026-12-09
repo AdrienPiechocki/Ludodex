@@ -6,21 +6,28 @@
 //      Steam et GOG refusent les requêtes venues d'une autre page (CORS) ; ce proxy ne relaie QUE leurs
 //      adresses de prix, en GET, sans cookies. Adresse à donner à l'export : https://<worker>/?url={url}
 //
-//   2. Rétrospective en direct (export Web de la rétrospective) : GET /live, PUT /live
-//      Ludodex publie (PUT, jeton secret) le jeu en cours et la rétrospective de chaque période ; la page
-//      exportée les relit (GET, public). Nécessite un espace KV lié sous le nom LIVE et un secret LIVE_TOKEN.
-//      ⚠ Ce que Ludodex publie (jeu en cours, temps de jeu) est lisible par quiconque connaît l'adresse.
+//   2. Pages « en direct » (exports Web de la rétrospective, de la bibliothèque et des succès) :
+//      GET /live, /library, /achievements et PUT sur les mêmes adresses.
+//      Ludodex publie (PUT, jeton secret) : le jeu en cours et la rétrospective (/live), la bibliothèque avec
+//      l'état installé ou non de chaque jeu (/library), les succès (/achievements) ; la page exportée relit
+//      (GET, public). Chaque page n'est « en direct » que si son export a choisi le Worker : les trois sont
+//      indépendantes. Nécessite un espace KV lié sous le nom LIVE et un secret LIVE_TOKEN.
+//      ⚠ Ce que Ludodex publie (jeu en cours, temps de jeu, noms de jeux, succès) est lisible par
+//      quiconque connaît l'adresse du Worker.
 //
 // Déploiement (gratuit) : https://dash.cloudflare.com → Workers & Pages → Create → Worker, coller ce fichier,
 // Deploy. Pour la rétrospective en plus : Storage & Databases → KV → créer un espace ; dans le Worker,
 // Settings → Bindings → KV namespace, nom de variable LIVE ; Settings → Variables and Secrets → secret
-// LIVE_TOKEN (une longue chaîne aléatoire, à recopier dans Ludodex : Rétrospective → Exporter → Page Web).
+// LIVE_TOKEN (une longue chaîne aléatoire, à recopier dans Ludodex, à l'export Web de la rétrospective, de la
+// bibliothèque ou des succès : le même Worker et le même jeton servent aux trois).
 const ALLOWED = [
   /^https:\/\/store\.steampowered\.com\/api\/appdetails\?/,
   /^https:\/\/api\.gog\.com\/products\/\d+\/prices\?/,
 ];
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const MAX_LIVE_BYTES = 5 * 1024 * 1024;
+// canal (chemin) → valeur renvoyée tant que Ludodex n'a rien publié
+const CHANNELS = { "/live": '{"now":null,"retro":{}}', "/library": "null", "/achievements": "null" };
 
 function reply(body, status = 200, type = "text/plain; charset=utf-8", extra = {}) {
   return new Response(body, { status, headers: { ...CORS, "Content-Type": type, ...extra } });
@@ -34,11 +41,12 @@ function sameSecret(a, b) {
   return diff === 0;
 }
 
-async function live(request, env) {
+async function live(request, env, path) {
   if (!env.LIVE) return reply("KV namespace LIVE not bound", 501);
+  const key = path.slice(1);               // « live », « library » ou « achievements »
   if (request.method === "GET") {
-    const v = await env.LIVE.get("live");
-    return reply(v || '{"now":null,"retro":{}}', 200, "application/json; charset=utf-8",
+    const v = await env.LIVE.get(key);
+    return reply(v || CHANNELS[path], 200, "application/json; charset=utf-8",
                  { "Cache-Control": "no-store" });
   }
   if (request.method === "PUT") {
@@ -47,7 +55,7 @@ async function live(request, env) {
     const text = await request.text();
     if (text.length > MAX_LIVE_BYTES) return reply("Too large", 413);
     try { JSON.parse(text); } catch (_) { return reply("Invalid JSON", 400); }
-    await env.LIVE.put("live", text);
+    await env.LIVE.put(key, text);
     return reply("OK");
   }
   return reply("Method not allowed", 405);
@@ -67,6 +75,6 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const path = new URL(request.url).pathname;
-    return path === "/live" ? live(request, env) : proxy(request);
+    return path in CHANNELS ? live(request, env, path) : proxy(request);
   },
 };

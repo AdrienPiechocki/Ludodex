@@ -198,6 +198,7 @@ def unlink(con, gid):
     set_setting(con, f"ra_title_{gid}", "")
     con.execute("DELETE FROM ra_achievements WHERE game_id=?", (gid,))
     con.commit()
+    _notify_achievements(con)
 
 
 def linked(con, gid):
@@ -216,6 +217,11 @@ def ra_linked_games(con):
     return out
 
 
+def _notify_achievements(con):
+    from . import live          # import tardif : live dépend de db
+    live.notify(con, "achievements")
+
+
 # ---------- stockage des succès ----------
 def save_ra_achievements(con, gid, achievements):
     con.execute("DELETE FROM ra_achievements WHERE game_id=?", (gid,))
@@ -225,6 +231,7 @@ def save_ra_achievements(con, gid, achievements):
             "(game_id, ach_id, title, description, points, badge, earned_at) VALUES (?,?,?,?,?,?,?)",
             (gid, a["ach_id"], a["title"], a["description"], a["points"], a["badge"], a["earned_at"]))
     con.commit()
+    _notify_achievements(con)
 
 
 def ra_achievements(con, gid):

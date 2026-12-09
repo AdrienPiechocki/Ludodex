@@ -493,6 +493,11 @@ def parse_steam_compte(data):
     return out
 
 
+def _notify_achievements(con):
+    from . import live          # import tardif : live dépend de db
+    live.notify(con, "achievements")
+
+
 # ---------- stockage des succès ----------
 def save_steam_achievements(con, gid, achievements):
     con.execute("DELETE FROM steam_achievements WHERE game_id=?", (gid,))
@@ -503,6 +508,7 @@ def save_steam_achievements(con, gid, achievements):
             (gid, a["ach_id"], a["title"], a["description"], a.get("icon", ""),
              int(a.get("hidden") or 0), a["earned_at"]))
     con.commit()
+    _notify_achievements(con)
 
 
 def steam_achievements(con, gid):
@@ -528,6 +534,7 @@ def forget_steam(con, gid):
     laissées en place réapparaîtraient au moindre ré-synchro."""
     con.execute("DELETE FROM steam_achievements WHERE game_id=?", (gid,))
     con.commit()
+    _notify_achievements(con)
 
 
 # ---------- synchronisation ----------
