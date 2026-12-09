@@ -488,11 +488,13 @@ class LibraryMixin:
         elif not g["installed"]:
             cover.add_css_class("dim-tile")
 
+        fav_on = P.auto_collection_enabled(self.con, "favorite")   # désactivée : pas d'étoile
+
         def on_hover(ctrl, _p):
             hovered = ctrl.get_property("contains-pointer")
             bar.set_visible(hovered and pic.get_visible())  # le nom n'est utile que sur une vraie couverture
             play.set_visible(hovered and bool(g["installed"]))
-            star.set_visible(hovered)
+            star.set_visible(hovered and fav_on)
         motion = Gtk.EventControllerMotion()
         motion.connect("notify::contains-pointer", on_hover)
         cover.add_controller(motion)
@@ -1768,7 +1770,10 @@ class LibraryMixin:
 
     def _on_auto_collection(self, row, _p, source):
         P.set_auto_collection_enabled(self.con, source, row.get_active())
-        self._refresh_collections()
+        if source == "favorite":
+            self._build_lib()          # les étoiles des tuiles apparaissent / disparaissent
+        else:
+            self._refresh_collections()
 
     def _on_import_source(self, row, _p, source):
         """Une plateforme désactivée disparaît partout (rien n'est supprimé) ; réactiver la restaure."""
