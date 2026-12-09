@@ -401,6 +401,10 @@ def test_epic_unreleased_game_is_not_free():
     dated = W.parse_epic_offer({**EPIC_OFFER, "releaseDate": "2098-06-01T00:00:00.000Z",
                                 "price": {"totalPrice": free}}, "EUR")
     assert dated[2] == -1 and dated[6] > 0                       # vraie date future : pas gratuit non plus
+    paid = {"discountPrice": 1999, "originalPrice": 1999, "currencyCode": "EUR"}
+    fake = W.parse_epic_offer({**EPIC_OFFER, "releaseDate": "2098-06-01T00:00:00.000Z",
+                               "price": {"totalPrice": paid}}, "EUR")
+    assert fake[2:6] == (-1, -1, 0, "")                          # prix factice non nul : masqué aussi
     out = W.parse_epic_offer({**EPIC_OFFER, "price": {"totalPrice": free}}, "EUR")
     assert out[2] == 0                                           # déjà sorti et gratuit : « Gratuit »
 
