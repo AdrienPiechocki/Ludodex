@@ -220,6 +220,7 @@ class SettingsMixin:
         self.cover_row = Adw.ActionRow(title=tr("Covers"), subtitle=self._covers_summary())
         self.cover_btn = Gtk.Button(label=tr("Fetch"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         self.cover_btn.connect("clicked", self._on_covers)
+        self.cover_btn.set_sensitive(not getattr(self, "_covering", False))   # récupération encore en cours
         self.cover_row.add_suffix(self.cover_btn)
         group.add(self.cover_row)
         page.add(group)
@@ -246,6 +247,7 @@ class SettingsMixin:
         self.hltb_row = Adw.ActionRow(title=tr("Durations"), subtitle=self._hltb_summary())
         self.hltb_btn = Gtk.Button(label=tr("Fetch"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         self.hltb_btn.connect("clicked", self._on_hltb)
+        self.hltb_btn.set_sensitive(not getattr(self, "_hltbing", False))
         self.hltb_row.add_suffix(self.hltb_btn)
         hl_group.add(self.hltb_row)
         page.add(hl_group)
@@ -425,8 +427,16 @@ class SettingsMixin:
     def _hltb_summary(self):
         have, total = self.con.execute(
             f"SELECT COALESCE(SUM(hltb_main > 0 OR hltb_extra > 0 OR hltb_complete > 0), 0), COUNT(*) "
-            f"FROM games {self._lib_where()}").fetchone()
+            f"FROM games {self._fetch_where()}").fetchone()
+        if getattr(self, "_hltbing", False):
+            return tr("Fetching…")
         return tr("{have}/{total} games have durations", have=have, total=total)
+
+    def _fetch_where(self):
+        """Les jeux visés par les récupérations (jaquettes, durées) : TOUTE la bibliothèque, installée ou non,
+        masquée ou non — pas le filtre d'affichage de la grille. Seules les plateformes désactivées sont exclues."""
+        cond = P.source_cond(self.con)
+        return "WHERE removed=0" + (f" AND {cond}" if cond else "")
 
     def _on_hltb(self, _btn):
         if getattr(self, "_hltbing", False):
@@ -757,11 +767,13 @@ class SettingsMixin:
 
     # ---------- réglages : SteamGridDB ----------
     def _covers_summary(self):
-        # Même filtre que la grille : le compte suit les jeux réellement affichés
-        # (masqués, non installés et plateformes désactivées compris).
+        # Toute la bibliothèque, comme la récupération (voir `_fetch_where`) : le compte ne dépend pas des
+        # filtres « non installés / masqués » de la grille.
         have, total = self.con.execute(
             f"SELECT COALESCE(SUM(cover_path != '' OR custom_cover != ''), 0), COUNT(*) "
-            f"FROM games {self._lib_where()}").fetchone()
+            f"FROM games {self._fetch_where()}").fetchone()
+        if getattr(self, "_covering", False):
+            return tr("Fetching…")
         return tr("{have}/{total} games have a cover", have=have, total=total)
 
     def _refresh_covers_summary(self):
