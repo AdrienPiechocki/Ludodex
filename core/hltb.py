@@ -238,11 +238,12 @@ def fetch_hltb(con, g, http=None):
     return True
 
 
-def fetch_missing(con, limit=30, delay=1.5, progress=None, retry=False, http=None):
+def fetch_missing(con, limit=30, delay=1.5, progress=None, retry=False, http=None, on_step=None):
     """Durées des jeux jamais interrogés — TOUS les jeux, installés ou non, masqués ou non — (et des introuvables après 30 jours). Renvoie le nombre trouvé.
 
     `retry` retente aussi les introuvables récents. Hors ligne, bloqué ou limité : on s'arrête
-    sur-le-champ — insister ferait bannir l'adresse, et le reste attendra la prochaine fois."""
+    sur-le-champ — insister ferait bannir l'adresse, et le reste attendra la prochaine fois.
+    `limit` négatif : tous les jeux à interroger. `on_step(i, total)` : avancement, avant chaque jeu."""
     where = "(hltb_fetched=0 OR (hltb_id=0 AND hltb_fetched < ?))"
     cutoff = int(time.time()) + 1 if retry else int(time.time()) - RETRY_AFTER
     cond = source_cond(con)
@@ -253,6 +254,8 @@ def fetch_missing(con, limit=30, delay=1.5, progress=None, retry=False, http=Non
                        "last_played DESC LIMIT ?", (cutoff, limit)).fetchall()
     done = 0
     for i, g in enumerate(rows):
+        if on_step:
+            on_step(i, len(rows))
         try:
             ok = fetch_hltb(con, g, http)
         except (HltbError, *NETWORK_ERRORS) as e:

@@ -142,3 +142,14 @@ def test_manual_and_remaining(con):
     assert hltb.remaining_minutes(g, 100) == 50 and hltb.remaining_minutes(g, 999) == 0
     assert hltb.fmt_hours(150) == "2.5 h" and hltb.fmt_hours(40) == "40 min" and hltb.fmt_hours(120) == "2 h"
     assert hltb.remaining_minutes(_game(con, "Z", ext="z"), 5) is None
+
+
+def test_unlimited_fetch_covers_every_game_and_reports_steps(con):
+    names = [f"Game {i}" for i in range(5)]
+    for i, n in enumerate(names):
+        _game(con, n, ext=f"g{i}")
+    steps = []
+    hltb.fetch_missing(con, limit=-1, delay=0, http=FakeHLTB([R(i, n) for i, n in enumerate(names)]),
+                       on_step=lambda i, total: steps.append((i, total)))
+    assert steps == [(i, 5) for i in range(5)]                       # limit < 0 : tous, pas un lot
+    assert con.execute("SELECT COUNT(*) FROM games WHERE hltb_fetched=0").fetchone()[0] == 0

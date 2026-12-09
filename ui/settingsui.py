@@ -429,7 +429,7 @@ class SettingsMixin:
             f"SELECT COALESCE(SUM(hltb_main > 0 OR hltb_extra > 0 OR hltb_complete > 0), 0), COUNT(*) "
             f"FROM games {self._fetch_where()}").fetchone()
         if getattr(self, "_hltbing", False):
-            return tr("Fetching…")
+            return tr("Fetching…") + getattr(self, "_hltb_step", "")
         return tr("{have}/{total} games have durations", have=have, total=total)
 
     def _fetch_where(self):
@@ -442,15 +442,22 @@ class SettingsMixin:
         if getattr(self, "_hltbing", False):
             return self._toast_settings(tr("Already fetching"))
         self._hltbing = True
+        self._hltb_step = ""
         self.hltb_btn.set_sensitive(False)
         self.hltb_row.set_subtitle(tr("Fetching…"))
         errors = []
+
+        def step(i, total):
+            self._hltb_step = f" ({i + 1}/{total})"
+            GLib.idle_add(lambda: self.hltb_row.set_subtitle(self._hltb_summary()) and False)
 
         def work():
             n = 0
             try:
                 con = P.db()
-                n = H.fetch_missing(con, limit=60, retry=True,
+                # TOUS les jeux d'une traite (comme les jaquettes) : 60 par clic laissait l'essentiel de la
+                # bibliothèque sans durées. Une requête toutes les 1,5 s, l'avancement s'affiche dans la ligne.
+                n = H.fetch_missing(con, limit=-1, retry=True, on_step=step,
                                     progress=lambda m: errors.append(m.lstrip("! ")) if m.startswith("!") else None)
                 con.close()
             except Exception as e:
