@@ -32,8 +32,13 @@ class SpeedrunMixin:
         self.sr_only = Gtk.ToggleButton(icon_name=ICON, active=bool(SR.games_with_runs(self.con)),
                                         tooltip_text=tr("Only games with splits"), valign=Gtk.Align.CENTER)
         self.sr_only.connect("toggled", lambda *_: self._fill_sr_games())
+        self.sr_installed = Gtk.ToggleButton(icon_name="drive-harddisk-symbolic",
+                                             active=P.get_setting(self.con, "speedrun_only_installed") == "1",
+                                             tooltip_text=tr("Only installed games"), valign=Gtk.Align.CENTER)
+        self.sr_installed.connect("toggled", self._on_sr_installed_toggled)
         head = Gtk.Box(spacing=6, margin_top=8, margin_bottom=6, margin_start=12, margin_end=6)
         head.append(Gtk.Label(label=tr("Speedrun"), xalign=0, hexpand=True, css_classes=["heading"]))
+        head.append(self.sr_installed)
         head.append(self.sr_only)
         self.sr_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, css_classes=["navigation-sidebar"])
         self.sr_list.connect("row-selected", self._on_sr_game)
@@ -65,11 +70,18 @@ class SpeedrunMixin:
     def _sr_games(self):
         with_runs = SR.games_with_runs(self.con)
         q = self.sr_search.get_text().strip().casefold()
-        only = self.sr_only.get_active()
-        rows = self.con.execute("SELECT id, name, hidden FROM games ORDER BY name COLLATE NOCASE").fetchall()
+        only, installed = self.sr_only.get_active(), self.sr_installed.get_active()
+        rows = self.con.execute("SELECT id, name, hidden, installed FROM games ORDER BY name COLLATE NOCASE").fetchall()
+        # le jeu affiché reste dans la liste quels que soient les filtres
         return [(g, g["id"] in with_runs) for g in rows
-                if (g["id"] == self.sr_game_id or g["id"] in with_runs or (not only and not g["hidden"]))
+                if (g["id"] == self.sr_game_id
+                    or ((g["id"] in with_runs or (not only and not g["hidden"]))
+                        and (g["installed"] or not installed)))
                 and (not q or q in g["name"].casefold())]
+
+    def _on_sr_installed_toggled(self, btn):
+        P.set_setting(self.con, "speedrun_only_installed", "1" if btn.get_active() else "0")
+        self._fill_sr_games()
 
     def _fill_sr_games(self):
         while (child := self.sr_list.get_first_child()) is not None:
