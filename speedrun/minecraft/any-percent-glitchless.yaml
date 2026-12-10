@@ -6,8 +6,9 @@ game:
 
 # Category and timing rules: https://www.speedrun.com/mc
 # Create a new world: the run starts when you join it, and opening a world again resets it.
-# Official timing ends when you enter the portal leaving the End: nothing is logged then, press the
-# split shortcut. Advancement announcements must stay enabled (they are by default).
+# Bastion and fortress can be done in either order.
+# Official timing ends when you enter the portal leaving the End: the game logs nothing then, press
+# the split shortcut.
 
 name: "Any% Glitchless"
 log_paths:
@@ -22,10 +23,10 @@ reset: 'Starting integrated minecraft server'
 splits:
   - name: "Nether"
     match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[We Need to Go Deeper\]'
-  - name: "Fortress"
-    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[A Terrible Fortress\]'
-  - name: "Blaze rod"
-    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[Into Fire\]'
+  - name: "First structure"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[(?:Those Were the Days|A Terrible Fortress)\]'
+  - name: "Second structure"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[(?:Those Were the Days|A Terrible Fortress)\]'
   - name: "Stronghold"
     match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[Eye Spy\]'
   - name: "The End"

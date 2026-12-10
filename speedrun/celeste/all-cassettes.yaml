@@ -1,0 +1,38 @@
+game:
+  name: "Celeste"
+  steam_appid: 504230
+  version: "1.0"
+  description: "UNTESTED: the mod has never been run in game. speedrun.com All Cassettes: collect the 8 cassettes and complete Core. Follows the file timer."
+  mod: "LudodexSpeedrun-Celeste.zip"
+
+# Category and timing rules: https://www.speedrun.com/celeste
+# Needs Everest; put the zip, still zipped, in Celeste/Mods/.
+# Start a new file: the run starts by itself, and the timer stops outside levels like the
+# file timer, which is the official time.
+
+name: "All Cassettes"
+log_paths:
+  - "{game}/ludodex.log"
+start: 'RUN STARTED'
+reset: 'RUN STARTED'
+pause: 'TIMER PAUSED: '
+resume: 'TIMER RESUMED: '
+splits:
+  - name: "Cassette 1"
+    match: 'CASSETTE COLLECTED: n=1 '
+  - name: "Cassette 2"
+    match: 'CASSETTE COLLECTED: n=2 '
+  - name: "Cassette 3"
+    match: 'CASSETTE COLLECTED: n=3 '
+  - name: "Cassette 4"
+    match: 'CASSETTE COLLECTED: n=4 '
+  - name: "Cassette 5"
+    match: 'CASSETTE COLLECTED: n=5 '
+  - name: "Cassette 6"
+    match: 'CASSETTE COLLECTED: n=6 '
+  - name: "Cassette 7"
+    match: 'CASSETTE COLLECTED: n=7 '
+  - name: "Cassette 8"
+    match: 'CASSETTE COLLECTED: n=8 '
+  - name: "Core"
+    match: 'CHAPTER COMPLETE: area=9 side=A '

@@ -1,0 +1,32 @@
+game:
+  name: "Celeste"
+  steam_appid: 504230
+  version: "1.0"
+  description: "UNTESTED: the mod has never been run in game. speedrun.com All Hearts: collect the 24 hearts. Follows the file timer."
+  mod: "LudodexSpeedrun-Celeste.zip"
+
+# Category and timing rules: https://www.speedrun.com/celeste
+# Needs Everest; put the zip, still zipped, in Celeste/Mods/.
+# Start a new file: the run starts by itself, and the timer stops outside levels like the
+# file timer, which is the official time.
+
+name: "All Hearts"
+log_paths:
+  - "{game}/ludodex.log"
+start: 'RUN STARTED'
+reset: 'RUN STARTED'
+pause: 'TIMER PAUSED: '
+resume: 'TIMER RESUMED: '
+splits:
+  - name: "4 hearts"
+    match: 'HEART COLLECTED: n=4 '
+  - name: "8 hearts"
+    match: 'HEART COLLECTED: n=8 '
+  - name: "12 hearts"
+    match: 'HEART COLLECTED: n=12 '
+  - name: "16 hearts"
+    match: 'HEART COLLECTED: n=16 '
+  - name: "20 hearts"
+    match: 'HEART COLLECTED: n=20 '
+  - name: "24 hearts"
+    match: 'HEART COLLECTED: n=24 '

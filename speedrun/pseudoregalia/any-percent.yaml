@@ -7,7 +7,7 @@ game:
 
 # Category and timing rules: https://www.speedrun.com/pseudoregalia
 # Official timing: from the opening cutscene to the hit that kills the Princess. The logger looks at
-# the game once a second, so the start and the splits can be up to a second late.
+# the game four times a second, so splits are within a quarter of a second.
 # Needs the logger version that writes "NEW GAME" (a fresh save in the dungeon).
 
 name: "Any%"

@@ -1,0 +1,36 @@
+game:
+  name: "Celeste"
+  steam_appid: 504230
+  version: "1.0"
+  description: "UNTESTED: the mod has never been run in game. speedrun.com All Red Berries: collect the 175 red berries and complete Core. Follows the file timer."
+  mod: "LudodexSpeedrun-Celeste.zip"
+
+# Category and timing rules: https://www.speedrun.com/celeste
+# Needs Everest; put the zip, still zipped, in Celeste/Mods/.
+# Start a new file: the run starts by itself, and the timer stops outside levels like the
+# file timer, which is the official time.
+
+name: "All Red Berries"
+log_paths:
+  - "{game}/ludodex.log"
+start: 'RUN STARTED'
+reset: 'RUN STARTED'
+pause: 'TIMER PAUSED: '
+resume: 'TIMER RESUMED: '
+splits:
+  - name: "25 berries"
+    match: 'BERRY COLLECTED: n=25 '
+  - name: "50 berries"
+    match: 'BERRY COLLECTED: n=50 '
+  - name: "75 berries"
+    match: 'BERRY COLLECTED: n=75 '
+  - name: "100 berries"
+    match: 'BERRY COLLECTED: n=100 '
+  - name: "125 berries"
+    match: 'BERRY COLLECTED: n=125 '
+  - name: "150 berries"
+    match: 'BERRY COLLECTED: n=150 '
+  - name: "175 berries"
+    match: 'BERRY COLLECTED: n=175 '
+  - name: "Core"
+    match: 'CHAPTER COMPLETE: area=9 side=A '

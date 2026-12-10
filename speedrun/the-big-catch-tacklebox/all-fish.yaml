@@ -7,13 +7,13 @@ game:
   achievements_pack: the-big-catch-tacklebox    # the mod is the one of the achievements pack
 
 # Category and timing rules: https://www.speedrun.com/bigcatch
-# Starting a new game starts the run (and resets the previous one). The mod looks at the game a few
-# times a second, so times are close but not frame exact.
+# New Game resets the timer, which starts when you gain control (end of the loading), as the rules
+# ask. The mod (1.4.0+) looks at the game ten times a second.
 
 name: "All Fish"
 log_paths:
   - "{game}/BepInEx/ludodex.log"
-start: '^NEW GAME: '
+start: '^SAVE LOADED: playtime=0min fish=0/26'
 reset: '^NEW GAME: '
 splits:
   - name: "1 fish"

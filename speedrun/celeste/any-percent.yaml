@@ -1,0 +1,36 @@
+game:
+  name: "Celeste"
+  steam_appid: 504230
+  version: "1.0"
+  description: "UNTESTED: the mod has never been run in game. speedrun.com Any%: unlock the Epilogue from a new file. Follows the file timer."
+  mod: "LudodexSpeedrun-Celeste.zip"
+
+# Category and timing rules: https://www.speedrun.com/celeste
+# Needs Everest; put the zip, still zipped, in Celeste/Mods/.
+# Start a new file: the run starts by itself, and the timer stops outside levels like the
+# file timer, which is the official time.
+
+name: "Any%"
+log_paths:
+  - "{game}/ludodex.log"
+start: 'RUN STARTED'
+reset: 'RUN STARTED'
+pause: 'TIMER PAUSED: '
+resume: 'TIMER RESUMED: '
+splits:
+  - name: "Prologue"
+    match: 'CHAPTER COMPLETE: area=0 side=A '
+  - name: "Forsaken City"
+    match: 'CHAPTER COMPLETE: area=1 side=A '
+  - name: "Old Site"
+    match: 'CHAPTER COMPLETE: area=2 side=A '
+  - name: "Celestial Resort"
+    match: 'CHAPTER COMPLETE: area=3 side=A '
+  - name: "Golden Ridge"
+    match: 'CHAPTER COMPLETE: area=4 side=A '
+  - name: "Mirror Temple"
+    match: 'CHAPTER COMPLETE: area=5 side=A '
+  - name: "Reflection"
+    match: 'CHAPTER COMPLETE: area=6 side=A '
+  - name: "The Summit"
+    match: 'CHAPTER COMPLETE: area=7 side=A '

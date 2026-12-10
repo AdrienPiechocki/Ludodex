@@ -2,21 +2,21 @@ game:
   name: "OpenMW (Morrowind)"
   aliases: ["Morrowind", "The Elder Scrolls III: Morrowind", "Tamriel Rebuilt"]
   version: "1.0"
-  description: "UNTESTED over a full run. speedrun.com All Main Quests: the 19 official quests, in any order. The end (Azura) is a manual split."
+  description: "UNTESTED over a full run. speedrun.com All Main Quests: the 19 official quests, in any order, ending on Azura."
   mod: "LudodexLogger-OpenMW.zip"
   achievements_pack: openmw    # the mod is the one of the achievements pack
 
 # Category and timing rules: https://www.speedrun.com/morrowind
-# speedrun.com does not allow mods for submitted runs: use this for practice.
-# The timer starts when character creation ends. Press the split shortcut when you walk into Azura.
+# Starts when a new game first lets you move, ends when Azura takes the controls away, as the rules
+# ask. Loads are not removed. speedrun.com does not allow mods for submitted runs: practice only.
 
 name: "All Main Quests"
 log_paths:
   - "~/.config/openmw/openmw.log"
   - "~/.local/share/openmw/openmw.log"
   - "~/.var/app/org.openmw.OpenMW/config/openmw/openmw.log"
-start: 'LUDODEX LOGGER STARTED'
-reset: 'LUDODEX LOGGER STARTED'
+start: 'MOVEMENT GAINED'
+reset: 'LUDODEX NEW GAME'
 splits:
   - name: "Main quest 1"
     match: '(?i)QUEST COMPLETE: (?:a1_1_findspymaster|a1_2_antabolisinformant|a1_4_muzgobinformant|a1_v_vivecinformants|a1_11_zainsubaniinformant|a2_1_meetsulmatuul|a2_2_6thhouse|a2_3_corpruscure|a2_4_milogone|a2_6_incarnate|b5_redoranhort|b6_hlaaluhort|b7_telvannihort|b2_ahemmusasafe|b4_killwarlovers|b3_zainabbride|b1_unifyurshilaku|b8_meetvivec)\b'
@@ -54,6 +54,7 @@ splits:
     match: '(?i)QUEST COMPLETE: (?:a1_1_findspymaster|a1_2_antabolisinformant|a1_4_muzgobinformant|a1_v_vivecinformants|a1_11_zainsubaniinformant|a2_1_meetsulmatuul|a2_2_6thhouse|a2_3_corpruscure|a2_4_milogone|a2_6_incarnate|b5_redoranhort|b6_hlaaluhort|b7_telvannihort|b2_ahemmusasafe|b4_killwarlovers|b3_zainabbride|b1_unifyurshilaku|b8_meetvivec)\b'
   - name: "Main quest 18"
     match: '(?i)QUEST COMPLETE: (?:a1_1_findspymaster|a1_2_antabolisinformant|a1_4_muzgobinformant|a1_v_vivecinformants|a1_11_zainsubaniinformant|a2_1_meetsulmatuul|a2_2_6thhouse|a2_3_corpruscure|a2_4_milogone|a2_6_incarnate|b5_redoranhort|b6_hlaaluhort|b7_telvannihort|b2_ahemmusasafe|b4_killwarlovers|b3_zainabbride|b1_unifyurshilaku|b8_meetvivec)\b'
-  - name: "Citadels of the Sixth House"
-    match: '(?i)QUEST COMPLETE: c3_destroydagoth\b'
+  - name: "Heart destroyed"
+    match: '(?i)QUEST UPDATE: c3_destroydagoth \| stage=20\b'
   - name: "Azura"
+    match: 'AZURA REACHED'

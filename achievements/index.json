@@ -222,7 +222,7 @@
    "extras": [
     {
      "path": "openmw/LudodexLogger-OpenMW.zip",
-     "sha256": "40b55df065de2d0a6c5f9a4f7455c77f8b019e04d8398eb37a9d92bfb42b5e88"
+     "sha256": "667e3504beaf124d40c750aafd7e3f2ad99e061adcdd025e82fdf770b99442de"
     }
    ],
    "hidden": 68,
@@ -294,7 +294,7 @@
    "extras": [
     {
      "path": "pseudoregalia/LudodexLogger-Pseudoregalia.zip",
-     "sha256": "000b0ba4b2e5243111d1dcb09b6ee0b505c5fcc1d1708577f574e08293b4f90d"
+     "sha256": "acbd3f26e4e18a2e9ccd9ecd40c923eb182342661e6f76541c352c13e3f46414"
     }
    ],
    "hidden": 4,
@@ -411,7 +411,7 @@
    "extras": [
     {
      "path": "the-big-catch-tacklebox/LudodexLogger-TBCT.zip",
-     "sha256": "97501c788854895320f5db35633ed638b5abba80e90b39226528947c25d7452d"
+     "sha256": "b0401ec12b3d7855c931a148ea72e8e0d2c3c6531e7f6fd41c387d39254d406c"
     }
    ],
    "hidden": 3,
@@ -525,7 +525,7 @@
    "extras": [
     {
      "path": "tunic/LudodexLogger-Tunic.zip",
-     "sha256": "1938d19c85172b875bddaf2e179d2d0c2c2ffd0b9e85a145201a23daa7068aad"
+     "sha256": "11d61cad454d7233ad939d1cc189f7390f980fd25fc556313e335c4a92012545"
     }
    ],
    "hidden": 21,

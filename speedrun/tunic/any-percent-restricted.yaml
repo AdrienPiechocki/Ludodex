@@ -1,20 +1,21 @@
 game:
   name: "TUNIC"
   version: "1.0"
-  description: "UNTESTED over a full run. speedrun.com Any%, Restricted ruleset (glitchless route). The ending is a manual split."
+  description: "UNTESTED over a full run. speedrun.com Any%, Restricted ruleset (glitchless route). Starts, removes loads and ends by itself."
   mod: "LudodexLogger-Tunic.zip"
   achievements_pack: tunic    # the mod is the one of the achievements pack
 
 # Category and timing rules: https://www.speedrun.com/tunic
-# Start a new game: the run begins when the overworld loads. Launching the game again resets it.
-# Bells and keys are counted, so their order does not matter.
-# The logger has no reliable line for the ending: press the split shortcut yourself.
+# Needs logger 1.3.0: it follows the game's own speedrun timer, so the start, the loads and the end
+# are the game's. Bells and keys are counted, so their order does not matter.
 
 name: "Any% Restricted"
 log_paths:
   - "{game}/BepInEx/ludodex.log"
-start: 'SCENE ENTERED: Overworld Redux\s*$'
-reset: 'LUDODEX LOGGER READY'
+start: 'RUN STARTED: '
+reset: 'RUN STARTED: '
+pause: 'TIMER PAUSED: '
+resume: 'TIMER RESUMED: '
 splits:
   - name: "Sword"
     match: 'ITEM ACQUIRED: Sword(?: Progression)?\s*$'
@@ -31,3 +32,4 @@ splits:
   - name: "The Heir's arena"
     match: 'SCENE ENTERED: Spirit Arena\s*$'
   - name: "Ending"
+    match: 'RUN COMPLETE: '
