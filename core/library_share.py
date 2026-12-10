@@ -91,7 +91,7 @@ def _cover_uri(g):
 
 
 def shared_collections(con, games):
-    """[{id, name, n, sep}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
+    """[{id, name, n, group, platform}] des collections à proposer dans la page, et {id de jeu: [id de collection]}.
 
     Même ordre que la barre latérale de Ludodex : « Favoris » en tête, puis les manuelles, puis les
     automatiques (plateformes, démos, accès anticipé) ; `sep` marque le début d'un groupe (un séparateur
@@ -105,7 +105,7 @@ def shared_collections(con, games):
             continue
         group = "fav" if c["auto_source"] == "favorite" else c["kind"]
         cols.append({"id": c["id"], "name": tr(c["name"]) if c["kind"] == "auto" else c["name"], "n": len(ids),
-                     "group": group})
+                     "group": group, "platform": c["auto_source"] in SOURCE_LABELS})
         for gid in ids:
             of_game.setdefault(gid, []).append(c["id"])
     return cols, of_game
@@ -252,7 +252,9 @@ const statuses = new Map(D.games.map(g => [g.status, g.statusLabel]));
 fill($("statusf"), t("All statuses"), [...statuses].sort((a, b) => a[1].localeCompare(b[1], D.lang)));
 const instOpts = [["", "All"], ["1", "Installed"], ["0", "Not installed"]];
 for (const [v, l] of instOpts) $("instf").add(new Option(t(l), v));
-let colName = new Map(D.collections.map(c => [c.id, c.name]));
+// Noms listés dans l'infobulle d'un jeu : sans les collections de plateforme, sa source y est déjà.
+const tipNames = list => new Map(list.filter(c => !c.platform).map(c => [c.id, c.name]));
+let colName = tipNames(D.collections);
 // Même comportement que la barre latérale de Ludodex : clic = isoler, Maj+clic = exclure,
 // clic droit = ajouter / retirer de la sélection ; « Tous les jeux » réinitialise.
 let selected = new Set(), excluded = new Set();
@@ -349,7 +351,7 @@ function applyLive(L) {
   D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "" }));
   D.collections = L.collections || [];
   D.exported = L.updated;
-  colName = new Map(D.collections.map(c => [c.id, c.name]));
+  colName = tipNames(D.collections);
   const ids = new Set(D.collections.map(c => c.id));
   selected = new Set([...selected].filter(i => ids.has(i)));
   excluded = new Set([...excluded].filter(i => ids.has(i)));
