@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 
 import picker as P
+from core import live as LIVE
 from core import speedrun as SR
 from core import speedrun_backup as BACKUP
 from core import speedrun_web as WEB
@@ -564,11 +565,35 @@ class SpeedrunMixin:
         self._sr_save_file(f"speedrun-{datetime.date.today().isoformat()}.zip", export)
 
     def _on_sr_export_web(self):
+        """Page Web, facultativement « en direct » via un Worker : Ludodex y publie les stats après chaque run."""
+        self._ask_worker_export("speedrun", tr(
+            "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as "
+            "Ludodex publishes your speedrun stats to it after each run. Anyone with the Worker address can "
+            "read what is published. Leave empty for a static page. A ready-made Worker can be downloaded "
+            "below."), self._sr_export_web_file)
+
+    def _sr_export_web_file(self, live_url=""):
+        """Préparée hors du fil principal : jaquettes à réduire, puis publication sur le Worker."""
         def export(path):
-            page = WEB.speedrun_html(self.con)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(page)
-            self._sr_toast(tr("Exported: {path}", path=path))
+            def work():
+                try:
+                    con = P.db()
+                    try:
+                        page = WEB.speedrun_html(con, live_url=live_url)
+                        with open(path, "w", encoding="utf-8") as f:
+                            f.write(page)
+                        msg = tr("Exported: {path}", path=path)
+                        if live_url:             # la page relit tout de suite des données à jour
+                            try:
+                                LIVE.push(con, channel="speedrun")
+                            except Exception as e:
+                                msg += " — " + tr("publishing failed: {e}", e=e)
+                    finally:
+                        con.close()
+                except Exception as e:
+                    msg = tr("Failed: {e}", e=e)
+                GLib.idle_add(lambda: self._sr_toast(msg) and False)
+            threading.Thread(target=work, daemon=True).start()
         self._sr_save_file("speedrun.html", export)
 
     def _on_sr_import_zip(self):

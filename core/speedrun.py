@@ -15,6 +15,7 @@ import time
 
 from i18n import tr
 
+from . import live
 from .db import get_setting, set_setting
 
 # colonnes réglables d'une catégorie : fichier suivi et motifs de l'auto-splitter
@@ -56,6 +57,7 @@ def rename_category(con, cid, name):
     if name.strip():
         con.execute("UPDATE speedrun_categories SET name=? WHERE id=?", (name.strip(), cid))
         con.commit()
+        live.notify(con, "speedrun")
 
 
 def set_auto(con, cid, **fields):
@@ -73,6 +75,7 @@ def delete_category(con, cid):
                        ("speedrun_categories", "id")):
         con.execute(f"DELETE FROM {table} WHERE {col}=?", (cid,))
     con.commit()
+    live.notify(con, "speedrun")
 
 
 def games_with_runs(con):
@@ -92,6 +95,7 @@ def add_segment(con, cid, name="", regex=""):
     sid = con.execute("INSERT INTO speedrun_segments (category_id, game_id, position, name, regex) VALUES (?,?,?,?,?)",
                       (cid, cat["game_id"], pos, name or tr("Split {n}", n=pos + 1), regex)).lastrowid
     con.commit()
+    live.notify(con, "speedrun")
     return sid
 
 
@@ -100,6 +104,7 @@ def update_segment(con, sid, name=None, regex=None):
         if value is not None:
             con.execute(f"UPDATE speedrun_segments SET {col}=? WHERE id=?", (value, sid))
     con.commit()
+    live.notify(con, "speedrun")
 
 
 def move_segment(con, sid, delta):
@@ -113,12 +118,14 @@ def move_segment(con, sid, delta):
     ids[i], ids[j] = ids[j], ids[i]
     con.executemany("UPDATE speedrun_segments SET position=? WHERE id=?", [(n, s) for n, s in enumerate(ids)])
     con.commit()
+    live.notify(con, "speedrun")
 
 
 def delete_segment(con, sid):
     con.execute("DELETE FROM speedrun_splits WHERE segment_id=?", (sid,))
     con.execute("DELETE FROM speedrun_segments WHERE id=?", (sid,))
     con.commit()
+    live.notify(con, "speedrun")
 
 
 # ---------- runs et statistiques ----------
@@ -143,6 +150,7 @@ def save_run(con, cid, started, times, total_ms=0, segment_ids=None):
                         "segment_ms) VALUES (?,?,?,?,?,?)", (rid, sid, prev_id, cat["game_id"], t, dur))
         prev_id, prev_time = sid, t
     con.commit()
+    live.notify(con, "speedrun")
     return rid
 
 
@@ -155,6 +163,7 @@ def delete_run(con, rid):
     con.execute("DELETE FROM speedrun_splits WHERE run_id=?", (rid,))
     con.execute("DELETE FROM speedrun_runs WHERE id=?", (rid,))
     con.commit()
+    live.notify(con, "speedrun")
 
 
 def runs(con, cid, finished=False, limit=0):

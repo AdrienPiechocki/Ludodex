@@ -920,5 +920,6 @@
   "{name}’s speedruns": "Speedruns de {name}",
   "PB time": "Temps du PB",
   "No finished run yet": "Aucun run terminé",
-  "No run recorded yet.": "Aucun run enregistré."
+  "No run recorded yet.": "Aucun run enregistré.",
+  "Optional: with the address and token of a Cloudflare Worker, the page refreshes itself, as Ludodex publishes your speedrun stats to it after each run. Anyone with the Worker address can read what is published. Leave empty for a static page. A ready-made Worker can be downloaded below.": "Facultatif : avec l’adresse et le jeton d’un Worker Cloudflare, la page se met à jour toute seule, Ludodex y publiant tes stats de speedrun après chaque run. Toute personne qui connaît l’adresse du Worker peut lire ce qui est publié. Laisse vide pour une page statique. Un Worker prêt à l’emploi peut être téléchargé ci-dessous."
 }

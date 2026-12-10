@@ -7,7 +7,7 @@ import time
 import pytest
 
 import picker as P
-from core import community, speedrun_backup, speedrun_web, splits_repo
+from core import community, live, speedrun_backup, speedrun_web, splits_repo
 from core import speedrun as SR
 from overlay import config, runvideo
 
@@ -437,3 +437,20 @@ def test_web_page(con):
     page = speedrun_web.speedrun_html(con, covers=False)
     assert "&lt;Any%&gt;" in page and "<Any%>" not in page
     assert SR.format_time(30000) in page and "jeu.log" not in page
+
+
+def test_live_channel(con, monkeypatch):
+    sent = []
+    monkeypatch.setattr(live, "notify", lambda _con, channel="live": sent.append(channel))
+    cid = _two_runs(con)
+    assert "speedrun" in sent
+    sent.clear()
+    SR.delete_run(con, SR.runs(con, cid)[0]["id"])
+    assert sent == ["speedrun"]
+
+    data = live.payload_for(con, "speedrun")
+    assert data["title"] and SR.format_time(30000) in data["html"] and "<img" not in data["html"]
+    page = speedrun_web.speedrun_html(con, covers=False, live_url="https://w.example/")
+    assert '"url": "https://w.example/speedrun"' in page
+    assert "<script" not in speedrun_web.speedrun_html(con, covers=False)
+    assert '"/speedrun"' in live.worker_template().read_text(encoding="utf-8")

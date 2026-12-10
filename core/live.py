@@ -1,6 +1,6 @@
 """live.py — pages Web « en direct » : Ludodex publie ses données sur un Worker Cloudflare.
 
-Un même Worker (adresse + jeton) sert quatre canaux, chacun activé à part, à l'export de la page
+Un même Worker (adresse + jeton) sert cinq canaux, chacun activé à part, à l'export de la page
 correspondante :
   - « live » : la rétrospective (le jeu en cours et chaque période), publiée quand une session s'ouvre
     ou se ferme ;
@@ -8,12 +8,13 @@ correspondante :
     un import ou tout changement de la bibliothèque ;
   - « achievements » : les succès, publiés quand un succès est obtenu ou que la liste change
     (remise à zéro, jeu ajouté ou retiré, source activée ou non…) ;
-  - « wishlist » : la liste de souhaits, publiée après chaque synchronisation des magasins ou import.
+  - « wishlist » : la liste de souhaits, publiée après chaque synchronisation des magasins ou import ;
+  - « speedrun » : les statistiques de speedrun, publiées après chaque run ou changement des splits.
 Les données ne vivent que dans la base locale, d'où ce sens unique : Ludodex écrit (jeton secret),
 la page lit (sans jeton). Cf. share/workers/ludodex-worker.js (`worker_template`).
 
 La publication est regroupée sur quelques secondes (`notify`) : lancer un jeu ferme la session
-précédente puis ouvre la nouvelle, un seul envoi suffit. Pour la bibliothèque, les succès et les souhaits, rien
+précédente puis ouvre la nouvelle, un seul envoi suffit. Pour la bibliothèque, les succès, les souhaits et les speedruns, rien
 n'est envoyé si le contenu n'a pas changé depuis le dernier envoi. Rien n'est envoyé tant que
 l'adresse et le jeton ne sont pas réglés, ni pour un canal dont l'export n'a pas choisi le Worker.
 """
@@ -32,9 +33,9 @@ TOKEN = "live_token"              # nom keystore : le jeton reste hors de la bas
 DEBOUNCE_SEC = 3
 TIMEOUT_SEC = 15
 
-CHANNELS = ("live", "library", "achievements", "wishlist")
+CHANNELS = ("live", "library", "achievements", "wishlist", "speedrun")
 _FLAG = {"live": "live_retro", "library": "live_library", "achievements": "live_achievements",
-         "wishlist": "live_wishlist"}
+         "wishlist": "live_wishlist", "speedrun": "live_speedrun"}
 
 _lock = threading.Lock()
 _timers = {}                      # canal → minuteur en attente
@@ -84,7 +85,7 @@ def enabled(con, channel="live"):
 
 def set_channel(con, channel, url, token=None):
     """Réglage fait à l'export d'une page : adresse non vide → le canal publie (adresse et jeton, communs aux
-    quatre canaux, sont retenus) ; vide → page statique, ce canal ne publie plus, les autres ne changent pas."""
+    cinq canaux, sont retenus) ; vide → page statique, ce canal ne publie plus, les autres ne changent pas."""
     url = (url or "").strip().rstrip("/")
     if url:
         set_config(con, url, token)
@@ -121,6 +122,9 @@ def payload_for(con, channel="live"):
     if channel == "wishlist":
         from . import wishlist_web as WW
         return WW.live_data(con)
+    if channel == "speedrun":
+        from . import speedrun_web as SW
+        return SW.live_data(con)
     if channel == "achievements":
         from . import achievements_web as AW
         d = AW.page_data(con, covers=False)
@@ -191,6 +195,8 @@ def setting_changed(con, key):
         notify(con, "wishlist")
     elif key.startswith(_RETRO_KEYS) or key == "web_owner":  # seuil des sessions courtes, périodes, nom affiché
         notify(con, "live")
+        if key == "web_owner":
+            notify(con, "speedrun")
 
 
 def notify(con, channel="live"):

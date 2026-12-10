@@ -15,6 +15,7 @@ import zipfile
 
 from i18n import tr
 
+from . import live
 from . import speedrun as SR
 
 FILE = "speedrun.json"
@@ -201,4 +202,5 @@ def restore(con, path):
     except Exception:
         con.rollback()
         raise
+    live.notify(con, "speedrun")
     return {"runs": added, "skipped": skipped, "categories": created, "unknown": unknown}

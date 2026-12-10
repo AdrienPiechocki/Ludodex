@@ -6,10 +6,10 @@
 //      Steam et GOG refusent les requêtes venues d'une autre page (CORS) ; ce proxy ne relaie QUE leurs
 //      adresses de prix, en GET, sans cookies. Adresse à donner à l'export : https://<worker>/?url={url}
 //
-//   2. Pages « en direct » (exports Web de la rétrospective, de la bibliothèque, des succès et des souhaits) :
-//      GET /live, /library, /achievements, /wishlist et PUT sur les mêmes adresses.
+//   2. Pages « en direct » (exports Web de la rétrospective, de la bibliothèque, des succès, des souhaits et des speedruns) :
+//      GET /live, /library, /achievements, /wishlist, /speedrun et PUT sur les mêmes adresses.
 //      Ludodex publie (PUT, jeton secret) : le jeu en cours et la rétrospective (/live), la bibliothèque avec
-//      l'état installé ou non de chaque jeu (/library), les succès (/achievements), la liste de souhaits (/wishlist) ; la page exportée
+//      l'état installé ou non de chaque jeu (/library), les succès (/achievements), la liste de souhaits (/wishlist), les speedruns (/speedrun) ; la page exportée
 //      relit (GET, public). Chaque page n'est « en direct » que si son export a choisi le Worker : elles sont
 //      indépendantes. Nécessite un espace KV lié sous le nom LIVE et un secret LIVE_TOKEN.
 //      ⚠ Ce que Ludodex publie (jeu en cours, temps de jeu, noms de jeux, succès, souhaits) est lisible par
@@ -27,7 +27,8 @@ const ALLOWED = [
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const MAX_LIVE_BYTES = 5 * 1024 * 1024;
 // canal (chemin) → valeur renvoyée tant que Ludodex n'a rien publié
-const CHANNELS = { "/live": '{"now":null,"retro":{}}', "/library": "null", "/achievements": "null", "/wishlist": "null" };
+const CHANNELS = { "/live": '{"now":null,"retro":{}}', "/library": "null", "/achievements": "null", "/wishlist": "null",
+                   "/speedrun": "null" };
 
 function reply(body, status = 200, type = "text/plain; charset=utf-8", extra = {}) {
   return new Response(body, { status, headers: { ...CORS, "Content-Type": type, ...extra } });
@@ -43,7 +44,7 @@ function sameSecret(a, b) {
 
 async function live(request, env, path) {
   if (!env.LIVE) return reply("KV namespace LIVE not bound", 501);
-  const key = path.slice(1);               // « live », « library », « achievements » ou « wishlist »
+  const key = path.slice(1);               // « live », « library », « achievements », « wishlist » ou « speedrun »
   if (request.method === "GET") {
     const v = await env.LIVE.get(key);
     return reply(v || CHANNELS[path], 200, "application/json; charset=utf-8",
