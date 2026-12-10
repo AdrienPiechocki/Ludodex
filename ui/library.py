@@ -37,6 +37,37 @@ def _est_croix(b):
     return False
 
 
+def _decoder_couverture(f, mtime_ns):
+    """Texture réduite de l'image `f`, ou None si elle est illisible.
+
+    La réduction est gardée sur le disque : décoder un original (souvent plusieurs
+    centaines de Ko) coûte près de dix fois plus que relire sa miniature. Appelable
+    depuis n'importe quel fil."""
+    dossier = _covers.covers_dir().parent / "thumbs"
+    base = f"{f.stem}-{mtime_ns}-{COVER_PX}"
+    for ext in (".jpg", ".png"):
+        mini = dossier / (base + ext)
+        if mini.exists():
+            try:
+                return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file(str(mini)))
+            except GLib.Error:
+                mini.unlink(missing_ok=True)   # miniature abîmée : on la refait
+    try:
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), -1, COVER_PX, True)
+    except GLib.Error:
+        return None
+    ext, fmt, cles, valeurs = ((".png", "png", ["compression"], ["1"]) if pixbuf.get_has_alpha()
+                               else (".jpg", "jpeg", ["quality"], ["92"]))
+    tmp = dossier / f"{base}.{threading.get_ident()}.tmp"
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+        pixbuf.savev(str(tmp), fmt, cles, valeurs)
+        os.replace(tmp, dossier / (base + ext))   # jamais de miniature à moitié écrite
+    except (OSError, GLib.Error):
+        tmp.unlink(missing_ok=True)               # disque plein, lecture seule : sans cache
+    return Gdk.Texture.new_for_pixbuf(pixbuf)
+
+
 class LibraryMixin:
 
     # ---------- page « Bibliothèque » : grille de pochettes ----------
@@ -361,11 +392,7 @@ class LibraryMixin:
         except OSError:
             return None
         if key not in self._tex_cache:
-            try:
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), -1, COVER_PX, True)
-                self._tex_cache[key] = Gdk.Texture.new_for_pixbuf(pixbuf)
-            except Exception:
-                self._tex_cache[key] = None
+            self._tex_cache[key] = _decoder_couverture(f, key[1])
         return self._tex_cache[key]
 
     def _cached_cover(self, g):
@@ -457,19 +484,32 @@ class LibraryMixin:
         if on_done:
             on_done()
 
-    def _load_covers_step(self, gen):
-        """Charge les couvertures par petits lots, pour que la fenêtre s'affiche tout de suite."""
-        if gen != self._lib_gen:  # la grille a été reconstruite entre-temps
-            return False
-        for _ in range(3):
-            if not self._cover_queue:
-                return False
-            pic, g = self._cover_queue.pop(0)
-            tex = self._cover_texture(g)
-            if tex:
+    def _load_covers(self, gen):
+        """Décode les couvertures en arrière-plan, dans l'ordre d'affichage de la grille."""
+        file = sorted(self._cover_queue, key=lambda e: self._sort_key(e[1]))
+        self._cover_queue = []
+        reste = iter(file)
+        verrou = threading.Lock()
+
+        def poser(pic, tex):
+            if gen == self._lib_gen:
                 pic.set_paintable(tex)
                 pic.set_visible(True)
-        return True
+            return False
+
+        def work():
+            while gen == self._lib_gen:   # grille reconstruite entre-temps : on s'arrête
+                with verrou:
+                    suivant = next(reste, None)
+                if suivant is None:
+                    return
+                pic, g = suivant
+                tex = self._cover_texture(g)
+                if tex:
+                    GLib.idle_add(poser, pic, tex)
+
+        for _ in range(min(len(file), os.cpu_count() or 2, 4)):
+            threading.Thread(target=work, daemon=True).start()
 
     def _make_tile(self, g):
         gid = g["id"]
@@ -570,7 +610,7 @@ class LibraryMixin:
         self._apply_filter()
         self._refresh_collections()
         LIVE.notify(self.con, "library")     # page Web « en direct » : import, installation, masquage… (sans effet si rien n'a changé)
-        GLib.idle_add(self._load_covers_step, self._lib_gen, priority=GLib.PRIORITY_LOW)
+        self._load_covers(self._lib_gen)
 
         def restore():
             adj.set_value(pos)

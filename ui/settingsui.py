@@ -1,5 +1,6 @@
 """settingsui.py — fenêtre de réglages et récupération des couvertures (SteamGridDB, Steam, IGDB)."""
 import threading
+import time
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -861,15 +862,22 @@ class SettingsMixin:
 
         errors = []
 
+        dernier = [0.0]
+
+        def trouvee(_k):   # reconstruire la grille coûte : au plus une fois toutes les 3 s
+            if time.monotonic() - dernier[0] >= 3:
+                dernier[0] = time.monotonic()
+                GLib.idle_add(self._after_covers)
+
         def work():
             n = 0
             try:
                 con = P.db()
                 # TOUS les jeux, d'une traite (sinon, après une réinstallation, 50 jaquettes par
-                # lancement) ; la grille se rafraîchit au fil des trouvailles, par paquets de 10.
-                n = P.fetch_missing_covers(con, limit=-1, delay=0.3,
+                # lancement) ; la grille se rafraîchit au fil des trouvailles.
+                n = P.fetch_missing_covers(con, limit=-1,
                                            progress=lambda m: errors.append(m.lstrip("! ")) if m.startswith("!") else None,
-                                           on_found=lambda k: GLib.idle_add(self._after_covers) if k % 10 == 0 else None)
+                                           on_found=trouvee)
                 con.close()
             finally:
                 self._covering = False

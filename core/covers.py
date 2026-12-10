@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """covers.py — couvertures de jeux : SteamGridDB, CDN de Steam, puis IGDB en dernier recours."""
-import json, os, pathlib, re, secrets, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, os, pathlib, queue, re, secrets, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 from i18n import tr
 from .db import DB_PATH
@@ -29,6 +29,30 @@ NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, OSError)
 def steam_cover_url(appid):
     """URL de la jaquette de bibliothèque d'un appid. 404 si Steam n'a pas d'art."""
     return STEAM_COVER_URL.format(appid=appid)
+
+
+# Récupération en parallèle : les téléchargements d'images se chevauchent, mais les
+# requêtes aux API restent espacées, quel que soit le nombre de fils.
+WORKERS = 4
+SGDB_LOT = 50               # appids Steam demandés à SteamGridDB en une seule requête
+
+
+class _Cadence:
+    """Espace d'au moins `intervalle` secondes les départs de requêtes, tous fils confondus."""
+
+    def __init__(self, intervalle):
+        self.intervalle, self._prochain, self._verrou = intervalle, 0.0, threading.Lock()
+
+    def attendre(self):
+        with self._verrou:
+            maintenant = time.monotonic()
+            depart = max(maintenant, self._prochain)
+            self._prochain = depart + self.intervalle
+        time.sleep(depart - maintenant)
+
+
+_SGDB_CADENCE = _Cadence(0.35)   # moins de 3 requêtes par seconde
+_IGDB_CADENCE = _Cadence(0.27)   # IGDB en autorise 4 par seconde
 
 
 class SgdbAuthError(Exception):
@@ -252,6 +276,7 @@ def _choisir(resultats, nom, name, cle=lambda d: d):
 def sgdb_get(path, params=None, timeout=15):
     url = SGDB_API + path + ("?" + urllib.parse.urlencode(params) if params else "")
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {sgdb_key()}", "User-Agent": SGDB_UA})
+    _SGDB_CADENCE.attendre()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.loads(r.read().decode("utf-8", "ignore"))
@@ -302,14 +327,40 @@ def _ecrire(g, url, ua, fetch=None):
     return dest.name
 
 
+_GRILLES_PARAMS = {"dimensions": SGDB_DIMENSIONS, "types": "static", "mimes": "image/png,image/jpeg"}
+
+
+def _grilles_steam(appids):
+    """{appid: URL de la grille, ou None s'il n'y en a pas} pour plusieurs jeux Steam, en une
+    seule requête. Un appid absent du résultat reste à demander seul (réponse inattendue,
+    ou lot d'un seul jeu : SGDB répond alors sous une autre forme)."""
+    if len(appids) < 2:
+        return {}
+    try:
+        reponses = sgdb_get("/grids/steam/" + ",".join(appids), _GRILLES_PARAMS)
+    except NETWORK_ERRORS:
+        return {}
+    if not isinstance(reponses, list) or len(reponses) != len(appids):
+        return {}
+    out = {}
+    for appid, r in zip(appids, reponses):
+        if not isinstance(r, dict):
+            continue
+        if r.get("success"):
+            grids = r.get("data")
+            out[appid] = grids[0]["url"] if grids else None
+        elif r.get("status") == 404:
+            out[appid] = None
+    return out
+
+
 def _grille(path):
     """URL de la première grille SGDB du `chemin`, ou None : chemin vide, aucune
     grille, ou appid inconnu (404). Autre erreur : la connexion est en rade."""
     if not path:
         return None
     try:
-        grids = sgdb_get(path, {"dimensions": SGDB_DIMENSIONS, "types": "static",
-                                "mimes": "image/png,image/jpeg"})
+        grids = sgdb_get(path, _GRILLES_PARAMS)
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
@@ -340,7 +391,7 @@ def _cover_titre_principal(g, fetch=None, post=None):
     return "", ""
 
 
-def _cover_sgdb(g, sid, fetch=None):
+def _cover_sgdb(g, sid, fetch=None, grilles=None):
     """Jaquette SteamGridDB, et l'id retenu : (nom du fichier, sgdb_id).
 
     Un jeu Steam est d'abord cherché par appid ; quand cet appid n'a aucune grille —
@@ -351,7 +402,8 @@ def _cover_sgdb(g, sid, fetch=None):
     """
     url = None
     if g["source"] == "steam":
-        url = _grille(f"/grids/steam/{g['ext_id']}")
+        appid = str(g["ext_id"])
+        url = grilles[appid] if grilles and appid in grilles else _grille(f"/grids/steam/{appid}")
     if url is None:
         sid = sid or sgdb_find_game(g["name"])
         # Personne trouvé : surtout pas de requête vers `/grids/game/None`.
@@ -440,6 +492,7 @@ def igdb_post(path, body, timeout=15, _retry=True):
         IGDB_API + path, data=body.encode("utf-8"), method="POST",
         headers={"Client-ID": cid, "Authorization": f"Bearer {igdb_token()}",
                  "Accept": "application/json", "User-Agent": IGDB_UA})
+    _IGDB_CADENCE.attendre()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8", "ignore"))
@@ -487,13 +540,20 @@ def fetch_cover(con, g, fetch=None):
 
     `fetch(url)` remplace le téléchargement, pour les tests.
     """
+    return _enregistrer(con, g, _chercher_cover(g, fetch))
+
+
+def _chercher_cover(g, fetch=None, grilles=None):
+    """La partie réseau de `fetch_cover`, sans toucher à la base (elle tourne dans un fil
+    à part) : (nom du fichier, sgdb_id, origine). `grilles` : réponses SGDB déjà obtenues
+    par lot, voir `_grilles_steam`."""
     sid = g["sgdb_id"] or None
     name = ""
     src = ""                                # origine de la couverture : 'sgdb' ou 'steam'
     panne = False                           # une source n'a pas pu répondre sur le nom complet
     if sgdb_key():
         try:
-            name, sid = _cover_sgdb(g, sid, fetch)
+            name, sid = _cover_sgdb(g, sid, fetch, grilles)
         except NETWORK_ERRORS:
             # Un hôte qui manque n'est pas « hors ligne » : relevé en l'état, un
             # `URLError` sorti de SGDB à 13:16 a fait `break` dans la boucle et a
@@ -540,6 +600,13 @@ def fetch_cover(con, g, fetch=None):
             IGDB_STATE["error"] = str(e)
         except NETWORK_ERRORS:
             name = src = ""
+    return name, sid, src
+
+
+def _enregistrer(con, g, trouve):
+    """Écrit en base le résultat de `_chercher_cover`. Renvoie True si une couverture est là."""
+    name, sid, src = trouve
+    ancien = _field(g, "cover_path")
     if name:  # remplacement : le fichier d'une autre extension ne doit pas survivre
         # Seule l'ancienne jaquette DE CE JEU est retirée (jamais un fichier « du même id » : il peut être
         # celui d'une autre base).
@@ -551,7 +618,7 @@ def fetch_cover(con, g, fetch=None):
     return bool(name)
 
 
-def fetch_missing_covers(con, limit=50, delay=0.5, progress=None, fetch=None, on_found=None):
+def fetch_missing_covers(con, limit=50, progress=None, fetch=None, on_found=None):
     """Une couverture par jeu, récupérée une fois puis gardée en local (réessai après 30 jours si introuvable).
 
     TOUS les jeux sont visés — installés ou non, masqués ou non : masquer un jeu de la
@@ -581,25 +648,64 @@ def fetch_missing_covers(con, limit=50, delay=0.5, progress=None, fetch=None, on
     cond = source_cond(con)
     if cond:
         where += f" AND {cond}"
-    rows = con.execute(f"SELECT * FROM games WHERE {where} LIMIT ?", (retry_before, limit)).fetchall()
+    # D'abord les jeux sans aucune jaquette, et parmi eux ceux que la grille montre.
+    rows = con.execute(f"SELECT * FROM games WHERE {where} "
+                       "ORDER BY cover_path != '', hidden, installed DESC, last_played DESC LIMIT ?",
+                       (retry_before, limit)).fetchall()
     done = 0
-    for g in rows:
-        try:
-            ok = fetch_cover(con, g, fetch)
-        except SgdbAuthError as e:
+    for g, trouve, erreur in _chercher_en_parallele(rows, fetch):
+        if erreur:
             if progress:
-                progress(tr("! covers: {e}", e=e))
-            break
-        except NETWORK_ERRORS as e:  # hors ligne pour de bon : on casse plutôt que d'enterrer des dizaines de jeux
-            if progress:
-                progress(tr("! covers: {e}", e=e))
-            break
+                progress(tr("! covers: {e}", e=erreur))
+            continue
+        ok = _enregistrer(con, g, trouve)
         done += ok
         if ok and on_found:
             on_found(done)
         if progress:
             progress(tr("  {name}: {state}", name=g["name"], state=tr("ok") if ok else tr("not found")))
-        time.sleep(delay)
     if IGDB_STATE["error"] and progress:
         progress(tr("! covers: IGDB: {e}", e=IGDB_STATE["error"]))
     return done
+
+
+def _chercher_en_parallele(rows, fetch=None):
+    """Cherche les jaquettes de `rows`, WORKERS jeux à la fois, et rend au fil de l'eau
+    (jeu, résultat, None), puis au plus une fois (jeu, None, erreur) : clé refusée ou
+    réseau coupé, plus rien n'est lancé — on casse plutôt que d'enterrer des dizaines de
+    jeux —, mais les recherches déjà parties sont encore rendues.
+
+    Fils « daemon » : fermer l'application n'attend pas les requêtes en cours."""
+    sorties = queue.Queue()
+
+    def chercher(g, grilles):
+        try:
+            sorties.put((g, _chercher_cover(g, fetch, grilles), None))
+        except Exception as e:       # remontée au fil appelant
+            sorties.put((g, None, e))
+
+    arret = False
+    for debut in range(0, len(rows), SGDB_LOT):
+        lot = rows[debut:debut + SGDB_LOT]
+        try:
+            grilles = _grilles_steam([str(g["ext_id"]) for g in lot if g["source"] == "steam"]) if sgdb_key() else {}
+        except SgdbAuthError as e:
+            yield lot[0], None, e
+            return
+        reste, actifs = iter(lot), 0
+        while True:
+            while not arret and actifs < WORKERS and (g := next(reste, None)) is not None:
+                threading.Thread(target=chercher, args=(g, grilles), daemon=True).start()
+                actifs += 1
+            if not actifs:
+                break
+            g, trouve, erreur = sorties.get()
+            actifs -= 1
+            if erreur and not isinstance(erreur, (SgdbAuthError, *NETWORK_ERRORS)):
+                raise erreur
+            if erreur and arret:
+                continue
+            arret = arret or bool(erreur)
+            yield g, trouve, erreur
+        if arret:
+            return
