@@ -473,6 +473,14 @@ def test_markdown_export_lists_stores_prices_and_escapes(con):
     assert "(<https://store.steampowered.com/demo>)" in rows[0]
 
 
+def test_markdown_export_marks_early_access(con):
+    W._save(con, "steam", "1", "Alpha")
+    W._save(con, "steam", "2", "Beta")
+    W._set_early_access(con, "steam", "1", True)
+    md = W.wishlist_markdown(W.sort_groups(W.wishlist_groups(con), "name"), now=0)
+    assert f"| Alpha ({W.tr('Early Access')}) |" in md and "| Beta |" in md
+
+
 def test_markdown_export_empty():
     assert "|" not in W.wishlist_markdown([], now=0)
 

@@ -66,12 +66,13 @@ def _cover(g):
 
 
 def b_game(g, covers):
-    """Bloc d'un jeu : jaquette, nom, mention « dans ta bibliothèque », étiquettes des magasins."""
+    """Bloc d'un jeu : jaquette, nom, mentions « accès anticipé » et « dans la bibliothèque », étiquettes des magasins."""
     def draw(cr, th, _d, y):
         left = CARD_PAD + COVER[0] + 12
         inner = X.CW - left - CARD_PAD
         chips = _chips(g)
-        sub = tr("In the library") if g["owned"] else ""
+        sub = " · ".join(([tr("Early Access")] if g["early_access"] else [])
+                         + ([tr("In the library")] if g["owned"] else []))
         widths = [text_width(cr, label, CHIP_SIZE, bold=st == "best") + 14 for label, _u, st in chips]
         row_w = sum(widths) + CHIP_GAP * max(0, len(widths) - 1)
         base = COVER[1] + 2 * CARD_PAD

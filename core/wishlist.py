@@ -1056,7 +1056,8 @@ def wishlist_markdown(groups, now=None):
         if best and best["discount"] > 0:
             best_txt += f" (−{best['discount']} %)"
         demo = group_demo(g)
-        name = _md(g["name"]) + (f" ({_md(tr('In the library'))})" if g["owned"] else "")
+        notes = ([tr("Early Access")] if g["early_access"] else []) + ([tr("In the library")] if g["owned"] else [])
+        name = _md(g["name"]) + (f" ({_md(' · '.join(notes))})" if notes else "")
         demo_txt = f"[{_md(tr('Demo'))}](<{demo}>)" if demo else ""
         lines.append(f"| {name} | {'<br>'.join(stores)} | {best_txt} | {demo_txt} |")
     return "\n".join(lines) + "\n"
