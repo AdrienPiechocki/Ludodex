@@ -1,0 +1,55 @@
+game:
+  name: "Portal"
+  steam_appid: 400
+  version: "1.0"
+  description: "UNTESTED over a full run. No mod: needs the launch options -condebug +developer 2. speedrun.com Inbounds, one split per map, loads removed."
+
+# Category and timing rules: https://www.speedrun.com/portal
+# Steam launch options: -condebug +developer 2
+#   -condebug writes portal/console.log; developer 2 is what logs the death of GLaDOS.
+# New Game starts the run (and resets the previous one). Loads are removed.
+
+name: "Inbounds"
+log_paths:
+  - "{game}/portal/console.log"
+start: '^Spawn Server: testchmb_a_00\s*$'
+reset: '^execing chapter1\.cfg'
+pause: '^---- Host_Changelevel ----|^execing skill_manifest\.cfg|^Loading game from .*\.sav'
+resume: '^Redownloading all lightmaps'
+splits:
+  - name: "Chambers 00-01"
+    match: '^Spawn Server: testchmb_a_01(?::|\s*$)'
+  - name: "Chambers 02-03"
+    match: '^Spawn Server: testchmb_a_02(?::|\s*$)'
+  - name: "Chambers 04-05"
+    match: '^Spawn Server: testchmb_a_03(?::|\s*$)'
+  - name: "Chambers 06-07"
+    match: '^Spawn Server: testchmb_a_04(?::|\s*$)'
+  - name: "Chamber 08"
+    match: '^Spawn Server: testchmb_a_05(?::|\s*$)'
+  - name: "Chamber 09"
+    match: '^Spawn Server: testchmb_a_06(?::|\s*$)'
+  - name: "Chamber 10"
+    match: '^Spawn Server: testchmb_a_07(?::|\s*$)'
+  - name: "Chambers 11-12"
+    match: '^Spawn Server: testchmb_a_08(?::|\s*$)'
+  - name: "Chamber 13"
+    match: '^Spawn Server: testchmb_a_09(?::|\s*$)'
+  - name: "Chamber 14"
+    match: '^Spawn Server: testchmb_a_10(?::|\s*$)'
+  - name: "Chamber 15"
+    match: '^Spawn Server: testchmb_a_11(?::|\s*$)'
+  - name: "Chamber 16"
+    match: '^Spawn Server: testchmb_a_13(?::|\s*$)'
+  - name: "Chamber 17"
+    match: '^Spawn Server: testchmb_a_14(?::|\s*$)'
+  - name: "Chamber 18"
+    match: '^Spawn Server: testchmb_a_15(?::|\s*$)'
+  - name: "Chamber 19"
+    match: '^Spawn Server: escape_00(?::|\s*$)'
+  - name: "Escape 1"
+    match: '^Spawn Server: escape_01(?::|\s*$)'
+  - name: "Escape 2"
+    match: '^Spawn Server: escape_02(?::|\s*$)'
+  - name: "GLaDOS"
+    match: 'output: .*-> \(relay_end_game_logic,Trigger|output: \(logic_relay,relay_end_game_logic\)'
