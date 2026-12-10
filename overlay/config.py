@@ -7,7 +7,7 @@ import copy, json, os, pathlib, tempfile
 
 from core.platform import data_dir
 
-WIDGETS = ("clock", "achievements", "tracked", "notes", "rewind")
+WIDGETS = ("clock", "achievements", "tracked", "notes", "rewind", "speedrun")
 LIST_FILTERS = ("all", "unlocked", "locked")
 LIST_SORTS = ("origin", "recent", "progress", "points")
 LIST_SOURCES = ("all", "log", "ra", "steam", "gog")
@@ -15,7 +15,27 @@ CLOCK_MODES = ("clock", "session", "stopwatch", "countdown")
 CAPTURE_ON_ACH = ("none", "screenshot", "clip")
 CAPTURE_SOURCES = ("monitor", "portal")
 AUDIO_SOURCES = ("game", "desktop", "none")   # son du jeu seul (PipeWire), tout le bureau, aucun
+RUN_VIDEO = ("off", "pb", "finished", "all")   # quels runs garder en vidéo
 LIMIT_REPEAT_SEC = 600   # limite de session dépassée : rappel toutes les 10 min
+
+# Raccourcis globaux : action → (déclencheur par défaut, identifiant au portail, description).
+# '' = pas de raccourci. Le déclencheur suit l'écriture du portail : « CTRL+SHIFT+a », « SHIFT+F9 ».
+SHORTCUTS = {
+    "toggle": ("SHIFT+Tab", "toggle-overlay", "Toggle the Ludodex overlay"),
+    "screenshot": ("SHIFT+F12", "rewind-screenshot", "Ludodex: screenshot"),
+    "save_replay": ("SHIFT+F11", "rewind-save", "Ludodex: save the replay"),
+    "split": ("SHIFT+F9", "speedrun-split", "Ludodex: start / split"),
+    "pause": ("SHIFT+F8", "speedrun-pause", "Ludodex: pause the run"),
+    "reset": ("SHIFT+F10", "speedrun-reset", "Ludodex: reset the run"),
+    "undo": ("", "speedrun-undo", "Ludodex: undo the last split"),
+    "skip": ("", "speedrun-skip", "Ludodex: skip the split"),
+}
+MODIFIERS = ("CTRL", "SHIFT", "ALT", "LOGO")
+_MOD_LABELS = {"CTRL": "Ctrl", "SHIFT": "Shift", "ALT": "Alt", "LOGO": "Super"}
+# touches utilisables seules ; les autres exigent Ctrl, Alt ou Super (ou Maj pour une touche non imprimable) :
+# un raccourci global les retirerait à toutes les applications
+_ALONE = {f"F{n}" for n in range(1, 25)} | {"Pause", "Print", "Scroll_Lock"}
+_MODIFIER_KEYS = ("Shift", "Control", "Alt", "Super", "Meta", "Hyper", "ISO_Level", "Caps_Lock", "Num_Lock")
 
 DEFAULTS = {
     "monitor": "",        # nom de sortie (ex. « DP-1 ») ; vide = celle que choisit le compositeur
@@ -48,7 +68,12 @@ DEFAULTS = {
                    # commandes de la manette incrustées dans les vidéos (jamais à l'écran)
                    "show_inputs": False,
                    "recap": True, "recap_hours": 8},
+        # Speedrun : chronomètre et splits ; n'apparaît que pour un jeu qui a une catégorie
+        "speedrun": {"enabled": True, "pinned": True, "x": 0.02, "y": 0.08, "opacity": 0.92,
+                     "width": 320, "size": 34, "rows": 8, "show_stats": True,
+                     "video": "off"},     # enregistrer les runs en vidéo : off | pb | finished | all
     },
+    "shortcuts": {action: spec[0] for action, spec in SHORTCUTS.items()},
     "tracked": {},        # {id du jeu (texte): [clés « source:id » des succès épinglés]}
 }
 
@@ -57,7 +82,7 @@ LIMITS = {"opacity": (0.2, 1.0), "x": (0.0, 1.0), "y": (0.0, 1.0), "dim": (0.0, 
           "width": (200, 1200), "height": (120, 1000),
           "reminder_min": (5, 600), "limit_min": (0, 1440), "count": (1, 10),
           "buffer_min": (1, 30), "save_min": (1, 30), "fps": (15, 144), "bitrate": (2000, 100000),
-          "clip_sec": (5, 120), "recap_hours": (0, 720)}
+          "clip_sec": (5, 120), "recap_hours": (0, 720), "rows": (3, 30)}
 
 
 def config_path():
@@ -79,7 +104,7 @@ def _clean(key, value, default):
             return default
         allowed = {"mode": CLOCK_MODES, "filter": LIST_FILTERS, "sort": LIST_SORTS, "source": LIST_SOURCES,
                    "on_achievement": CAPTURE_ON_ACH, "capture": CAPTURE_SOURCES,
-                   "audio_src": AUDIO_SOURCES}.get(key)
+                   "audio_src": AUDIO_SOURCES, "video": RUN_VIDEO}.get(key)
         return value if allowed is None or value in allowed else default
     return default
 
@@ -95,6 +120,7 @@ def normalize(raw):
         w = given.get(name) if isinstance(given.get(name), dict) else {}
         for k, d in defaults.items():
             out["widgets"][name][k] = _clean(k, w.get(k), d)
+    out["shortcuts"] = clean_shortcuts(raw.get("shortcuts"))
     tracked = raw.get("tracked") if isinstance(raw.get("tracked"), dict) else {}
     out["tracked"] = {str(g): [k for k in keys if isinstance(k, str)][:50]
                       for g, keys in tracked.items() if isinstance(keys, list) and keys}
@@ -121,6 +147,66 @@ def save(cfg, path=None):
         return True
     except OSError:
         return False
+
+
+# ---------- raccourcis ----------
+def make_trigger(key, mods=()):
+    """Déclencheur à partir d'un nom de touche xkb (« F9 », « a », « Tab ») et de modificateurs ;
+    '' si la combinaison ne peut pas servir de raccourci global."""
+    if not key or "+" in key or " " in key or key.startswith(_MODIFIER_KEYS) or key == "Escape":
+        return ""
+    if key == "ISO_Left_Tab":           # ce que donne Maj+Tab
+        key = "Tab"
+    elif len(key) == 1:
+        key = key.lower()
+    held = [m for m in MODIFIERS if m in mods]
+    strong = any(m != "SHIFT" for m in held)
+    if not (strong or key in _ALONE or (held and len(key) > 1)):
+        return ""
+    return "+".join([*held, key])
+
+
+def parse_trigger(text):
+    """Déclencheur remis en forme (ordre des modificateurs), '' s'il est inutilisable."""
+    if not isinstance(text, str):
+        return ""
+    *mods, key = text.split("+")
+    mods = [m.upper() for m in mods]
+    if any(m not in MODIFIERS for m in mods):
+        return ""
+    return make_trigger(key, mods)
+
+
+def trigger_label(trigger):
+    """« SHIFT+F9 » → « Shift+F9 » ; '' → ''."""
+    if not trigger:
+        return ""
+    *mods, key = trigger.split("+")
+    return "+".join([*(_MOD_LABELS.get(m, m) for m in mods), key.upper() if len(key) == 1 else key])
+
+
+def clean_shortcuts(given):
+    """{action: déclencheur} complet. Ouvrir l'overlay a toujours un raccourci ; deux actions ne
+    partagent jamais le même (la première le garde)."""
+    given = given if isinstance(given, dict) else {}
+    out, used = {}, set()
+    for action, (default, _id, _desc) in SHORTCUTS.items():
+        value = given.get(action, default)
+        trigger = "" if value == "" and action != "toggle" else parse_trigger(value) or default
+        if trigger in used:
+            trigger = ""
+        used.add(trigger)
+        out[action] = trigger
+    return out
+
+
+def portal_id(action, trigger):
+    """Identifiant du raccourci au portail. Les compositeurs retiennent la première liaison d'un
+    identifiant et ignorent ensuite la touche proposée : un raccourci modifié en prend un nouveau."""
+    default, base, _desc = SHORTCUTS[action]
+    if trigger == default:
+        return base
+    return base + "-" + trigger.lower().replace("+", "-")
 
 
 # ---------- formats (sans locale : prévisibles, testables) ----------

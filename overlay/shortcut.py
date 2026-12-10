@@ -13,20 +13,15 @@ from gi.repository import Gio, GLib
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 IFACE = "org.freedesktop.portal.GlobalShortcuts"
-SHORTCUT_ID = "toggle-overlay"
 
 
 class GlobalShortcut:
-    """`on_activated` : rappel du raccourci principal (ouvrir / fermer). `extra` : autres raccourcis,
-    [(id, déclencheur préféré, description, rappel)] — le compositeur peut les relier autrement."""
+    """`bindings` : [(id, déclencheur préféré, description, rappel)] — le compositeur peut les relier
+    autrement."""
 
-    def __init__(self, on_activated, trigger="SHIFT+Tab", description="Toggle the Ludodex overlay", extra=()):
-        self.on_activated, self.trigger, self.description = on_activated, trigger, description
-        self.handlers = {SHORTCUT_ID: on_activated}
-        self.shortcuts = [(SHORTCUT_ID, trigger, description)]
-        for sid, trig, desc, cb in extra:
-            self.handlers[sid] = cb
-            self.shortcuts.append((sid, trig, desc))
+    def __init__(self, bindings):
+        self.handlers = {sid: cb for sid, _trig, _desc, cb in bindings}
+        self.shortcuts = [(sid, trig, desc) for sid, trig, desc, _cb in bindings]
         self.bus = self.session = None
         self.ok = False
 

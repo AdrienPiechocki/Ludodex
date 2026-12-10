@@ -83,7 +83,8 @@ class SettingsMixin:
             description=tr("Hide a screen from the main window. Nothing is deleted."))
         self._module_sw = {}
         for name, label in (("pick", "Pick"), ("retro", "Retrospective"), ("notes", "Notes"),
-                            ("achievements", "Achievements"), ("wishlist", "Wishlist")):
+                            ("achievements", "Achievements"), ("speedrun", "Speedrun"),
+                            ("wishlist", "Wishlist")):
             sw = Adw.SwitchRow(title=tr(label), active=P.module_enabled(self.con, name))
             sw.connect("notify::active", self._on_module, name)
             mod_group.add(sw)
@@ -190,11 +191,13 @@ class SettingsMixin:
                 ("achievements", tr("Achievements"), tr("Unlock pop-ups and the achievement list")),
                 ("tracked", tr("Tracked achievements"), tr("Pinned achievements and their progress")),
                 ("notes", tr("Notes"), tr("The game's notes, editable")),
-                ("rewind", tr("Rewind"), tr("Replay buffer, clips and screenshots (gpu-screen-recorder)"))):
+                ("rewind", tr("Rewind"), tr("Replay buffer, clips and screenshots (gpu-screen-recorder)")),
+                ("speedrun", tr("Speedrun"), tr("Timer, splits and auto-splitter"))):
             row = Adw.SwitchRow(title=title, subtitle=sub, active=ov_cfg["widgets"][key]["enabled"])
             row.connect("notify::active", self._on_overlay_widget, key)
             widgets.add_row(row)
         ov_group.add(widgets)
+        ov_group.add(self._build_shortcut_rows())
         page.add(ov_group)
         self._overlay_row = ov_row   # référence pour les tests
 
@@ -482,6 +485,92 @@ class SettingsMixin:
 
     def _on_overlay_enabled(self, row, _p):
         P.set_setting(self.con, "overlay_enabled", "1" if row.get_active() else "0")
+
+    # ---------- raccourcis de l'overlay ----------
+    def _build_shortcut_rows(self):
+        from overlay import config as ov_config
+        expander = Adw.ExpanderRow(title=tr("Overlay shortcuts"),
+                                   subtitle=tr("Taken into account the next time the overlay starts"))
+        self._shortcut_buttons = {}
+        for action, label in self._shortcut_names():
+            row = Adw.ActionRow(title=label)
+            button = Gtk.Button(valign=Gtk.Align.CENTER, tooltip_text=tr("Change the shortcut"))
+            button.connect("clicked", lambda _b, a=action: self._capture_shortcut(a))
+            reset = Gtk.Button(icon_name="edit-undo-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                               tooltip_text=tr("Back to the default"))
+            reset.connect("clicked", lambda _b, a=action: self._set_shortcut(a, ov_config.SHORTCUTS[a][0]))
+            row.add_suffix(button)
+            row.add_suffix(reset)
+            expander.add_row(row)
+            self._shortcut_buttons[action] = button
+        self._refresh_shortcut_buttons()
+        return expander
+
+    @staticmethod
+    def _shortcut_names():
+        return (("toggle", tr("Open / close the overlay")), ("screenshot", tr("Screenshot")),
+                ("save_replay", tr("Save the replay")), ("split", tr("Speedrun: start / split")),
+                ("pause", tr("Speedrun: pause")), ("reset", tr("Speedrun: reset")),
+                ("undo", tr("Speedrun: undo the last split")), ("skip", tr("Speedrun: skip the split")))
+
+    def _refresh_shortcut_buttons(self):
+        from overlay import config as ov_config
+        shortcuts = ov_config.load()["shortcuts"]
+        for action, button in self._shortcut_buttons.items():
+            button.set_label(ov_config.trigger_label(shortcuts[action]) or tr("None"))
+
+    def _set_shortcut(self, action, trigger):
+        """Enregistre le raccourci ; renvoie le nom de l'action qui l'utilise déjà, sinon None."""
+        from overlay import config as ov_config
+        cfg = ov_config.load()
+        if trigger:
+            for other, used in cfg["shortcuts"].items():
+                if other != action and used == trigger:
+                    name = dict(self._shortcut_names())[other]
+                    self._toast_settings(tr("Already used by “{name}”", name=name))
+                    return name
+        cfg["shortcuts"][action] = trigger
+        ov_config.save(cfg)
+        self._refresh_shortcut_buttons()
+        return None
+
+    def _capture_shortcut(self, action):
+        """Petit dialogue : la prochaine combinaison pressée devient le raccourci."""
+        from overlay import config as ov_config
+        dlg = Adw.Dialog(content_width=360, title=dict(self._shortcut_names())[action])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18, margin_bottom=18,
+                      margin_start=18, margin_end=18)
+        box.append(Gtk.Label(label=tr("Press the new shortcut"), css_classes=["title-3"]))
+        hint = tr("A function key, or a combination with Ctrl, Alt or Super. Escape cancels.")
+        if action != "toggle":
+            hint += " " + tr("Backspace removes the shortcut.")
+        note = Gtk.Label(label=hint, wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        box.append(note)
+        view = Adw.ToolbarView(content=box)
+        view.add_top_bar(Adw.HeaderBar())
+        dlg.set_child(view)
+
+        def pressed(_c, keyval, _code, state):
+            from overlay.app_keys import pressed_trigger
+            if keyval == Gdk.KEY_Escape:
+                dlg.close()
+                return True
+            if keyval == Gdk.KEY_BackSpace and not state & Gdk.ModifierType.CONTROL_MASK and action != "toggle":
+                self._set_shortcut(action, "")
+                dlg.close()
+                return True
+            trigger = pressed_trigger(keyval, state)
+            if trigger:                    # un modificateur seul ou une touche refusée : on attend la suite
+                taken = self._set_shortcut(action, trigger)
+                if taken is None:
+                    dlg.close()
+                else:
+                    note.set_label(tr("Already used by “{name}”", name=taken))
+            return True
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", pressed)
+        dlg.add_controller(keys)
+        dlg.present(self._settings_win or self)
 
     def _on_overlay_widget(self, row, _p, key):
         from overlay import config as ov_config

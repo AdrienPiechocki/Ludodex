@@ -16,7 +16,7 @@ from .game_collections import find_collection, list_collections, add_collection,
 from .importers import import_all, add_custom
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
-from . import community, export as retro_export, hltb
+from . import community, export as retro_export, hltb, speedrun, splits_repo
 from . import rules as tracker_rules, tracker
 from .tracker import (tracked_games, tracker_paths, set_tracker, clear_tracker, scan, reset,
                       show_hidden)
@@ -24,8 +24,55 @@ from .ra import (ra_user, ra_key, set_ra_credentials, sync_account, sync_game, r
                  ra_linked_games, link, RaError, account_games)
 
 
+def _splits_repo(con, args):
+    """`repo … --splits` : les auto-splitters communautaires."""
+    if args.action == "validate":
+        if not args.query:
+            raise SystemExit(tr("usage: repo validate <file.yaml>"))
+        try:
+            preset = speedrun.read_preset(args.query)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"! {e}")
+        print(f"{preset['name']} · " + tr("{n} splits", n=len(preset["splits"])))
+        return
+    if args.action not in ("list", "search", "info", "install"):
+        raise SystemExit(tr("with --splits: list, search, info, install or validate"))
+    try:
+        index = splits_repo.load_index()
+        if args.action in ("list", "search"):
+            for e in splits_repo.search(index, args.query or ""):
+                print(f"{e['id']:<44} {e['name']:<34} {e['category']:<12} {e.get('author', '')}")
+            return
+        if not args.query:
+            raise SystemExit(tr("game id or name required"))
+        hits = splits_repo.search(index, args.query)
+        hits = [e for e in index if e["id"] == args.query] or hits
+        if len(hits) != 1:
+            raise SystemExit(tr("{n} results for '{frag}': ", n=len(hits), frag=args.query)
+                             + ", ".join(e["id"] for e in hits))
+        e = hits[0]
+        if args.action == "info":
+            print(f"{e['name']} — {e['category']} ({e['id']}), " + tr("{n} splits", n=e["count"]))
+            for k in ("mod", "author", "version", "description"):
+                if e.get(k):
+                    print(f"  {k}: {e[k]}")
+            return
+        path = splits_repo.install(e)
+        print(tr("installed: {path}", path=path))
+        if args.mod and splits_repo.has_mod(e):
+            print(tr("Mod saved in {folder}", folder=splits_repo.install_mod(e)))
+        if args.game:
+            g = find(con, args.game)
+            speedrun.import_preset(con, g["id"], path)
+            print(tr("attached to {name}", name=g["name"]))
+    except community.CommunityError as e:
+        raise SystemExit(f"! {e}")
+
+
 def _repo(con, args):
     """Sous-commandes `repo` : parcourir, installer et valider les fichiers de succès communautaires."""
+    if args.splits:
+        return _splits_repo(con, args)
     if args.action == "validate":
         if not args.query:
             raise SystemExit(tr("usage: repo validate <file.yaml>"))
@@ -164,6 +211,7 @@ def main():
     rp.add_argument("--game", help=tr("install: library game to attach the file to"))
     rp.add_argument("--log", help=tr("install: log file of that game"))
     rp.add_argument("--mod", action="store_true", help=tr("install: also download the logger mod"))
+    rp.add_argument("--splits", action="store_true", help=tr("speedrun auto-splitters instead of achievements"))
     hl = sub.add_parser("hltb")  # durées HowLongToBeat (jamais récupérées sans cette commande ou le bouton des réglages)
     hl.add_argument("action", choices=["fetch", "show", "link", "set"])
     hl.add_argument("name", nargs="?", help=tr("game name"))

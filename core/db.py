@@ -215,7 +215,7 @@ def pick_owned(con):
 
 
 def module_enabled(con, name):
-    """Vrai si un module d'interface (pick|retro|notes|achievements|wishlist) est affiché ; activé par défaut."""
+    """Vrai si un module d'interface (pick|retro|notes|achievements|speedrun|wishlist) est affiché ; activé par défaut."""
     return get_setting(con, f"module_{name}") != "0"
 
 

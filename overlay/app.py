@@ -6,7 +6,7 @@ Deux états :
   * OUVERT (Maj+Tab) : tous les widgets activés, déplaçables à la souris, réglables
     (⚙), le clavier est pris (notes). Maj+Tab ou Échap referme.
 La fenêtre n'a jamais de contenu quand rien n'est à montrer : transparente et traversable."""
-import argparse, datetime, os, sys, time
+import argparse, datetime, os, sys, threading, time
 from collections import deque
 
 import gi
@@ -25,10 +25,11 @@ except (ValueError, ImportError):
 
 import cairo
 
-from core import tracker
-from core.db import add_note, db, delete_note, note_label, notes_of, save_note
+from core import speedrun, tracker
+from core.db import add_note, db, delete_note, module_enabled, note_label, notes_of, save_note
 from i18n import tr
-from . import APP_ID, config, data, inputs, rewind, windows
+from . import APP_ID, config, data, inputs, rewind, runvideo, windows
+from .app_keys import pressed_trigger
 from .mdrender import MarkdownRenderer
 from .shortcut import GlobalShortcut
 
@@ -90,6 +91,18 @@ levelbar.ld-recap-bar block.filled { background: #f5c542; }
 levelbar.ld-recap-bar block.empty { background: rgba(255,255,255,0.12); }
 .ld-rewind button { color: #f4f4f5; }
 picture.ld-preview { border-radius: 8px; }
+.ld-run-title { font-weight: 700; font-size: 13px; }
+.ld-run-row { padding: 2px 6px; border-radius: 5px; font-size: 13px; font-feature-settings: "tnum"; }
+.ld-run-row.current { background: alpha(#3584e4, 0.45); font-weight: 700; }
+.ld-run-time { font-weight: 800; font-feature-settings: "tnum"; }
+.ld-run-time.paused { color: alpha(white, 0.55); }
+.ld-ahead { color: #57e389; }
+.ld-behind { color: #ff6b6b; }
+.ld-gold { color: #f5c542; font-weight: 800; }
+.ld-run button { color: #f4f4f5; background: alpha(white, 0.12); }
+.ld-run button:hover { background: alpha(white, 0.22); }
+.ld-run button:checked { background: alpha(#3584e4, 0.65); }
+.ld-run .ld-header button { background: none; }
 """
 
 
@@ -1734,7 +1747,359 @@ class RewindCard(Card):
         self.on_mode()
 
 
-CARDS = (ClockCard, AchievementsCard, TrackedCard, NotesCard, RewindCard)
+class SpeedrunCard(Card):
+    """Chronomètre à splits : le run de la catégorie choisie, les écarts au record personnel (PB) et,
+    avec un mod, l'auto-splitter. Les splits se définissent dans la page Speedrun de Ludodex."""
+    KEY, TITLE = "speedrun", "Speedrun"
+    TICK_MS = 40            # affichage des centièmes et lecture du log du mod
+
+    def __init__(self, ov):
+        self.run = self.splitter = None
+        self._auto_sig = self._rows_sig = None
+        self._timeout = 0
+        self.video, self._video_stop_id, self._video_note = None, 0, ""
+        self._closing = False       # l'overlay s'arrête : la vidéo se finalise sans attendre la boucle GTK
+        super().__init__(ov)
+        self._build_body()
+        self.add_css_class("ld-run")
+
+    def extra_classes(self):
+        return ["ld-run"]
+
+    def build_settings(self):
+        self._setting_row(tr("Timer size"), self._spin("size", 8, 120, 2))
+        self._setting_row(tr("Width"), self._spin("width", 200, 1200, 20))
+        self._setting_row(tr("Splits shown"), self._spin("rows", 3, 30, after=self.render))
+        self._setting_row(tr("Show statistics"), self._switch("show_stats", after=self.render))
+        self._pop_box.append(Gtk.Label(label=tr("Record runs on video"), xalign=0))
+        self._chips("video", [("off", tr("Never")), ("pb", tr("Records")), ("finished", tr("Finished")),
+                              ("all", tr("All"))])
+
+    def apply(self):
+        super().apply()
+        if hasattr(self, "rows"):
+            self.rows.set_size_request(self.cfg["width"], -1)
+            self.render()
+
+    def _build_body(self):
+        self.title = Gtk.Label(xalign=0, css_classes=["ld-run-title"], ellipsize=3, max_width_chars=30)
+        self.body.append(self.title)
+        self.cat_slot = Gtk.Box()
+        self.body.append(self.cat_slot)
+        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=4)
+        self.rows.set_size_request(self.cfg["width"], -1)
+        self.body.append(self.rows)
+        self.time = Gtk.Label(xalign=1, css_classes=["ld-run-time"])
+        self.body.append(self.time)
+        self.summary = Gtk.Label(xalign=0, wrap=True, max_width_chars=34, css_classes=["ld-ach-desc"])
+        self.body.append(self.summary)
+        self.video_label = Gtk.Label(xalign=0, wrap=True, max_width_chars=34, css_classes=["ld-status"])
+        self.body.append(self.video_label)
+        self.controls = Gtk.Box(spacing=4, margin_top=6, homogeneous=True)
+        self.split_btn = Gtk.Button()
+        self.split_btn.connect("clicked", lambda _b: self.act("split"))
+        self.pause_btn = Gtk.Button(icon_name="media-playback-pause-symbolic", tooltip_text=tr("Pause"))
+        self.pause_btn.connect("clicked", lambda _b: self.act("pause"))
+        self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=tr("Undo the last split"))
+        self.undo_btn.connect("clicked", lambda _b: self.act("undo"))
+        self.skip_btn = Gtk.Button(icon_name="media-skip-forward-symbolic", tooltip_text=tr("Skip this split"))
+        self.skip_btn.connect("clicked", lambda _b: self.act("skip"))
+        self.reset_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Reset"))
+        self.reset_btn.connect("clicked", lambda _b: self.act("reset"))
+        for b in (self.split_btn, self.pause_btn, self.undo_btn, self.skip_btn, self.reset_btn):
+            self.controls.append(b)
+        self.body.append(self.controls)
+        self.hint = Gtk.Label(label=tr("No splits for this game yet: define them in Ludodex → Speedrun."),
+                              wrap=True, xalign=0, max_width_chars=34, css_classes=["ld-ach-desc"])
+        self.body.append(self.hint)
+
+    # -- run
+    def active(self):
+        return self.run is not None and self.run.timer.state != "idle"
+
+    def sync(self):
+        """Suit la base : catégorie choisie, splits et auto-splitter modifiés dans l'application.
+        Pendant un run, rien ne bouge."""
+        if self.ov.con is None or self.ov.gid is None or self.active():
+            return
+        con = self.ov.con
+        cat = None
+        if self.cfg["enabled"] and module_enabled(con, "speedrun"):
+            cat = speedrun.current_category(con, self.ov.gid)
+        had = self.run is not None
+        if cat is None:
+            self.run = self.splitter = None
+        else:
+            if self.run is None or self.run.cid != cat["id"]:
+                self.run, self._auto_sig = speedrun.Run(con, cat["id"], listener=self._on_run_event), None
+            else:
+                self.run.reload()
+            sig = (cat["id"], *(cat[k] for k in speedrun.AUTO_FIELDS))
+            if sig != self._auto_sig:       # sinon on garde la position de lecture du log
+                self._auto_sig, self.splitter = sig, speedrun.AutoSplitter(self.run)
+            if not self._timeout:
+                self._timeout = GLib.timeout_add(self.TICK_MS, self._frame)
+        self.render()
+        if had != (self.run is not None):
+            self.ov.refresh()
+
+    def _frame(self):
+        if self.run is None:
+            self._timeout = 0
+            return False
+        try:
+            if self.splitter is not None and self.splitter.poll():
+                self.render()
+        except Exception as e:      # base momentanément verrouillée…
+            print("overlay:", e)
+        if self.get_visible() and self.run.timer.state == "running":
+            self._render_time()
+        if self.video is not None and (error := self.video.failed()) is not None:
+            self._drop_video()
+            self._video_note = tr("Recording failed: {error}", error=error)
+            self.render()
+        return True
+
+    def act(self, what):
+        """« split » (démarre si prêt), « pause », « undo », « skip » ou « reset »."""
+        if self.run is None:
+            return
+        try:
+            changed = getattr(self.run, what)()
+        except Exception as e:
+            print("overlay:", e)
+            return
+        if changed:
+            self.render()
+
+    def stop(self):
+        """Fin de l'overlay ou changement de jeu : un run en cours compte comme tentative."""
+        self._closing = True
+        try:
+            if self.active():
+                try:
+                    self.run.reset()
+                except Exception as e:
+                    print("overlay:", e)
+            self._end_video()
+        finally:
+            self._closing = False
+        self.run = self.splitter = None
+        self._rows_sig = None
+
+    # -- vidéo du run
+    def _on_run_event(self, event, **info):
+        if event == "start":
+            self._start_video()
+            return
+        if self.video is None:
+            return
+        if event == "finish":
+            self.video.result.update(info)
+            self._cancel_video_stop()
+            self._video_stop_id = GLib.timeout_add_seconds(runvideo.TAIL_SEC, self._video_tail_done)
+        elif event == "unfinish":           # l'arrivée est annulée : on continue de filmer
+            self._cancel_video_stop()
+            self.video.result.update(run_id=None, total=0, pb=False)
+        elif event == "abandon":
+            self.video.result.update(info)
+            self._end_video()
+        elif event == "close":
+            self._end_video()
+
+    def _start_video(self):
+        self._end_video()                   # la queue du run précédent s'arrête là
+        self._video_note = ""
+        if self.cfg["video"] == "off":
+            return
+        rw = self.ov.rewind
+        if not rw.recorder.available():
+            self._video_note = tr("Recording unavailable: install gpu-screen-recorder")
+            return
+        target, gsr_ok = rw.target()
+        cyber = rw.in_cyberrealm()
+        if not gsr_ok or self.ov.game_missing() or (cyber and not rw._prepare_portal()):
+            self._video_note = tr("Recording unavailable: the game screen can't be captured")
+            return
+        c = rw.cfg                          # image et son : les réglages du widget Rewind
+        audio = None
+        if c["audio_src"] == "desktop":
+            audio = "default_output"
+        elif c["audio_src"] == "game":
+            audio = rewind.audio_source(rewind.find_game_audio(self.ov._game_pids())) or None
+        try:
+            self.video = runvideo.RunRecording(
+                rewind.user_dir("videos") / "Ludodex" / ".rewind",
+                lambda dest: runvideo.record_argv(target, c["fps"], audio, c["bitrate"], dest, not cyber))
+        except OSError as e:
+            self._video_note = tr("Recording failed: {error}", error=str(e))
+            return
+        # le jeu et la catégorie au départ : ils peuvent avoir changé quand la vidéo se termine
+        self.video.names = (self.ov.game_name, self.run.category["name"])
+
+    def _cancel_video_stop(self):
+        if self._video_stop_id:
+            GLib.source_remove(self._video_stop_id)
+        self._video_stop_id = 0
+
+    def _video_tail_done(self):
+        self._video_stop_id = 0
+        self._end_video()
+        self.render()
+        return False
+
+    def _drop_video(self):
+        self._cancel_video_stop()
+        video, self.video = self.video, None
+        if video is not None:
+            video.stop()
+
+    def _end_video(self):
+        """Arrête l'enregistrement en cours et garde la vidéo si le réglage le demande."""
+        self._cancel_video_stop()
+        video, self.video = self.video, None
+        if video is None:
+            return
+        r = video.result
+        dest = None
+        if runvideo.keep(self.cfg["video"], r["total"] > 0, r["pb"]):
+            game, cat = video.names
+            dest = runvideo.video_file(rewind.user_dir("videos"), game, cat, video.started, r["total"])
+        if self._closing:
+            self._video_saved(r["run_id"], video.stop(dest))
+            return
+
+        def work():
+            path = video.stop(dest)
+            GLib.idle_add(self._video_saved, r["run_id"], path)
+        # pas un démon : quitter juste après attend que le fichier soit rangé
+        threading.Thread(target=work).start()
+
+    def _video_saved(self, run_id, path):
+        if path is None:
+            return False
+        try:
+            if run_id is not None:
+                speedrun.set_run_video(self.ov.con, run_id, path)
+        except Exception as e:          # base verrouillée : le fichier est là quand même
+            print("overlay:", e)
+        self._video_note = tr("Run video saved")
+        self.render()
+        return False
+
+    def wants_display(self):
+        return self.cfg["pinned"] and self.run is not None
+
+    def on_mode(self):
+        if hasattr(self, "controls"):
+            if self.interactive and self.video is None:
+                self._video_note = ""
+            self.render()
+
+    # -- affichage
+    def _pick_category(self, cid):
+        speedrun.set_current(self.ov.con, self.ov.gid, cid)
+        self.sync()
+
+    def _render_categories(self):
+        cats = speedrun.categories(self.ov.con, self.ov.gid) if self.interactive and self.run else []
+        show = len(cats) > 1 and not self.active()
+        sig = (show, self.run.cid if self.run else None, tuple((c["id"], c["name"]) for c in cats))
+        if sig == getattr(self, "_cat_sig", None):
+            return
+        self._cat_sig = sig
+        while (child := self.cat_slot.get_first_child()) is not None:
+            self.cat_slot.remove(child)
+        if show:
+            row = chips([(c["id"], c["name"]) for c in cats], self.run.cid, self._pick_category)
+            row.set_hexpand(True)
+            self.cat_slot.append(row)
+
+    def _render_rows(self):
+        run = self.run
+        n, at, shown = len(run.segments), run.timer.index, self.cfg["rows"]
+        indices = list(range(n))
+        if n > shown:
+            # fenêtre autour du split en cours ; le dernier (l'arrivée) reste toujours visible
+            first = min(max(at - (shown - 1) // 2, 0), n - shown)
+            indices = list(range(first, first + shown - 1)) + [n - 1]
+        sig = (run.cid, run.timer.state, tuple(run.timer.times),
+               tuple((run.segments[i]["name"], run.stats["pb_times"].get(run.segments[i]["id"])) for i in indices))
+        if sig == self._rows_sig:
+            return
+        self._rows_sig = sig
+        while (child := self.rows.get_first_child()) is not None:
+            self.rows.remove(child)
+        for i in indices:
+            seg = run.segments[i]
+            current = run.timer.state == "running" and i == at
+            row = Gtk.Box(spacing=10, css_classes=["ld-run-row"] + (["current"] if current else []))
+            row.append(Gtk.Label(label=seg["name"], xalign=0, hexpand=True, ellipsize=3, max_width_chars=20))
+            delta = run.delta(i)
+            gold = run.is_gold(i)
+            if delta is not None or gold:
+                css = "ld-gold" if gold else "ld-ahead" if delta < 0 else "ld-behind"
+                text = "★" if delta is None else speedrun.format_delta(delta)
+                row.append(Gtk.Label(label=text, css_classes=[css]))
+            if i < at:
+                shown_time = run.timer.times[i]
+            else:
+                shown_time = run.stats["pb_times"].get(seg["id"])
+            row.append(Gtk.Label(label=speedrun.format_time(shown_time, 1), xalign=1, width_chars=8))
+            self.rows.append(row)
+
+    def _render_time(self):
+        timer = self.run.timer
+        ms = timer.elapsed()
+        css = ["ld-run-time"]
+        if timer.paused:
+            css.append("paused")
+        elif timer.state != "idle" and self.run.segments:
+            # en avance ou en retard sur le temps du PB au split visé (ou atteint, à l'arrivée)
+            i = min(timer.index, len(self.run.segments) - 1)
+            pb = self.run.stats["pb_times"].get(self.run.segments[i]["id"])
+            if pb is not None:
+                css.append("ld-behind" if ms > pb else "ld-ahead")
+        self.time.set_css_classes(css)
+        self.time.set_markup(f'<span size="{self.cfg["size"] * 1024}">{speedrun.format_time(ms)}</span>')
+
+    def render(self):
+        if not hasattr(self, "hint"):
+            return
+        run = self.run
+        ready = run is not None and bool(run.segments)
+        self.hint.set_visible(self.interactive and not ready)
+        for w in (self.title, self.rows, self.time):
+            w.set_visible(run is not None)
+        self.summary.set_visible(ready and self.cfg["show_stats"])
+        self.controls.set_visible(ready and self.interactive)
+        recording = self.video is not None
+        self.video_label.set_visible(recording or bool(self._video_note))
+        self.video_label.set_label("● REC" if recording else self._video_note)
+        self.video_label.set_css_classes(["ld-rec"] if recording else ["ld-status"])
+        self._render_categories()
+        if run is None:
+            return
+        st = run.stats
+        self.title.set_label(f"{run.category['name']} · {tr('{n} attempts', n=st['attempts'])}")
+        self._render_rows()
+        self._render_time()
+        self.summary.set_label(" · ".join((
+            f"PB {speedrun.format_time(st['pb'])}",
+            f"{tr('Sum of best')} {speedrun.format_time(st['sum_of_best'])}",
+            f"{tr('Best possible')} {speedrun.format_time(run.best_possible())}")))
+        state, paused = run.timer.state, run.timer.user_paused
+        self.split_btn.set_label(tr("Start") if state == "idle" else tr("Split"))
+        self.split_btn.set_sensitive(state != "finished" and not paused)
+        self.pause_btn.set_icon_name("media-playback-start-symbolic" if paused else "media-playback-pause-symbolic")
+        self.pause_btn.set_sensitive(state == "running")
+        self.undo_btn.set_sensitive(bool(run.timer.times))
+        self.skip_btn.set_sensitive(state == "running" and run.timer.index < len(run.segments) - 1)
+        self.reset_btn.set_sensitive(state != "idle")
+        self.queue_resize()
+
+
+CARDS = (ClockCard, AchievementsCard, TrackedCard, NotesCard, RewindCard, SpeedrunCard)
 
 
 # ------------------------------------------------------------------ application
@@ -1750,6 +2115,10 @@ def parse_args(argv):
     p.add_argument("--screenshot", action="store_true", help="Rewind: take a screenshot of the game")
     p.add_argument("--save-replay", nargs="?", type=int, const=0, metavar="MIN",
                    help="Rewind: save the last MIN minutes of the replay buffer (default: the widget's setting)")
+    for flag, text in (("split", "start the run or split"), ("run-pause", "pause / resume the run"),
+                       ("run-reset", "reset the run"), ("run-undo", "undo the last split"),
+                       ("run-skip", "skip the current split")):
+        p.add_argument(f"--{flag}", action="store_true", help=f"Speedrun: {text}")
     return p.parse_args(argv)
 
 
@@ -1791,6 +2160,10 @@ class Overlay(Gtk.Application):
             self.rewind.screenshot()
         if ns.save_replay is not None and self.win:
             self.rewind.save_replay(ns.save_replay * 60 or None)
+        for flag, what in (("split", "split"), ("run_pause", "pause"), ("run_reset", "reset"),
+                           ("run_undo", "undo"), ("run_skip", "skip")):
+            if getattr(ns, flag) and self.win:
+                self.speedrun.act(what)
         if self.win is None:
             self.quit()   # ni jeu ni fenêtre : rien à faire (ex. --toggle sans overlay lancé)
         return 0
@@ -1806,6 +2179,8 @@ class Overlay(Gtk.Application):
         self.motifs, self._pids_at = data.motifs(self.con, gid), 0.0
         if hasattr(self, "rewind"):
             self.rewind.flush_memo()        # pense-bête de l'ancienne session, avant d'en changer
+        if hasattr(self, "speedrun"):
+            self.speedrun.stop()            # le run de l'ancien jeu s'arrête là
         self.session_id, self.session_started = None, time.time()
         self._wait_until = time.monotonic() + SESSION_WAIT_SEC
         self.known = data.unlocked(self.con, gid)   # base : on n'annonce que les NOUVEAUX succès
@@ -1815,10 +2190,7 @@ class Overlay(Gtk.Application):
             self.hold()
             GLib.timeout_add(1000, self._tick)
             GLib.timeout_add_seconds(POLL_SEC, self._poll)
-            self.shortcut = GlobalShortcut(
-                lambda: self.set_interactive(not self.interactive),
-                extra=[("rewind-screenshot", "SHIFT+F12", "Ludodex: screenshot", lambda: self.rewind.screenshot()),
-                       ("rewind-save", "SHIFT+F11", "Ludodex: save the replay", lambda: self.rewind.save_replay())])
+            self.shortcut = GlobalShortcut(self._bindings())
             self.shortcut.start()
         if self.tracker is None:
             self.tracker = windows.GameWindow(self._game_pids, self.game_name, self._on_game_window,
@@ -1839,6 +2211,7 @@ class Overlay(Gtk.Application):
                 c.list.force()
             elif isinstance(c, TrackedCard):
                 c.force()
+        self.speedrun.sync()
         self._poll()
         self.rewind.on_game()
         if not self.rewind.recorder.running():
@@ -1847,11 +2220,21 @@ class Overlay(Gtk.Application):
                                             and self.rewind.start_recorder()) and False)
         self.refresh()
 
+    def _bindings(self):
+        """Raccourcis globaux à demander au portail, selon les réglages."""
+        actions = {"toggle": lambda: self.set_interactive(not self.interactive),
+                   "screenshot": lambda: self.rewind.screenshot(),
+                   "save_replay": lambda: self.rewind.save_replay()}
+        for what in ("split", "pause", "reset", "undo", "skip"):
+            actions[what] = lambda w=what: self.speedrun.act(w)
+        return [(config.portal_id(a, t), t, config.SHORTCUTS[a][2], actions[a])
+                for a, t in self.cfg["shortcuts"].items() if t]
+
     def shutdown(self, *_):
         for c in getattr(self, "cards", []):
             if isinstance(c, NotesCard):
                 c.flush()
-            elif isinstance(c, RewindCard):
+            elif isinstance(c, (RewindCard, SpeedrunCard)):
                 c.stop()
         self.save(now=True)
         if self.tracker:
@@ -1888,7 +2271,8 @@ class Overlay(Gtk.Application):
         self.canvas = Canvas()
         self.canvas.on_drag_end = self.save
         # Rappel du raccourci : hors du canevas, ce n'est pas un widget qu'on déplace ou règle.
-        self.hint = Gtk.Revealer(child=Gtk.Label(label=tr("Press Shift+Tab to toggle the overlay"),
+        keys_label = config.trigger_label(self.cfg["shortcuts"]["toggle"])
+        self.hint = Gtk.Revealer(child=Gtk.Label(label=tr("Press {keys} to toggle the overlay", keys=keys_label),
                                                  css_classes=["ld-hint"]),
                                  transition_type=Gtk.RevealerTransitionType.CROSSFADE,
                                  transition_duration=TOAST_ANIM_MS, halign=Gtk.Align.CENTER,
@@ -1897,6 +2281,7 @@ class Overlay(Gtk.Application):
         root.add_overlay(self.hint)
         win.set_child(root)
         self.cards = [cls(self) for cls in CARDS]
+        self.speedrun = next(c for c in self.cards if isinstance(c, SpeedrunCard))
         self.rewind = next(c for c in self.cards if isinstance(c, RewindCard))
         for c in self.cards:
             self.canvas.add(c)
@@ -1920,9 +2305,8 @@ class Overlay(Gtk.Application):
         return None
 
     def _on_key(self, _ctl, keyval, _code, state):
-        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
-        if self.interactive and ((keyval in (Gdk.KEY_ISO_Left_Tab, Gdk.KEY_Tab) and shift)
-                                 or keyval == Gdk.KEY_Escape):
+        if self.interactive and (keyval == Gdk.KEY_Escape
+                                 or pressed_trigger(keyval, state) == self.cfg["shortcuts"]["toggle"]):
             self.set_interactive(False)
             return True
         return False
@@ -2151,6 +2535,10 @@ class Overlay(Gtk.Application):
         for c in self.cards:
             if isinstance(c, TrackedCard) and c.cfg["enabled"]:
                 c.reload()
+        try:
+            self.speedrun.sync()
+        except Exception as e:
+            print("overlay:", e)
         for a in fresh:
             ach.push(a)
         self.rewind.on_achievements(fresh)
@@ -2163,7 +2551,12 @@ class Overlay(Gtk.Application):
             if self._save_id:
                 GLib.source_remove(self._save_id)
             self._save_id = 0
-            config.save(self.cfg)
+            self._write_config()
         elif not self._save_id:
             self._save_id = GLib.timeout_add(400, lambda: (setattr(self, "_save_id", 0),
-                                                           config.save(self.cfg), False)[-1])
+                                                           self._write_config(), False)[-1])
+
+    def _write_config(self):
+        # les raccourcis ne se règlent que dans l'application : on garde ceux du fichier, qu'elle a pu
+        # changer depuis le démarrage de l'overlay
+        config.save(dict(self.cfg, shortcuts=config.load()["shortcuts"]))

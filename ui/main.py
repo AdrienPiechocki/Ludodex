@@ -16,13 +16,15 @@ from .retrospec import RetroMixin
 from .notes import NotesMixin
 from .achievements import AchievementsMixin
 from .wishlist import WishlistMixin
+from .speedrun import ICON as SPEEDRUN_ICON, SpeedrunMixin
 from .settingsui import SettingsMixin
 from .libshare import LibShareMixin
 
-MODULES = ("pick", "retro", "notes", "achievements", "wishlist")  # ordre CANONIQUE de la barre de navigation
+MODULES = ("pick", "retro", "notes", "achievements", "speedrun", "wishlist")  # ordre CANONIQUE de la barre de navigation
 
 
-class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SettingsMixin, LibShareMixin,
+class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SpeedrunMixin,
+          SettingsMixin, LibShareMixin,
           Adw.ApplicationWindow):
 
     def __init__(self, app, do_import=True):
@@ -48,6 +50,7 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
                            "retro": (tr("Retrospective"), "document-open-recent-symbolic"),
                            "notes": (tr("Notes"), "document-edit-symbolic"),
                            "achievements": (tr("Achievements"), "starred-symbolic"),
+                           "speedrun": (tr("Speedrun"), SPEEDRUN_ICON),
                            "wishlist": (tr("Wishlist"), "emblem-favorite-symbolic")}
         self.lib_sort = P.get_setting(self.con, "lib_sort")
         if self.lib_sort not in ("name", "recent", "played"):
@@ -67,6 +70,7 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         self._pages = {"pick": self._build_pick(), "lib": self._build_library_page(),
                        "retro": self._build_retro_page(), "notes": self._build_notes_page(),
                        "achievements": self._build_achievements_page(),
+                       "speedrun": self._build_speedrun_page(),
                        "wishlist": self._build_wishlist_page()}
         # le sélecteur doit exister avant _sync_modules : il se détache et se rebranche
         # à chaque reconstruction de la barre
@@ -101,6 +105,8 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         self._sync_wishlist_bg()
         self._fetch_wl_covers_bg()
         self.connect("notify::is-active", lambda w, _p: w.is_active() and self._refresh_stats())
+        self.connect("notify::is-active", lambda w, _p: w.is_active()
+                     and self.stack.get_visible_child_name() == "speedrun" and self._refresh_speedrun())
         self.connect("close-request", self._on_close)
         if moved:
             self.toasts.add_toast(Adw.Toast.new(tr("{n} inactive game(s) set to paused", n=len(moved))))

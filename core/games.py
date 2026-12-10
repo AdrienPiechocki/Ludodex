@@ -7,9 +7,11 @@
 # la cascade n'agissant que si `PRAGMA foreign_keys` est actif sur la connexion.
 _TABLES_DU_JEU = ("sessions", "collection_games", "game_notes", "game_notes_legacy", "captures",
                   "steam_note_tombstones", "tracker_logs", "achievements", "ra_achievements",
-                  "steam_achievements", "gog_achievements")
+                  "steam_achievements", "gog_achievements", "speedrun_splits", "speedrun_runs", "speedrun_segments",
+                  "speedrun_categories")
 # Réglages au nom suffixé de l'id du jeu (suivi YAML, RetroAchievements, succès absents).
-_REGLAGES_DU_JEU = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_title_", "gog_noach_", "steam_noach_")
+_REGLAGES_DU_JEU = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_title_", "gog_noach_", "steam_noach_",
+                    "speedrun_cat_")
 
 
 def delete_game(con, gid):

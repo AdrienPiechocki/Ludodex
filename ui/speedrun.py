@@ -1,0 +1,539 @@
+"""speedrun.py — page « Speedrun » : les splits et l'auto-splitter de chaque jeu, et les statistiques
+de ses runs. Le chronomètre, lui, est le widget Speedrun de l'overlay."""
+import datetime
+import os
+import threading
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk
+
+import picker as P
+from core import speedrun as SR
+from core import splits_repo as REPO
+from i18n import tr
+
+ICON = "preferences-system-time-symbolic"
+HISTORY_ROWS = 30
+
+
+class SpeedrunMixin:
+
+    # ---------- page : liste des jeux + détail ----------
+    def _build_speedrun_page(self):
+        self.sr_game_id = None
+        self._sr_sig = None
+
+        self.sr_search = Gtk.SearchEntry(margin_start=6, margin_end=6, margin_bottom=6)
+        if hasattr(self.sr_search, "set_placeholder_text"):  # GTK >= 4.10
+            self.sr_search.set_placeholder_text(tr("Search games…"))
+        self.sr_search.connect("search-changed", lambda *_: self._fill_sr_games())
+        self.sr_only = Gtk.ToggleButton(icon_name=ICON, active=bool(SR.games_with_runs(self.con)),
+                                        tooltip_text=tr("Only games with splits"), valign=Gtk.Align.CENTER)
+        self.sr_only.connect("toggled", lambda *_: self._fill_sr_games())
+        head = Gtk.Box(spacing=6, margin_top=8, margin_bottom=6, margin_start=12, margin_end=6)
+        head.append(Gtk.Label(label=tr("Speedrun"), xalign=0, hexpand=True, css_classes=["heading"]))
+        head.append(self.sr_only)
+        self.sr_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, css_classes=["navigation-sidebar"])
+        self.sr_list.connect("row-selected", self._on_sr_game)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        left.append(head)
+        left.append(self.sr_search)
+        left.append(Gtk.ScrolledWindow(child=self.sr_list, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
+
+        empty = Adw.StatusPage(icon_name=ICON, vexpand=True, title=tr("Speedrun"),
+                               description=tr("Pick a game on the left to define its splits and see your runs. "
+                                              "The timer is the Speedrun widget of the in-game overlay."))
+        self.sr_detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
+                                 margin_top=12, margin_bottom=18, margin_start=12, margin_end=12)
+        self.sr_scroll = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=900, child=self.sr_detail),
+                                            hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.sr_right = Gtk.Stack()
+        self.sr_right.add_named(empty, "empty")
+        self.sr_right.add_named(self.sr_scroll, "detail")
+
+        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        paned.set_start_child(left)
+        paned.set_end_child(self.sr_right)
+        paned.set_resize_start_child(False)
+        paned.set_shrink_start_child(False)
+        paned.set_position(260)
+        self._fill_sr_games()
+        return paned
+
+    def _sr_games(self):
+        with_runs = SR.games_with_runs(self.con)
+        q = self.sr_search.get_text().strip().casefold()
+        only = self.sr_only.get_active()
+        rows = self.con.execute("SELECT id, name, hidden FROM games ORDER BY name COLLATE NOCASE").fetchall()
+        return [(g, g["id"] in with_runs) for g in rows
+                if (g["id"] == self.sr_game_id or g["id"] in with_runs or (not only and not g["hidden"]))
+                and (not q or q in g["name"].casefold())]
+
+    def _fill_sr_games(self):
+        while (child := self.sr_list.get_first_child()) is not None:
+            self.sr_list.remove(child)
+        selected = None
+        for g, has in self._sr_games():
+            row = Adw.ActionRow(title=GLib.markup_escape_text(g["name"]))
+            row._gid = g["id"]
+            if has:
+                row.add_suffix(Gtk.Image(icon_name=ICON, css_classes=["accent"]))
+            self.sr_list.append(row)
+            if g["id"] == self.sr_game_id:
+                selected = row
+        if selected is not None:
+            self.sr_list.select_row(selected)
+
+    def _on_sr_game(self, _lb, row):
+        if row is not None and row._gid != self.sr_game_id:
+            self._show_sr_game(row._gid)
+
+    def _goto_speedrun_game(self, gid, win=None):
+        """Depuis la fiche d'un jeu : ouvre la page Speedrun sur ce jeu."""
+        if win is not None:
+            win.close()
+        self.sr_search.set_text("")
+        self.stack.set_visible_child_name("speedrun")
+        self._show_sr_game(gid)
+        self._fill_sr_games()
+
+    def _refresh_speedrun(self):
+        """À l'ouverture de la page et au retour sur la fenêtre : des runs ont pu être faits en jeu.
+        Rien n'est reconstruit si la base n'a pas bougé (la saisie en cours reste en place)."""
+        self._fill_sr_games()
+        if self.sr_game_id is not None and self._sr_signature() != self._sr_sig:
+            self._show_sr_game(self.sr_game_id)
+
+    def _sr_signature(self):
+        gid = self.sr_game_id
+        return tuple(tuple(tuple(r) for r in self.con.execute(
+            f"SELECT * FROM {table} WHERE game_id=? ORDER BY rowid", (gid,)))
+            for table in ("speedrun_categories", "speedrun_segments", "speedrun_runs"))
+
+    # ---------- détail d'un jeu ----------
+    def _show_sr_game(self, gid):
+        keep = self.sr_scroll.get_vadjustment().get_value() if gid == self.sr_game_id else 0
+        self.sr_game_id = gid
+        g = self.con.execute("SELECT name FROM games WHERE id=?", (gid,)).fetchone()
+        while (child := self.sr_detail.get_first_child()) is not None:
+            self.sr_detail.remove(child)
+        if g is None:
+            self.sr_game_id = None
+            self.sr_right.set_visible_child_name("empty")
+            return
+        self.sr_right.set_visible_child_name("detail")
+        self.sr_detail.append(Gtk.Label(label=g["name"], xalign=0, wrap=True, css_classes=["title-2"]))
+        cat = SR.current_category(self.con, gid)
+        if cat is None:
+            self.sr_detail.append(self._sr_no_category())
+        else:
+            self.sr_detail.append(self._sr_category_bar(cat))
+            st = SR.stats(self.con, cat["id"])
+            self.sr_detail.append(self._sr_tiles(st))
+            self.sr_detail.append(self._sr_splits_group(cat, st))
+            self.sr_detail.append(self._sr_auto_group(cat))
+            self._sr_history(cat, st)
+        self._sr_sig = self._sr_signature()
+        if keep:
+            GLib.idle_add(lambda: self.sr_scroll.get_vadjustment().set_value(keep) and False)
+
+    def _sr_reload(self):
+        if self.sr_game_id is not None:
+            self._show_sr_game(self.sr_game_id)
+        self._fill_sr_games()
+
+    def _sr_no_category(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=24)
+        box.append(Gtk.Label(label=tr("No speedrun for this game yet."), css_classes=["dim-label"]))
+        new = Gtk.Button(label=tr("New category"), halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
+        new.connect("clicked", self._on_sr_new)
+        comm = Gtk.Button(label=tr("Community auto-splitters…"), halign=Gtk.Align.CENTER, css_classes=["pill"])
+        comm.connect("clicked", self._on_sr_community)
+        imp = Gtk.Button(label=tr("Import an auto-splitter…"), halign=Gtk.Align.CENTER, css_classes=["pill"])
+        imp.connect("clicked", self._on_sr_import)
+        box.append(new)
+        box.append(comm)
+        box.append(imp)
+        return box
+
+    def _sr_category_bar(self, cat):
+        cats = SR.categories(self.con, self.sr_game_id)
+        ids = [c["id"] for c in cats]
+        dd = Gtk.DropDown.new_from_strings([c["name"] for c in cats])
+        dd.set_selected(ids.index(cat["id"]))
+        dd.set_tooltip_text(tr("Category (also the one the overlay times)"))
+
+        def picked(w, _p):
+            SR.set_current(self.con, self.sr_game_id, ids[w.get_selected()])
+            GLib.idle_add(lambda: self._sr_reload() and False)
+        dd.connect("notify::selected", picked)
+        bar = Gtk.Box(spacing=6)
+        bar.append(dd)
+        for icon, tip, cb in (("list-add-symbolic", tr("New category"), self._on_sr_new),
+                              ("document-edit-symbolic", tr("Rename category"), self._on_sr_rename),
+                              ("user-trash-symbolic", tr("Delete category"), self._on_sr_delete),
+                              ("document-open-symbolic", tr("Import an auto-splitter…"), self._on_sr_import),
+                              ("system-users-symbolic", tr("Community auto-splitters…"), self._on_sr_community)):
+            b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat"])
+            b.connect("clicked", cb)
+            bar.append(b)
+        return bar
+
+    def _sr_tiles(self, st):
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=8,
+                           row_spacing=8, max_children_per_line=6, min_children_per_line=2)
+        pb, sob = st["pb"], st["sum_of_best"]
+        save = None if pb is None or sob is None else max(0, pb - sob)
+        rate = f"{st['finished']} ({round(100 * st['finished'] / st['attempts'])} %)" if st["attempts"] else "0"
+        for label, value in ((tr("Personal best"), SR.format_time(pb)),
+                             (tr("Sum of best"), SR.format_time(sob)),
+                             (tr("Possible time save"), SR.format_time(save)),
+                             (tr("Attempts"), str(st["attempts"])),
+                             (tr("Finished runs"), rate),
+                             (tr("Time in runs"), SR.format_time(st["total_ms"], 0))):
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["retro-card"])
+            card.append(Gtk.Label(label=value, xalign=0, css_classes=["title-3", "numeric"]))
+            card.append(Gtk.Label(label=label, xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
+            flow.append(card)
+        return flow
+
+    # -- splits
+    def _sr_splits_group(self, cat, st):
+        group = Adw.PreferencesGroup(
+            title=tr("Splits"),
+            description=tr("In order; the last one ends the run. The auto-split pattern (optional) is a regular "
+                           "expression: the split is taken when the mod writes a matching line."))
+        grid = Gtk.Grid(column_spacing=8, row_spacing=6)
+        for col, text in enumerate((tr("Name"), tr("Auto-split pattern"), tr("PB segment"),
+                                    tr("Best"), tr("Average"))):
+            grid.attach(Gtk.Label(label=text, xalign=0 if col < 2 else 1, css_classes=["dim-label", "caption"]),
+                        col, 0, 1, 1)
+        for row, seg in enumerate(st["segments"], start=1):
+            name = Gtk.Entry(text=seg["name"], hexpand=True, width_chars=12)
+            name.connect("changed", self._on_sr_segment_name, seg["id"])
+            regex = Gtk.Entry(text=seg["regex"], hexpand=True, width_chars=12, placeholder_text=tr("manual"))
+            regex.connect("changed", self._on_sr_segment_regex, seg["id"])
+            self._sr_mark_pattern(regex)
+            grid.attach(name, 0, row, 1, 1)
+            grid.attach(regex, 1, row, 1, 1)
+            for col, key in ((2, "pb_segment"), (3, "best"), (4, "average")):
+                grid.attach(Gtk.Label(label=SR.format_time(seg[key]), xalign=1, css_classes=["numeric"]),
+                            col, row, 1, 1)
+            actions = Gtk.Box()
+            for icon, tip, cb, on in (
+                    ("go-up-symbolic", tr("Move up"), lambda _b, s=seg["id"]: self._sr_move(s, -1), row > 1),
+                    ("go-down-symbolic", tr("Move down"), lambda _b, s=seg["id"]: self._sr_move(s, 1),
+                     row < len(st["segments"])),
+                    ("user-trash-symbolic", tr("Delete split"), lambda _b, s=seg["id"]: self._sr_remove(s), True)):
+                b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat"], sensitive=on)
+                b.connect("clicked", cb)
+                actions.append(b)
+            grid.attach(actions, 5, row, 1, 1)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        if st["segments"]:
+            box.append(grid)
+        add = Gtk.Entry(hexpand=True, placeholder_text=tr("New split (Enter to add)"))
+        add.connect("activate", self._on_sr_add_split, cat["id"])
+        box.append(add)
+        self._sr_add_entry = add
+        group.add(box)
+        return group
+
+    def _sr_mark_pattern(self, entry):
+        """Motif invalide : le champ passe en rouge (il sera ignoré en jeu)."""
+        text = entry.get_text()
+        if text and SR.compile_pattern(text) is None:
+            entry.add_css_class("error")
+        else:
+            entry.remove_css_class("error")
+
+    def _on_sr_segment_name(self, entry, sid):
+        if entry.get_text().strip():
+            SR.update_segment(self.con, sid, name=entry.get_text().strip())
+            self._sr_sig = self._sr_signature()
+
+    def _on_sr_segment_regex(self, entry, sid):
+        self._sr_mark_pattern(entry)
+        SR.update_segment(self.con, sid, regex=entry.get_text())
+        self._sr_sig = self._sr_signature()
+
+    def _on_sr_add_split(self, entry, cid):
+        SR.add_segment(self.con, cid, entry.get_text().strip())
+        self._sr_reload()
+        self._sr_add_entry.grab_focus()      # on enchaîne les splits au clavier
+
+    def _sr_move(self, sid, delta):
+        SR.move_segment(self.con, sid, delta)
+        self._sr_reload()
+
+    def _sr_remove(self, sid):
+        seg = self.con.execute("SELECT name FROM speedrun_segments WHERE id=?", (sid,)).fetchone()
+        recorded = self.con.execute("SELECT 1 FROM speedrun_splits WHERE segment_id=?", (sid,)).fetchone()
+
+        def remove():
+            SR.delete_segment(self.con, sid)
+            self._sr_reload()
+        if seg is None:
+            return
+        if recorded:
+            self._sr_confirm(tr("Delete “{name}”?", name=seg["name"]),
+                             tr("The times recorded for this split are lost."), remove)
+        else:
+            remove()
+
+    # -- auto-splitter
+    def _sr_auto_group(self, cat):
+        group = Adw.PreferencesGroup(title=tr("Auto-splitter"))
+        expander = Adw.ExpanderRow(
+            title=tr("Follow a mod's log file"),
+            subtitle=GLib.markup_escape_text(cat["log_path"] or tr("Not set: splits are taken by hand")))
+        path = Adw.EntryRow(title=tr("Log file"), text=cat["log_path"])
+        browse = Gtk.Button(icon_name="document-open-symbolic", tooltip_text=tr("Choose a file"),
+                            css_classes=["flat"], valign=Gtk.Align.CENTER)
+        browse.connect("clicked", lambda _b: self._sr_choose_file(tr("Log file"), lambda p: path.set_text(p)))
+        path.add_suffix(browse)
+
+        def changed(row, key):
+            SR.set_auto(self.con, cat["id"], **{key: row.get_text().strip() if key == "log_path" else row.get_text()})
+            if key == "log_path":
+                expander.set_subtitle(GLib.markup_escape_text(row.get_text() or tr("Not set: splits are taken by hand")))
+            else:
+                self._sr_mark_pattern(row)
+            self._sr_sig = self._sr_signature()
+        path.connect("changed", changed, "log_path")
+        expander.add_row(path)
+        for key, title in (("start_regex", tr("Start pattern")), ("reset_regex", tr("Reset pattern")),
+                           ("pause_regex", tr("Pause pattern (loading starts)")),
+                           ("resume_regex", tr("Resume pattern (loading ends)"))):
+            row = Adw.EntryRow(title=title, text=cat[key])
+            self._sr_mark_pattern(row)
+            row.connect("changed", changed, key)
+            expander.add_row(row)
+        group.add(expander)
+        return group
+
+    # -- historique
+    def _sr_history(self, cat, st):
+        if len(st["history"]) > 1:
+            group = Adw.PreferencesGroup(title=tr("Progress"), description=tr("Finished runs, oldest first."))
+            group.add(self._sr_chart([ms for _s, ms in st["history"]]))
+            self.sr_detail.append(group)
+        rows = SR.runs(self.con, cat["id"], limit=HISTORY_ROWS)
+        if not rows:
+            return
+        group = Adw.PreferencesGroup(title=tr("History"))
+        total = len(st["segments"])
+        for r in rows:
+            if r["total_ms"]:
+                title = SR.format_time(r["total_ms"]) + ("  🏆 PB" if r["id"] == st["pb_id"] else "")
+            else:
+                title = tr("Abandoned ({n}/{total} splits)", n=r["reached"], total=total)
+            row = Adw.ActionRow(title=title,
+                                subtitle=datetime.datetime.fromtimestamp(r["started"]).strftime("%x %H:%M"))
+            b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=tr("Delete run"),
+                           css_classes=["flat"], valign=Gtk.Align.CENTER)
+            b.connect("clicked", self._on_sr_delete_run, r["id"])
+            if r["video"] and os.path.isfile(r["video"]):
+                play = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=tr("Watch the video"),
+                                  css_classes=["flat"], valign=Gtk.Align.CENTER)
+                play.connect("clicked", self._on_sr_video, r["video"])
+                row.add_suffix(play)
+            row.add_suffix(b)
+            group.add(row)
+        self.sr_detail.append(group)
+
+    def _sr_chart(self, times):
+        """Courbe des temps des runs terminés : plus bas = plus rapide."""
+        area = Gtk.DrawingArea(content_height=150, hexpand=True, css_classes=["retro-card"])
+
+        def draw(widget, cr, w, h):
+            fg = widget.get_color()
+            lo, hi = min(times), max(times)
+            left, pad = 70, 14
+            def x(i):
+                return left + i * (w - left - pad) / (len(times) - 1)
+
+            def y(ms):
+                return pad + (hi - ms) / (hi - lo) * (h - 2 * pad) if hi > lo else h / 2
+            cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.7)
+            cr.set_font_size(11)
+            for ms in {lo, hi}:
+                cr.move_to(6, y(ms) + 4)
+                cr.show_text(SR.format_time(ms, 1))
+            cr.set_source_rgba(0.208, 0.518, 0.894, 1)
+            cr.set_line_width(2)
+            for i, ms in enumerate(times):
+                (cr.line_to if i else cr.move_to)(x(i), y(ms))
+            cr.stroke()
+            best = None
+            for i, ms in enumerate(times):
+                record = best is None or ms < best       # un nouveau record à ce moment-là : en or
+                best = ms if record else best
+                cr.set_source_rgba(*((0.96, 0.77, 0.26, 1) if record else (0.208, 0.518, 0.894, 1)))
+                cr.arc(x(i), y(ms), 4 if record else 2.5, 0, 6.2832)
+                cr.fill()
+        area.set_draw_func(draw)
+        return area
+
+    # ---------- actions ----------
+    def _on_sr_new(self, *_):
+        gid = self.sr_game_id
+
+        def done(name):
+            SR.add_category(self.con, gid, name)
+            self._sr_reload()
+        self._prompt_collection(tr("New category"), "Any%", done)
+
+    def _on_sr_rename(self, *_):
+        cat = SR.current_category(self.con, self.sr_game_id)
+
+        def done(name):
+            SR.rename_category(self.con, cat["id"], name)
+            self._sr_reload()
+        self._prompt_collection(tr("Rename category"), cat["name"], done)
+
+    def _on_sr_delete(self, *_):
+        cat = SR.current_category(self.con, self.sr_game_id)
+
+        def delete():
+            SR.delete_category(self.con, cat["id"])
+            self._sr_reload()
+        self._sr_confirm(tr("Delete “{name}”?", name=cat["name"]),
+                         tr("Its splits and all its runs are lost."), delete)
+
+    def _on_sr_video(self, _b, path):
+        try:
+            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path, None), None)
+        except GLib.Error as e:
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(e.message)))
+
+    def _on_sr_delete_run(self, _b, rid):
+        def delete():
+            SR.delete_run(self.con, rid)
+            self._sr_reload()
+        self._sr_confirm(tr("Delete this run?"),
+                         tr("It no longer counts in the statistics. Its video file is kept."), delete)
+
+    def _on_sr_community(self, *_):
+        """Dépôt communautaire : « Utiliser » crée la catégorie avec ses splits et son auto-splitter,
+        « Mod » télécharge le mod qui écrit le log. Réseau en arrière-plan."""
+        gid = self.sr_game_id
+        game = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+        dlg = Adw.Dialog(content_width=520, content_height=560, title=tr("Community auto-splitters"))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                      margin_top=12, margin_bottom=12, margin_start=12, margin_end=12)
+        search = Gtk.SearchEntry(text=game["name"])
+        status = Gtk.Label(label=tr("Loading…"), css_classes=["dim-label"], xalign=0, wrap=True)
+        listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"],
+                              valign=Gtk.Align.START)
+        for w in (search, status, Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                                     child=listbox)):
+            box.append(w)
+        view = Adw.ToolbarView(content=box)
+        view.add_top_bar(Adw.HeaderBar())
+        dlg.set_child(view)
+        state = {"index": None}
+
+        def background(work, done):
+            def run():
+                try:
+                    result = work()
+                except Exception as e:
+                    GLib.idle_add(lambda msg=tr("Failed: {e}", e=e): status.set_label(msg) and False)
+                    return
+                GLib.idle_add(lambda: done(result) and False)
+            threading.Thread(target=run, daemon=True).start()
+
+        def use(entry):
+            def installed(path):
+                try:
+                    SR.import_preset(self.con, gid, path)
+                except (OSError, ValueError) as e:
+                    status.set_label(tr("Cannot import this file: {error}", error=str(e)))
+                    return
+                dlg.close()
+                self._sr_reload()
+            background(lambda: REPO.install(entry), installed)
+
+        def get_mod(entry):
+            status.set_label(tr("Loading…"))
+            background(lambda: REPO.install_mod(entry),
+                       lambda folder: status.set_label(tr("Mod saved in {folder}", folder=str(folder))))
+
+        def fill(*_):
+            if state["index"] is None:
+                return
+            while (r := listbox.get_first_child()) is not None:
+                listbox.remove(r)
+            hits = REPO.search(state["index"], search.get_text())
+            status.set_label(tr("{n} auto-splitter(s)", n=len(hits)) if hits
+                             else tr("No shared auto-splitter for this game yet"))
+            for e in hits[:60]:
+                sub = f"{e.get('category', '')} · " + tr("{n} splits", n=e["count"])
+                if str(e.get("description") or "").upper().startswith("UNTESTED"):
+                    sub = "⚠️ " + tr("Untested") + " · " + sub
+                row = Adw.ActionRow(title=GLib.markup_escape_text(e["name"]),
+                                    subtitle=GLib.markup_escape_text(sub), subtitle_lines=2)
+                if e.get("description"):
+                    row.set_tooltip_text(e["description"])
+                if REPO.has_mod(e):
+                    mod = Gtk.Button(label=tr("Mod"), valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                     tooltip_text=tr("Download the logger mod"))
+                    mod.connect("clicked", lambda _b, e=e: get_mod(e))
+                    row.add_suffix(mod)
+                button = Gtk.Button(label=tr("Use"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+                button.connect("clicked", lambda _b, e=e: use(e))
+                row.add_suffix(button)
+                listbox.append(row)
+
+        def loaded(index):
+            state["index"] = index
+            if REPO.match_game(index, game) is None:     # pas de correspondance exacte : on montre tout
+                search.set_text("")
+            fill()
+        search.connect("search-changed", fill)
+        background(REPO.load_index, loaded)
+        dlg.present(self)
+
+    def _on_sr_import(self, *_):
+        gid = self.sr_game_id
+
+        def chosen(path):
+            try:
+                SR.import_preset(self.con, gid, path)
+            except (OSError, ValueError) as e:
+                self.toasts.add_toast(Adw.Toast.new(tr("Cannot import this file: {error}", error=str(e))))
+                return
+            self._sr_reload()
+        self._sr_choose_file(tr("Import an auto-splitter…"), chosen, yaml=True)
+
+    def _sr_choose_file(self, title, done, yaml=False):
+        dlg = Gtk.FileDialog(title=title)
+        if yaml:
+            filt = Gtk.FileFilter(name="YAML")
+            filt.add_pattern("*.yaml")
+            filt.add_pattern("*.yml")
+            filters = Gio.ListStore.new(Gtk.FileFilter)
+            filters.append(filt)
+            dlg.set_filters(filters)
+
+        def picked(d, res):
+            try:
+                f = d.open_finish(res)
+            except GLib.Error:
+                return                  # annulé
+            if f is not None and f.get_path():
+                done(f.get_path())
+        dlg.open(self, None, picked)
+
+    def _sr_confirm(self, heading, body, on_yes):
+        dlg = Adw.AlertDialog(heading=heading, body=body)
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("delete", tr("Delete"))
+        dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.set_default_response("cancel")
+        dlg.set_close_response("cancel")
+        dlg.connect("response", lambda _d, r: r == "delete" and on_yes())
+        dlg.present(self)

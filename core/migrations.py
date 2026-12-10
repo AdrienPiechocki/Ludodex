@@ -309,12 +309,40 @@ def m_23_wishlist_early_access(con):
     add_column(con, "wishlist", "ea_fetched", "INTEGER NOT NULL DEFAULT 0")
 
 
+def m_24_speedrun(con):
+    """Speedruns : catégories d'un jeu (avec leur auto-splitter), splits, runs et temps de chaque split
+    (millisecondes). `game_id` partout : supprimer un jeu efface tout d'un coup (`games.purge_game`)."""
+    con.execute("""CREATE TABLE IF NOT EXISTS speedrun_categories (
+        id INTEGER PRIMARY KEY, game_id INTEGER NOT NULL, name TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        log_path TEXT NOT NULL DEFAULT '',          -- log du mod suivi par l'auto-splitter
+        start_regex TEXT NOT NULL DEFAULT '', reset_regex TEXT NOT NULL DEFAULT '',
+        pause_regex TEXT NOT NULL DEFAULT '', resume_regex TEXT NOT NULL DEFAULT '')""")
+    con.execute("""CREATE TABLE IF NOT EXISTS speedrun_segments (
+        id INTEGER PRIMARY KEY, category_id INTEGER NOT NULL, game_id INTEGER NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, regex TEXT NOT NULL DEFAULT '')""")
+    con.execute("""CREATE TABLE IF NOT EXISTS speedrun_runs (
+        id INTEGER PRIMARY KEY, category_id INTEGER NOT NULL, game_id INTEGER NOT NULL,
+        started INTEGER NOT NULL, total_ms INTEGER NOT NULL DEFAULT 0)""")   # 0 = run abandonné
+    con.execute("""CREATE TABLE IF NOT EXISTS speedrun_splits (
+        run_id INTEGER NOT NULL, segment_id INTEGER NOT NULL, prev_segment_id INTEGER NOT NULL DEFAULT 0,
+        game_id INTEGER NOT NULL, time_ms INTEGER NOT NULL, segment_ms INTEGER,
+        PRIMARY KEY (run_id, segment_id))""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_speedrun_runs ON speedrun_runs (category_id, started)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_speedrun_splits ON speedrun_splits (segment_id, prev_segment_id)")
+
+
+def m_25_speedrun_video(con):
+    """Vidéo d'un run (chemin du fichier ; '' = pas de vidéo)."""
+    add_column(con, "speedrun_runs", "video", "TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
               (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed),
               (14, m_14_game_notes), (15, m_15_captures), (16, m_16_steam_notes),
               (17, m_17_steam_notes_seen), (18, m_18_session_memo),
               (19, m_19_game_removed), (20, m_20_purge_removed), (21, m_21_favorite), (22, m_22_epic_unreleased_free),
-              (23, m_23_wishlist_early_access)]
+              (23, m_23_wishlist_early_access), (24, m_24_speedrun), (25, m_25_speedrun_video)]
 LATEST = MIGRATIONS[-1][0]
 
 

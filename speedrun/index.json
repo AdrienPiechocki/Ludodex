@@ -1,0 +1,24 @@
+{
+ "games": [
+  {
+   "achievements_pack": "the-dark-queen-of-mortholme",
+   "aliases": [
+    "Dark Queen of Mortholme",
+    "Mortholme"
+   ],
+   "author": "",
+   "auto": 4,
+   "category": "Any%",
+   "count": 4,
+   "description": "UNTESTED over a full run. Splits on the 5th and 10th death of the hero, the true form and the ending.",
+   "extras": [],
+   "id": "the-dark-queen-of-mortholme/any-percent",
+   "mod": "ludodex_logger.gd",
+   "name": "The Dark Queen of Mortholme",
+   "sha256": "7a65eb65296cdc5ecbab708a58f7abd1009bf7efbb371c9fb8eca025bbdf79da",
+   "version": "1.0",
+   "yaml": "the-dark-queen-of-mortholme/any-percent.yaml"
+  }
+ ],
+ "schema": 1
+}

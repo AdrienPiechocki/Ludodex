@@ -47,7 +47,7 @@ def capture_file(base, game, kind, when, ext, label=""):
     """Chemin d'une capture : <base>/Ludodex/<jeu>/<jeu> AAAA-MM-JJ HH-MM-SS[ suffixe][ - succès].<ext>
     (`label` : titre(s) du ou des succès d'une capture automatique)."""
     stamp = datetime.datetime.fromtimestamp(when).strftime("%Y-%m-%d %H-%M-%S")
-    suffix = {"clip": " clip", "replay": " replay"}.get(kind, "")
+    suffix = {"clip": " clip", "replay": " replay", "run": " run"}.get(kind, "")
     ach = label_part(label)
     if ach:
         suffix += f" - {ach}"

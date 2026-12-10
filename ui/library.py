@@ -276,6 +276,8 @@ class LibraryMixin:
             self._flush_note()     # quitter l'onglet enregistre la note en cours
         if page == "achievements":
             self._refresh_achievements()  # les logs du module succès sont relus à l'ouverture
+        if page == "speedrun":
+            self._refresh_speedrun()      # des runs ont pu être faits en jeu
         self._refresh_moods()
         self._refresh_pick_collections()
         if page == "wishlist":
@@ -1399,6 +1401,8 @@ class LibraryMixin:
             icon("document-open-recent-symbolic", tr("Retrospective"), lambda *_: self._goto_retro_game(g, win))
         if P.module_enabled(self.con, "notes"):
             icon("document-edit-symbolic", tr("Notes"), lambda *_: self._goto_note_game(gid, win))
+        if P.module_enabled(self.con, "speedrun"):
+            icon("preferences-system-time-symbolic", tr("Speedrun"), lambda *_: self._goto_speedrun_game(gid, win))
         if P.module_enabled(self.con, "achievements"):
             if P.has_achievements(self.con, g):
                 icon("starred-symbolic", tr("Achievements"), lambda *_: self._goto_ach_game(gid, win))
