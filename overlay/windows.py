@@ -26,6 +26,15 @@ Win = namedtuple("Win", "pid title app_id width height minimized active x y cove
 BUS_PATH = "/io/github/AdrienPiechocki/Ludodex/Overlay/Windows"
 BUS_IFACE = "io.github.AdrienPiechocki.Ludodex.Overlay.Windows"
 KWIN_SCRIPT = "ludodex-overlay-windows"
+# app_id (en minuscules) des lanceurs et de Ludodex : leurs fenêtres ne sont jamais celle du jeu.
+# Les jeux lancés par Steam portent un autre app_id (« steam_app_<id> » sous Proton).
+NOT_GAMES = frozenset((
+    "steam", "steamwebhelper", "com.valvesoftware.steam",
+    "heroic", "com.heroicgameslauncher.hgl",
+    "lutris", "net.lutris.lutris",
+    "itch", "io.itch.itch",
+    "io.github.adrienpiechocki.ludodex",
+))
 
 
 # ---------------------------------------------------------------- calcul pur
@@ -213,7 +222,8 @@ def process_started(pid):
 
 
 def pick_window(wins, pids, name, since=None, started=process_started, wid_floor=None):
-    """La fenêtre du jeu parmi `wins`, ou None.
+    """La fenêtre du jeu parmi `wins`, ou None. Les lanceurs (NOT_GAMES) sont écartés d'office : Steam
+    démarré par le lancement du jeu passerait sinon pour le jeu.
 
     1. PID parmi `pids` (le plus sûr) ; plusieurs : la plus grande (une fenêtre de jeu est
        presque toujours la plus grande de son processus : le lanceur, les dialogues sont plus petits) ;
@@ -224,6 +234,7 @@ def pick_window(wins, pids, name, since=None, started=process_started, wid_floor
        et les lanceurs qui se détachent (Proton, AppImage, Steam) ;
     4. CyberRealm : le PID d'une fenêtre X11 est parfois introuvable (-1). La plus grande fenêtre SANS
        PID connu apparue depuis le démarrage du suivi (identifiant > `wid_floor`)."""
+    wins = [w for w in wins if w.app_id.lower() not in NOT_GAMES]
     by_pid = [w for w in wins if w.pid and w.pid in pids]
     if by_pid:
         return max(by_pid, key=lambda w: (w.active, w.width * w.height))

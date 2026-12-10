@@ -522,6 +522,14 @@ def test_tracker_survives_failures_once_the_compositor_answered():
     assert t.available
 
 
+def test_pick_window_never_takes_a_launcher():
+    """Steam démarré par le lancement : sa fenêtre est neuve, et peut descendre du processus lancé."""
+    steam = W.Win(10, "Steam", "steam", 1920, 1080, False, True, wid=47)
+    assert W.pick_window([steam], {10}, "Steam", since=2000.0, started=lambda _p: 2001.0, wid_floor=1) is None
+    game = W.Win(20, "Game", "steam_app_1002300", 800, 600, False, False)
+    assert W.pick_window([steam, game], {10, 20}, "Game") is game
+
+
 def test_link_unlocks_to_their_capture():
     unlocks = [{"at": 1000, "title": "Boss"}, {"at": 1000, "title": "Sans faute"},
                {"at": 2000, "title": "Collector"}, {"at": 5000, "title": "Boss"}]
