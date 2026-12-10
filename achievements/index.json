@@ -246,7 +246,7 @@
    "extras": [
     {
      "path": "papers-please/LudodexLogger-PP.zip",
-     "sha256": "e6067e9e4eb2a7e86c566a9501a4ad57ab92a4da4da03705c8f8a7767aa42e7e"
+     "sha256": "89e3b243fe7ae34e06bf7a75f8628916d512b6b246f3fd3fcd09b7b832f639f9"
     }
    ],
    "hidden": 25,
@@ -255,7 +255,7 @@
    "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 6 mod)",
    "mod": "LudodexLogger-PP.zip",
    "name": "Papers, Please",
-   "sha256": "b30b4b18b9a8e38becd7c646d31022c94ca3cd6152c38a2f4f2123f29ece580c",
+   "sha256": "8927951c571e385231c072187d7b5cc1c417f3d45fdbd9e1843a3050a8529d2f",
    "steam_appid": 239030,
    "url": "",
    "version": "",

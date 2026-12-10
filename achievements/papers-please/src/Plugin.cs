@@ -16,6 +16,10 @@
 //   DAY END day=… | paid=… | unpaid=… | penalties=… | bribes=… | detains=… | attack=… | bomber=… | poisoning=… | tokens=… | events=…
 //   FAMILY day=… | savings=… | alive=…/… | apartment=… | niece=… | family_passports=… | escape_passports=… | members=wife:ok,son:sick,…
 //   ENDING <id>                                the end screen (e.g. ENDING escape)
+// Speedrun (2.1.0), read by the Ludodex auto-splitter:
+//   STORY START                                the intro of a new story is on screen
+//   NEWS | day=…                               the morning newspaper: a day begins
+//   NIGHT | day=…                              the budget screen: the day is over
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -26,7 +30,7 @@ using Il2CppInterop.Runtime.InteropTypes;
 
 namespace LudodexLogger
 {
-    [BepInPlugin("ludodex.logger.papersplease", "LudodexLogger", "2.0.0")]
+    [BepInPlugin("ludodex.logger.papersplease", "LudodexLogger", "2.1.0")]
     public class Plugin : BasePlugin
     {
         static readonly object Lock = new object();
@@ -40,11 +44,13 @@ namespace LudodexLogger
         public override void Load()
         {
             LogPath = Path.Combine(Paths.BepInExRootPath, "ludodex.log");
-            Write("SESSION START | logger=2.0.0");
+            Write("SESSION START | logger=2.1.0");
             var h = new Harmony("ludodex.logger.papersplease");
             // each class patched on its own: one missing method must not take the others down
             foreach (var t in new[] { typeof(Plugin), typeof(DayPatches), typeof(BoothPatches), typeof(BorderPatches),
-                                      typeof(NightPatches), typeof(EndPatches) })
+                                      typeof(NightPatches), typeof(EndPatches),
+                                      typeof(IntroPatches), typeof(NewsPatches), typeof(NightScreenPatches),
+                                      typeof(TitlePatches) })
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Write("ERROR patch " + t.Name + ": " + e.Message); }
@@ -59,6 +65,20 @@ namespace LudodexLogger
                 catch (Exception) { }
             }
         }
+
+        // screens already logged: their update/draw runs every frame
+        static readonly Dictionary<string, IntPtr> Screens = new Dictionary<string, IntPtr>();
+
+        internal static bool NewScreen(string kind, Il2CppObjectBase screen)
+        {
+            if (screen == null) return false;
+            if (Screens.TryGetValue(kind, out var last) && last == screen.Pointer) return false;
+            Screens[kind] = screen.Pointer;
+            return true;
+        }
+
+        // back on the title screen: the next screen may reuse the address of an old one
+        internal static void ForgetScreens() => Screens.Clear();
 
         internal static string Clean(string s) =>
             string.IsNullOrEmpty(s) ? "" : s.Replace("\r", " ").Replace("\n", " ").Replace("|", "/").Trim();
@@ -304,12 +324,47 @@ namespace LudodexLogger
         [HarmonyPostfix, HarmonyPatch(typeof(play.screen.EndScreen), nameof(play.screen.EndScreen.update))]
         static void EndUpdate(play.screen.EndScreen __instance)
         {
-            if (__instance == null || __instance.Pointer == Plugin_LastEnd) return;
-            Plugin_LastEnd = __instance.Pointer;
+            if (!Plugin.NewScreen("end", __instance)) return;
             try { Plugin.Write("ENDING " + Plugin.Clean(__instance.endId)); }
             catch (Exception e) { Plugin.Write("ERROR ending: " + e.Message); }
         }
+    }
 
-        static IntPtr Plugin_LastEnd = IntPtr.Zero;
+    static class IntroPatches
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(play.screen.IntroScreen), nameof(play.screen.IntroScreen.draw))]
+        static void IntroDraw(play.screen.IntroScreen __instance)
+        {
+            if (Plugin.NewScreen("intro", __instance))
+                Plugin.Write("STORY START");
+        }
+    }
+
+    static class NewsPatches
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(play.screen.NewsScreen), nameof(play.screen.NewsScreen.update))]
+        static void NewsUpdate(play.screen.NewsScreen __instance)
+        {
+            if (!Plugin.NewScreen("news", __instance)) return;
+            try { Plugin.SetDay(__instance.day); } catch (Exception) { }
+            Plugin.Write($"NEWS | {Plugin.DayTag}");
+        }
+    }
+
+    static class NightScreenPatches
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(play.screen.NightScreen), nameof(play.screen.NightScreen.update))]
+        static void NightUpdate(play.screen.NightScreen __instance)
+        {
+            if (!Plugin.NewScreen("night", __instance)) return;
+            try { Plugin.SetDay(__instance.day); } catch (Exception) { }
+            Plugin.Write($"NIGHT | {Plugin.DayTag}");
+        }
+    }
+
+    static class TitlePatches
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(play.screen.TitleScreen), nameof(play.screen.TitleScreen.update))]
+        static void TitleUpdate() => Plugin.ForgetScreens();
     }
 }

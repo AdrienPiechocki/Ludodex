@@ -1,0 +1,38 @@
+game:
+  name: "Portal 2"
+  steam_appid: 620
+  version: "1.0"
+  description: "UNTESTED. No mod: needs the launch options -condebug +developer 2. speedrun.com Single Player, one split per chapter, loads removed."
+
+# Category and timing rules: https://www.speedrun.com/portal_2
+# Steam launch options: -condebug +developer 2
+#   -condebug writes portal2/console.log; developer 2 is what logs the last shot.
+# New Game starts the run (and resets the previous one). Loads are removed.
+# Map and entity names come from the game files; the console lines have not been seen yet.
+
+name: "Single Player"
+log_paths:
+  - "{game}/portal2/console.log"
+start: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a1_intro1\b'
+reset: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a1_intro1\b'
+pause: '^---- Host_Changelevel ----|^Loading game from .*\.sav'
+resume: '^Redownloading all lightmaps'
+splits:
+  - name: "Chapter 1"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a2_laser_intro\b'
+  - name: "Chapter 2"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a2_sphere_peek\b'
+  - name: "Chapter 3"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a2_column_blocker\b'
+  - name: "Chapter 4"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a2_bts3\b'
+  - name: "Chapter 5"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a3_00\b'
+  - name: "Chapter 6"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a3_speed_ramp\b'
+  - name: "Chapter 7"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a4_intro\b'
+  - name: "Chapter 8"
+    match: '^(?:Spawn Server:?|Map Load Start:|Map:)\s+(?:maps/)?sp_a4_finale1\b'
+  - name: "Chapter 9"
+    match: 'output: \(func_portal_detector,moon_portal_detector\)'

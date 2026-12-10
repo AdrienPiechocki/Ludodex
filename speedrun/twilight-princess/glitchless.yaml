@@ -1,0 +1,38 @@
+game:
+  name: "The Legend of Zelda: Twilight Princess"
+  aliases: ["Twilight Princess", "Dusklight", "Dusklight (Zelda: Twilight Princess, PC)"]
+  version: "1.0"
+  description: "UNTESTED. speedrun.com Glitchless, one split per dungeon; the last split is taken by hand. Dusklight on Linux; start it through ludodex_speedrun_dusklight.py."
+  mod: "ludodex_speedrun_dusklight.py"
+
+# Category rules: https://www.speedrun.com/tp
+# Needs ludodex_speedrun_dusklight.py (see README.md): it writes a line at each stage change.
+# The timer starts when a new file loads its first stage, which also resets the previous run.
+# A dungeon is split when you leave its boss stage for the outside. Real time: nothing is paused.
+# Split names stay vague on purpose (no spoilers).
+
+name: "Glitchless"
+log_paths:
+  - "~/.local/share/TwilitRealm/Dusklight/ludodex-speedrun.log"
+start: '\] STAGE F_SP108 \| point=21 \| room=1 \|'
+reset: '\] STAGE F_SP108 \| point=21 \| room=1 \|'
+splits:
+  - name: "Dungeon 1"
+    match: '\] STAGE (?!D_MN05|F_SP102 )\S+ \|.*\| from=D_MN05[A-D]$'
+  - name: "Dungeon 2"
+    match: '\] STAGE (?!D_MN04|F_SP102 )\S+ \|.*\| from=D_MN04[A-D]$'
+  - name: "Dungeon 3"
+    match: '\] STAGE (?!D_MN01|F_SP102 )\S+ \|.*\| from=D_MN01[A-D]$'
+  - name: "Dungeon 4"
+    match: '\] STAGE (?!D_MN10|F_SP102 )\S+ \|.*\| from=D_MN10[A-D]$'
+  - name: "Dungeon 5"
+    match: '\] STAGE (?!D_MN11|F_SP102 )\S+ \|.*\| from=D_MN11[A-D]$'
+  - name: "Dungeon 6"
+    match: '\] STAGE (?!D_MN06|F_SP102 )\S+ \|.*\| from=D_MN06[A-D]$'
+  - name: "Dungeon 7"
+    match: '\] STAGE (?!D_MN07|F_SP102 )\S+ \|.*\| from=D_MN07[A-D]$'
+  - name: "Dungeon 8"
+    match: '\] STAGE (?!D_MN08|F_SP102 )\S+ \|.*\| from=D_MN08[A-D]$'
+  - name: "Dungeon 9"
+    match: '\] STAGE D_MN09[ABC] '
+  - name: "End"

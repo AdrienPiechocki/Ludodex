@@ -1,0 +1,26 @@
+game:
+  name: "Inscryption"
+  steam_appid: 1092790
+  version: "1.0"
+  description: "UNTESTED. speedrun.com Kaycee's Mod: starts on the first move on the map, one split per boss. Needs BepInEx 5."
+  mod: "LudodexSpeedrun-Inscryption.zip"
+
+# Category rules: https://www.speedrun.com/inscryption
+# The timer starts on the first move on the map (new run, or "Continue" in the first region) and
+# a new run resets it. It stops when the final boss is beaten. Real time: nothing is paused.
+
+name: "Kaycee's Mod"
+log_paths:
+  - "{game}/BepInEx/ludodex-speedrun.log"
+  - "{game}/game/BepInEx/ludodex-speedrun.log"
+start: '\] RUN START\s*$'
+reset: '\] RUN (?:NEW|START)\s*$'
+splits:
+  - name: "Boss 1"
+    match: '\] REGION \| tier=1\s*$'
+  - name: "Boss 2"
+    match: '\] REGION \| tier=2\s*$'
+  - name: "Boss 3"
+    match: '\] REGION \| tier=3\s*$'
+  - name: "Final boss"
+    match: '\] RUN WON\s*$'

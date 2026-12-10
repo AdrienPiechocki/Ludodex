@@ -3,7 +3,8 @@
 Logs to `BepInEx/ludodex.log`: the game's own achievements (13), and since 2.0 the story —
 every ending, the scripted characters (Jorji, Elisa and Sergiu, Simon Wens, the watch, EZIC…)
 with what you did with them, night events (son's birthday, niece, EZIC rewards…), attacks,
-the time bomb, day summaries, your family's state and the game's all-time stats.
+the time bomb, day summaries, your family's state and the game's all-time stats. Since 2.1 it also
+logs the start of a story and of each day, for the [speedrun auto-splitters](../../speedrun/papers-please/).
 Linux native (GOG) build; the Windows build works the same way with the Windows BepInEx.
 
 > ⚠️ Untested in play: 2.0 loads and hooks the game, but no story line has been seen in a

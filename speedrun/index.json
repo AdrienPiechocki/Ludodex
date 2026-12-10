@@ -112,6 +112,28 @@
   },
   {
    "achievements_pack": "",
+   "aliases": [],
+   "author": "",
+   "auto": 4,
+   "category": "Kaycee's Mod",
+   "count": 4,
+   "description": "UNTESTED. speedrun.com Kaycee's Mod: starts on the first move on the map, one split per boss. Needs BepInEx 5.",
+   "extras": [
+    {
+     "path": "inscryption/LudodexSpeedrun-Inscryption.zip",
+     "sha256": "bbe31cee29914a727d07d43253c0be6587bf85109e2867d9c8dd071dd3605d04"
+    }
+   ],
+   "id": "inscryption/kaycees-mod",
+   "mod": "LudodexSpeedrun-Inscryption.zip",
+   "name": "Inscryption",
+   "sha256": "5d3ce4c109673bfe3208dfbf89d64366a4de2d7eede56f0d014f14f53f10b42e",
+   "steam_appid": 1092790,
+   "version": "1.0",
+   "yaml": "inscryption/kaycees-mod.yaml"
+  },
+  {
+   "achievements_pack": "",
    "aliases": [
     "Minecraft Java Edition",
     "Minecraft: Java Edition"
@@ -168,6 +190,44 @@
    "sha256": "dda26df1cab54abceee1fa85ad1d1bf102d0af49e14612f9eac1b5e96d3be32a",
    "version": "1.0",
    "yaml": "openmw/any-percent.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 2,
+   "category": "Ending 1",
+   "count": 2,
+   "description": "UNTESTED. speedrun.com Ending 1: get arrested for your debts.",
+   "extras": [],
+   "id": "papers-please/ending-1",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "3a5843c08ed1cc84c54f3af7ba24027aa2ba63b77475f3aa493b144054940b07",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-1.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 3,
+   "category": "Ending 2",
+   "count": 3,
+   "description": "UNTESTED. speedrun.com Ending 2: let the whole family die.",
+   "extras": [],
+   "id": "papers-please/ending-2",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "6b400d3d1b5678922babcd71f40348dff965729162a5c5760f2eca475f28b904",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-2.yaml"
   },
   {
    "achievements_pack": "",
@@ -236,6 +296,23 @@
    "steam_appid": 400,
    "version": "1.0",
    "yaml": "portal/out-of-bounds.yaml"
+  },
+  {
+   "achievements_pack": "",
+   "aliases": [],
+   "author": "",
+   "auto": 9,
+   "category": "Single Player",
+   "count": 9,
+   "description": "UNTESTED. No mod: needs the launch options -condebug +developer 2. speedrun.com Single Player, one split per chapter, loads removed.",
+   "extras": [],
+   "id": "portal-2/single-player",
+   "mod": "",
+   "name": "Portal 2",
+   "sha256": "32ffb1aad0183edde100e3f494dbef53a0ff4378626deb0adfe3ecc6e4217420",
+   "steam_appid": 620,
+   "version": "1.0",
+   "yaml": "portal-2/single-player.yaml"
   },
   {
    "achievements_pack": "pseudoregalia",
@@ -363,6 +440,55 @@
    "sha256": "77668b8089f6dfda727ce1a4629fcf3e00c7da2da8cc569ff085a8889b7146b3",
    "version": "1.0",
    "yaml": "tunic/true-ending-restricted.yaml"
+  },
+  {
+   "achievements_pack": "",
+   "aliases": [
+    "Twilight Princess",
+    "Dusklight",
+    "Dusklight (Zelda: Twilight Princess, PC)"
+   ],
+   "author": "",
+   "auto": 9,
+   "category": "Glitchless",
+   "count": 10,
+   "description": "UNTESTED. speedrun.com Glitchless, one split per dungeon; the last split is taken by hand. Dusklight on Linux; start it through ludodex_speedrun_dusklight.py.",
+   "extras": [
+    {
+     "path": "twilight-princess/ludodex_speedrun_dusklight.py",
+     "sha256": "204de9a81f3eb4c6c2bcea260ca423de00df5b6c6c903db0280466441b68d5d8"
+    }
+   ],
+   "id": "twilight-princess/glitchless",
+   "mod": "ludodex_speedrun_dusklight.py",
+   "name": "The Legend of Zelda: Twilight Princess",
+   "sha256": "c00bc93c6e37e3cd42631ab4a5a2f92b3788f7bafb434c2390b211caa6179aa2",
+   "version": "1.0",
+   "yaml": "twilight-princess/glitchless.yaml"
+  },
+  {
+   "achievements_pack": "",
+   "aliases": [
+    "UNDERTALE"
+   ],
+   "author": "",
+   "auto": 4,
+   "category": "Neutral",
+   "count": 5,
+   "description": "UNTESTED. speedrun.com Neutral, one split per area; the last split is taken by hand. Linux build; needs the Steam launch option: python3 ludodex_speedrun_undertale.py %command%",
+   "extras": [
+    {
+     "path": "undertale/ludodex_speedrun_undertale.py",
+     "sha256": "970319539e1f27a37cdda3e3f383db5f70085f0a940d4b6eb8a7db346ebc9d3b"
+    }
+   ],
+   "id": "undertale/neutral",
+   "mod": "ludodex_speedrun_undertale.py",
+   "name": "Undertale",
+   "sha256": "cb0f2b7d30f02c00432ef9f4568759bdf10717d554de235ac2248a851a1a7937",
+   "steam_appid": 391540,
+   "version": "1.0",
+   "yaml": "undertale/neutral.yaml"
   }
  ],
  "schema": 1

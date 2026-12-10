@@ -1,0 +1,25 @@
+game:
+  name: "Papers, Please"
+  aliases: ["Papers Please"]
+  steam_appid: 239030
+  version: "1.0"
+  description: "UNTESTED. speedrun.com Ending 1: get arrested for your debts."
+  mod: "LudodexLogger-PP.zip"
+  achievements_pack: papers-please    # the mod is the one of the achievements pack
+
+# Category rules: https://www.speedrun.com/papers_please
+# Needs logger 2.1.0 (install: see achievements/papers-please/README.md).
+# The timer starts when the intro of a new story appears (a new story also resets the run) and
+# stops on the ending screen. Real time: nothing is paused.
+
+name: "Ending 1"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+  - "{game}/game/BepInEx/ludodex.log"
+start: '\] STORY START\s*$'
+reset: '\] STORY START\s*$'
+splits:
+  - name: "Day 1"
+    match: '\] NIGHT \| day=1\s*$'
+  - name: "Ending 1"
+    match: '\] ENDING in-debt\s*$'

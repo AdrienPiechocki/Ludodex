@@ -1,0 +1,28 @@
+game:
+  name: "Undertale"
+  aliases: ["UNDERTALE"]
+  steam_appid: 391540
+  version: "1.0"
+  description: "UNTESTED. speedrun.com Neutral, one split per area; the last split is taken by hand. Linux build; needs the Steam launch option: python3 ludodex_speedrun_undertale.py %command%"
+  mod: "ludodex_speedrun_undertale.py"
+
+# Category rules: https://www.speedrun.com/undertale
+# Needs ludodex_speedrun_undertale.py (see README.md): it writes a line at each room change.
+# The timer starts when a new game enters its first room, which also resets the previous run.
+# Real time: nothing is paused. Split names stay vague on purpose (no spoilers).
+
+name: "Neutral"
+log_paths:
+  - "~/.config/UNDERTALE/ludodex-speedrun.log"
+start: '\] ROOM room_area1 \| from=room_(?:intro|start)'
+reset: '\] ROOM room_area1 \| from=room_(?:intro|start)'
+splits:
+  - name: "Area 1"
+    match: '\] ROOM room_tundra'
+  - name: "Area 2"
+    match: '\] ROOM room_water'
+  - name: "Area 3"
+    match: '\] ROOM room_fire'
+  - name: "Area 4"
+    match: '\] ROOM room_castle'
+  - name: "End"

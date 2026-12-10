@@ -31,6 +31,7 @@ game:
 #   DAY END day=… | paid=… | unpaid=… | penalties=… | bribes=… | detains=… | attack=… | …
 #   FAMILY day=… | savings=… | alive=4/5 | apartment=8 | niece=1 | … | members=wife:ok,son:sick,…
 #   ENDING escape                   the end screen (ids: in-debt, family-dead, escape, …)
+#   STORY START / NEWS | day=… / NIGHT | day=…      (2.1, for the speedrun auto-splitter)
 # Traveler and night-event ids, line texts and ending ids come from the game's Loc.csv.
 # Source of the mod: src/ (dotnet build -c Release -p:GameDir=<game folder>).
 
