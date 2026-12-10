@@ -556,3 +556,48 @@ def test_latest_unlocks_takes_the_newest_across_sources():
     con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?,?,?,?)",
                 (gid, "b", "B", 300))
     assert P.latest_unlocks(con)[gid] == 300
+
+
+# ---------- commandes incrustées dans les vidéos ----------
+from overlay import inputs
+
+
+def test_inputs_gamepad_only():
+    caps = lambda *bits: " ".join(f"{(sum(1 << b for b in bits) >> (64 * i)) & (2**64 - 1):x}"
+                                  for i in range(11, -1, -1))
+    assert inputs.is_gamepad(caps(inputs.BTN_SOUTH))
+    assert not inputs.is_gamepad(caps(30)) and not inputs.is_gamepad(caps(0x110))   # clavier, souris
+
+
+def test_inputs_decode():
+    assert inputs.decode(1, 0x130, 1) == [("Ⓐ", True)] and inputs.decode(1, 0x130, 2) == []
+    assert inputs.decode(1, 30, 1) == []                               # touche de clavier
+    assert inputs.decode(3, 16, -1) == [("D-pad ←", True), ("D-pad →", False)]
+    assert inputs.decode(3, 2, 200, {2: (0, 255)}) == [("LT", True)]
+    assert inputs.decode(3, 0, 100, {0: (-32768, 32767)}) == [("L ←", False), ("L →", False)]
+
+
+def test_inputs_history_and_segments():
+    h = inputs.History(keep=10)
+    h.add(100.0, "pad", "LB", True)                 # tenu longtemps, sorti de la fenêtre
+    h.add(120.0, "pad", "Ⓐ", True)
+    h.add(121.0, "pad", "Ⓐ", True)                  # doublon ignoré
+    h.add(122.0, "pad", "Ⓐ", False)
+    segs = inputs.segments(h.snapshot(), 119.0, 123.0)
+    assert segs == [(0.0, 1.0, ["LB"]), (1.0, 3.0, ["LB", "Ⓐ"]), (3.0, 4.0, ["LB"])]
+    h.release_all(123.0)
+    assert not h.held
+    tap = [(1.0, "pad", "Ⓐ", True), (1.01, "pad", "Ⓐ", False)]
+    (t0, t1, held), = inputs.segments(tap, 0.0, 5.0)
+    assert held == ["Ⓐ"] and round(t1 - t0, 2) == inputs.MIN_SHOWN
+    assert inputs.segments(tap, 2.0, 5.0) == []
+
+
+def test_inputs_ass():
+    ass = inputs.ass_script([(0.0, 61.5, ["Ⓐ", "D-pad ←", "Ⓐ"])], 1920, 1080)
+    assert "PlayResY: 1080" in ass and "Dialogue: 0,0:00:00.00,0:01:01.50,Inputs," in ass
+    assert r"\hD-pad\h←\h" in ass and ass.count("Ⓐ") == 1
+
+
+def test_inputs_off_by_default():
+    assert config.normalize(None)["widgets"]["rewind"]["show_inputs"] is False

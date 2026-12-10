@@ -28,7 +28,7 @@ import cairo
 from core import tracker
 from core.db import add_note, db, delete_note, note_label, notes_of, save_note
 from i18n import tr
-from . import APP_ID, config, data, rewind, windows
+from . import APP_ID, config, data, inputs, rewind, windows
 from .mdrender import MarkdownRenderer
 from .shortcut import GlobalShortcut
 
@@ -1094,6 +1094,7 @@ class RewindCard(Card):
         self.session_caps = []
         self._memo_dirty, self._memo_save_id, self._memo_loading = False, 0, False
         self._restart_id = 0
+        self.input_reader = None            # lecture des commandes (« Show inputs »)
         self.recorder = rewind.Recorder(lambda st, ok: GLib.idle_add(self._on_state, st))
         super().__init__(ov)
         self._build_body()
@@ -1114,6 +1115,9 @@ class RewindCard(Card):
         self._chips("on_achievement", [("none", tr("Nothing")), ("screenshot", tr("Screenshot")),
                                        ("clip", tr("Video clip"))])
         self._setting_row(tr("Clip length (s)"), self._spin("clip_sec", 5, 120, 5))
+        sw = self._switch("show_inputs", after=self.sync_inputs)
+        sw.set_tooltip_text(tr("Gamepad inputs drawn on saved videos only, not on screen"))
+        self._setting_row(tr("Show inputs"), sw)
         self._setting_row(tr("Recap of the previous session"), self._switch("recap"))
         self._setting_row(tr("Recap after (hours away)"), self._spin("recap_hours", 0, 720))
 
@@ -1241,6 +1245,7 @@ class RewindCard(Card):
         self.recap_box.set_visible(i and self.recap is not None)
         if not i:
             self.preview.set_visible(False)
+        self.sync_inputs()
         self._render_status()
         self.queue_resize()
 
@@ -1251,6 +1256,7 @@ class RewindCard(Card):
         if self.msg is not None and now >= self.msg_until and not (self.recap and now < self.recap_until):
             self.msg = None
             self.ov.refresh()
+        self.sync_inputs()
         self._render_status()
 
     def flash(self, text, sec=None):
@@ -1396,6 +1402,7 @@ class RewindCard(Card):
         """CyberRealm : le flux du portail garde la taille de la fenêtre au démarrage. Un jeu qui
         passe de sa petite fenêtre de lancement au plein écran serait filmé en réduit avec des bandes :
         quand la taille change (puis reste stable RESIZE_SETTLE_SEC), l'enregistreur est relancé."""
+        self.sync_inputs()
         if win is None or not self.in_cyberrealm() or not self.recorder.running():
             return
         size = (win.width, win.height)
@@ -1437,6 +1444,32 @@ class RewindCard(Card):
     def stop(self):
         self.flush_memo()
         self.recorder.stop()
+        self.sync_inputs()
+
+    # -- commandes incrustées dans les vidéos
+    def sync_inputs(self):
+        """Lit les commandes seulement tant que le tampon tourne avec l'option, et ne retient rien
+        quand elles ne vont pas au jeu (overlay ouvert, jeu réduit, recouvert ou introuvable)."""
+        want = self.cfg["enabled"] and self.cfg["show_inputs"] and self.recorder.running()
+        if not want:
+            if self.input_reader is not None:
+                self.input_reader.stop()
+                self.input_reader = None
+            return
+        if self.input_reader is None:
+            self.input_reader = inputs.Reader(config.LIMITS["buffer_min"][1] * 60 + 60)
+        ov = self.ov
+        self.input_reader.pause(self.interactive or ov.minimized or ov.covered or ov.game_missing())
+
+    def _inputs_overlay(self):
+        """Retouche à appliquer à la vidéo qu'on enregistre maintenant, ou None."""
+        if self.input_reader is None:
+            return None
+        end = time.monotonic()
+        events = self.input_reader.history.snapshot()
+        bitrate = self.cfg["bitrate"]
+        work = rewind.user_dir("videos") / "Ludodex" / ".rewind"
+        return lambda path: inputs.burn(path, events, end, bitrate, work)
 
     # -- pense-bête de la session
     def load_memo(self):
@@ -1484,10 +1517,11 @@ class RewindCard(Card):
             return
         secs = seconds or self.cfg["save_min"] * 60
         gid = self.ov.gid
+        post = self._inputs_overlay()
         if kind == "replay":
             self.flash(tr("Saving the replay…"), 30)
         self.recorder.save(secs, self._dest(kind, "mp4", label),
-                           lambda p, e: GLib.idle_add(self._saved, gid, kind, label, p, e))
+                           lambda p, e: GLib.idle_add(self._saved, gid, kind, label, p, e), post)
 
     def screenshot(self, label="", auto=False):
         """Capture d'écran. Manuelle : l'overlay s'efface le temps de la prise (image propre) ;
@@ -1536,6 +1570,8 @@ class RewindCard(Card):
             self._fill(self.gallery, self.session_caps)
         self.flash({"screenshot": tr("Screenshot saved"), "clip": tr("Clip saved: {label}", label=label),
                     "replay": tr("Replay saved")}.get(kind, ""))
+        if err:         # vidéo enregistrée, mais sans les commandes
+            self.flash(tr("Video saved without the inputs: {error}", error=err), 8)
         self.on_mode()
         return False
 

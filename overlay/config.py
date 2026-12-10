@@ -45,6 +45,8 @@ DEFAULTS = {
                    "replay": True, "buffer_min": 5, "save_min": 2, "fps": 60, "audio_src": "game",
                    "bitrate": 10000, "capture": "monitor",
                    "on_achievement": "screenshot", "clip_sec": 30,
+                   # commandes de la manette incrustées dans les vidéos (jamais à l'écran)
+                   "show_inputs": False,
                    "recap": True, "recap_hours": 8},
     },
     "tracked": {},        # {id du jeu (texte): [clés « source:id » des succès épinglés]}

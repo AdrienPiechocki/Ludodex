@@ -384,9 +384,10 @@ class Recorder:
             raise RuntimeError(str(reply.get("data") or "error"))
         return reply.get("data")
 
-    def save(self, seconds, dest, done):
+    def save(self, seconds, dest, done, post=None):
         """Enregistre les `seconds` dernières secondes du tampon vers `dest` (fil d'arrière-plan) ;
-        `done(path_or_None, erreur)`."""
+        `done(path_or_None, erreur)`. `post(path)` retouche la vidéo écrite ; l'erreur qu'il rend
+        accompagne le chemin (la vidéo existe quand même)."""
         def run():
             try:
                 if not self.running():
@@ -397,7 +398,7 @@ class Recorder:
                 out = unique(dest)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(src, out)
-                done(out, None)
+                done(out, post(out) if post else None)
             except (OSError, ValueError, RuntimeError) as e:
                 done(None, str(e))
         threading.Thread(target=run, daemon=True).start()

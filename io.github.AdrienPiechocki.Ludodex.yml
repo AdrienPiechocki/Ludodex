@@ -9,6 +9,8 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  # Overlay : « Show inputs » du Rewind lit les manettes (/dev/input)
+  - --device=input
   - --filesystem=host
   # Un sandbox masque ses propres états Flatpak (/var/lib/flatpak, ~/.local/share/flatpak
   # vidés) et les données des AUTRES apps (~/.var/app/<id>) : sans ces accès, les imports
