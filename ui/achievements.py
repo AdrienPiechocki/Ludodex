@@ -149,7 +149,7 @@ class AchievementsMixin:
         self.ach_filter_dd.connect("notify::selected", self._on_ach_tool_changed)
         self.ach_sort_dd = Gtk.DropDown.new_from_strings([
             tr("Original order"), tr("Name"), tr("Unlocked first"),
-            tr("Locked first")])
+            tr("Locked first"), tr("Recently unlocked")])    # l'ordre suit ACHIEVEMENT_SORTS
         self.ach_sort_dd.connect("notify::selected", self._on_ach_tool_changed)
         # Les Adw.ActionRow doivent vivre dans un Gtk.ListBox (posées dans un Gtk.Box
         # direct, libadwaita émet un avertissement et peut faire planter GTK).

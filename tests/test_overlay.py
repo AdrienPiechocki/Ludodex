@@ -540,3 +540,13 @@ def test_link_unlocks_to_their_capture():
     assert [(u["title"], u["capture"] and u["capture"]["path"]) for u in linked] == [
         ("Boss", "a"), ("Sans faute", "a"), ("Collector", "c"), ("Boss", None)]   # 2e « Boss » : trop tard
     assert [c["path"] for c in others] == ["manual"]
+
+
+def test_app_achievements_sorted_by_most_recent_unlock():
+    rows = [{"name": "locked", "done": False, "unlocked_at": 0},
+            {"name": "old", "done": True, "unlocked_at": 100},
+            {"title": "newest", "earned_at": 300},            # RetroAchievements, Steam, GOG
+            {"title": "locked too", "earned_at": 0},
+            {"name": "middle", "done": True, "unlocked_at": 200}]
+    got = [a.get("name") or a.get("title") for a in P.sort_achievements(rows, "recent")]
+    assert got == ["newest", "middle", "old", "locked", "locked too"]

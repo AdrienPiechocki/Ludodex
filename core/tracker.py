@@ -609,7 +609,7 @@ def saved_state(con, gid):
 
 # ---------- tri et filtre des succès (partagé par les succès YAML et RetroAchievements) ----------
 ACHIEVEMENT_FILTERS = ("all", "unlocked", "locked")
-ACHIEVEMENT_SORTS = ("origin", "title-asc", "unlocked", "locked")
+ACHIEVEMENT_SORTS = ("origin", "title-asc", "unlocked", "locked", "recent")
 
 
 def _norm(s):
@@ -688,11 +688,16 @@ def sort_achievements(rows, mode="origin", show_hidden=False):
     Les tris par titre classent sur le libellé AFFICHÉ (`_display_title`), donc
     un succès masqué rejoint les autres sous « Succès caché » / « Hidden
     achievement ». Les tris par statut sont stables : à part égalité, l'ordre
-    d'origine est conservé (prévisible, et identique à l'ordre du fichier YAML)."""
+    d'origine est conservé (prévisible, et identique à l'ordre du fichier YAML).
+    « recent » : derniers débloqués d'abord, les verrouillés ensuite."""
     if mode == "title-asc":
         return sorted(rows, key=lambda a: _norm(_display_title(a, show_hidden)))
     if mode == "unlocked":
         return sorted(rows, key=lambda a: not is_unlocked(a))
     if mode == "locked":
         return sorted(rows, key=lambda a: is_unlocked(a))
+    if mode == "recent":
+        # date de déblocage : `unlocked_at` (YAML) ou `earned_at` (autres sources)
+        return sorted(rows, key=lambda a: (not is_unlocked(a),
+                                           -(a.get("unlocked_at") or a.get("earned_at") or 0)))
     return list(rows)
