@@ -278,16 +278,16 @@
     "The Big Catch"
    ],
    "author": "",
-   "auto": 10,
+   "auto": 11,
    "category": "10 Fish",
-   "count": 10,
+   "count": 11,
    "description": "UNTESTED over a full run. speedrun.com 10 Fish: catch and deposit 10 fish.",
    "extras": [],
    "id": "the-big-catch-tacklebox/10-fish",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "ad006d7488f905b91cd7e89e22b31d742cc98354854a0068233ec903db24119b",
-   "version": "1.0",
+   "sha256": "c35bb27d4e40bf74c2663e88eb97cbae07bf975733d93022ed11c8e521783dfe",
+   "version": "1.1",
    "yaml": "the-big-catch-tacklebox/10-fish.yaml"
   },
   {
@@ -299,16 +299,16 @@
     "The Big Catch"
    ],
    "author": "",
-   "auto": 6,
+   "auto": 27,
    "category": "All Fish",
-   "count": 6,
+   "count": 27,
    "description": "UNTESTED over a full run. speedrun.com All Fish: catch and deposit all 26 fish.",
    "extras": [],
    "id": "the-big-catch-tacklebox/all-fish",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "05ca43d2e25f2e65e8ac4bd5742c990fbba8e5eae345781ea6336da87becd1c2",
-   "version": "1.0",
+   "sha256": "fe7a20211997a089f5a97d0f429996d35a806029db3d41999e89158285e5adf7",
+   "version": "1.1",
    "yaml": "the-big-catch-tacklebox/all-fish.yaml"
   },
   {
@@ -320,16 +320,16 @@
     "The Big Catch"
    ],
    "author": "",
-   "auto": 14,
+   "auto": 29,
    "category": "Earn Your Scales",
-   "count": 14,
-   "description": "UNTESTED over a full run. speedrun.com Earn Your Scales: every coin, the treasure room door, the reward at the top.",
+   "count": 29,
+   "description": "UNTESTED over a full run. speedrun.com Earn Your Scales: every fish and every coin, the treasure room door, the reward at the top.",
    "extras": [],
    "id": "the-big-catch-tacklebox/earn-your-scales",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "4a25739cf60cba76348b24587011975b995ca39bb0a60c08a451d642c8cf115e",
-   "version": "1.0",
+   "sha256": "c959f575604ed5ad30681db3c6d53dee059791ee7efee65a22410c2dd1b8df68",
+   "version": "1.1",
    "yaml": "the-big-catch-tacklebox/earn-your-scales.yaml"
   },
   {
