@@ -210,7 +210,7 @@ border-radius:12px;padding:8px 12px}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
 .bars i{display:block;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
 .axis{display:flex;gap:3px;margin-top:4px;color:var(--dim);font-size:.7rem}
-.axis span{flex:1;text-align:center;overflow:hidden}
+.axis span{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap}
 .hm-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--dim);font-size:.8rem;margin-bottom:6px}
 .hm-leg{display:flex;align-items:center;gap:4px}
 .hm-leg i{display:block;width:10px;height:10px;border-radius:2px}
