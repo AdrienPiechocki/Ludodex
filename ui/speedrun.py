@@ -34,7 +34,7 @@ class SpeedrunMixin:
         self.sr_search.connect("search-changed", lambda *_: self._fill_sr_games())
         self.sr_only = Gtk.ToggleButton(icon_name=ICON, active=bool(SR.games_with_runs(self.con)),
                                         tooltip_text=tr("Only games with splits"), valign=Gtk.Align.CENTER)
-        self.sr_only.connect("toggled", lambda *_: self._fill_sr_games())
+        self.sr_only.connect("toggled", lambda *_: self._on_sr_filter_changed())
         self.sr_installed = Gtk.ToggleButton(icon_name="drive-harddisk-symbolic",
                                              active=P.get_setting(self.con, "speedrun_only_installed") == "1",
                                              tooltip_text=tr("Only installed games"), valign=Gtk.Align.CENTER)
@@ -90,16 +90,30 @@ class SpeedrunMixin:
         q = self.sr_search.get_text().strip().casefold()
         only, installed = self.sr_only.get_active(), self.sr_installed.get_active()
         rows = self.con.execute("SELECT id, name, hidden, installed FROM games ORDER BY name COLLATE NOCASE").fetchall()
-        # le jeu affiché reste dans la liste quels que soient les filtres
+        # le jeu affiché reste dans la liste même hors filtres (ouvert depuis sa fiche) ;
+        # activer un filtre qui l'écarte le désélectionne (_on_sr_filter_changed)
         return [(g, g["id"] in with_runs) for g in rows
-                if (g["id"] == self.sr_game_id
-                    or ((g["id"] in with_runs or (not only and not g["hidden"]))
-                        and (g["installed"] or not installed)))
+                if (g["id"] == self.sr_game_id or self._sr_passes(g, with_runs, only, installed))
                 and (not q or q in g["name"].casefold())]
+
+    @staticmethod
+    def _sr_passes(g, with_runs, only, installed):
+        return bool((g["id"] in with_runs or (not only and not g["hidden"]))
+                    and (g["installed"] or not installed))
+
+    def _on_sr_filter_changed(self):
+        if self.sr_game_id is not None:
+            g = self.con.execute("SELECT id, hidden, installed FROM games WHERE id=?",
+                                 (self.sr_game_id,)).fetchone()
+            if g is None or not self._sr_passes(g, SR.games_with_runs(self.con), self.sr_only.get_active(),
+                                                self.sr_installed.get_active()):
+                self.sr_game_id = None
+                self.sr_right.set_visible_child_name("empty")
+        self._fill_sr_games()
 
     def _on_sr_installed_toggled(self, btn):
         P.set_setting(self.con, "speedrun_only_installed", "1" if btn.get_active() else "0")
-        self._fill_sr_games()
+        self._on_sr_filter_changed()
 
     def _fill_sr_games(self):
         while (child := self.sr_list.get_first_child()) is not None:
