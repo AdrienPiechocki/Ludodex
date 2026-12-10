@@ -18,6 +18,7 @@ from core import live as LIVE
 from core import covers as _covers
 from core import hltb as H
 from i18n import available, get_lang, tr
+from .speedrun import ICON as SPEEDRUN_ICON
 from .theme import STATUTS, TILE_W, TILE_H, COVER_PX
 
 
@@ -1402,7 +1403,7 @@ class LibraryMixin:
         if P.module_enabled(self.con, "notes"):
             icon("document-edit-symbolic", tr("Notes"), lambda *_: self._goto_note_game(gid, win))
         if P.module_enabled(self.con, "speedrun"):
-            icon("preferences-system-time-symbolic", tr("Speedrun"), lambda *_: self._goto_speedrun_game(gid, win))
+            icon(SPEEDRUN_ICON, tr("Speedrun"), lambda *_: self._goto_speedrun_game(gid, win))
         if P.module_enabled(self.con, "achievements"):
             if P.has_achievements(self.con, g):
                 icon("starred-symbolic", tr("Achievements"), lambda *_: self._goto_ach_game(gid, win))

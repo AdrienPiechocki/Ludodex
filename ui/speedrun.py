@@ -14,7 +14,7 @@ from core import speedrun as SR
 from core import splits_repo as REPO
 from i18n import tr
 
-ICON = "preferences-system-time-symbolic"
+ICON = "ludodex-stopwatch-symbolic"
 HISTORY_ROWS = 30
 
 
