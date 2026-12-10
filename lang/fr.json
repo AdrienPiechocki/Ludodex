@@ -560,6 +560,7 @@
   "Overlay": "Overlay",
   "Show the overlay when a game starts": "Afficher l'overlay au lancement d'un jeu",
   "Widget settings": "Réglages du widget",
+  "Press Shift+Tab to toggle the overlay": "Appuyez sur Maj+Tab pour afficher ou masquer l’overlay",
   "Clock": "Horloge",
   "Session time": "Durée de la session",
   "Stopwatch": "Chronomètre",

@@ -8,7 +8,9 @@ compositeur s'interroge à sa façon. Trois sont pris en charge :
   * KDE/KWin   : un script KWin chargé par D-Bus, qui POUSSE l'état à l'overlay
                  (méthode `Update` de io.github.AdrienPiechocki.Ludodex.Overlay.Windows).
 
-Ailleurs (sway, GNOME…), rien n'est suivi : échelle 1 et jamais réduit.
+Là où le suivi marche, l'overlay ne se montre que sur la fenêtre du jeu : il reste caché tant
+qu'elle n'est pas trouvée. Ailleurs (sway, GNOME…), rien n'est suivi : l'overlay est toujours là,
+sur tout l'écran.
 
 La fenêtre du jeu est reconnue par son PID (le processus lancé par Ludodex, ses
 descendants, et les processus que `core.launch.motifs_jeu` rattache au jeu), à défaut
@@ -279,6 +281,8 @@ class GameWindow:
         self.last = False          # ≠ de tout résultat possible : le premier est toujours notifié
         self.window = None         # dernière fenêtre du jeu trouvée (Win), None si inconnue
         self._busy = False
+        self.available = False     # le suivi marche : « pas de fenêtre » veut dire « jeu pas à l'écran »
+        self._answered, self._failures = False, 0
         self._kwin_loaded = False
         self._bound = None         # CyberRealm : wid déjà signalé au compositeur
         self._wid_floor = None     # CyberRealm : plus grand wid présent au démarrage du suivi
@@ -299,10 +303,27 @@ class GameWindow:
                 self._argv = ["sh", "-c", f"{h} clients -j; echo {HYPR_SEP}; {h} monitors -j"]
             self._parse = parse_cyberrealm if self.kind == "cyberrealm" else parse_hyprland
             GLib.timeout_add(1500, self._poll)
+            self.available = True
             return True
         if self.kind == "kwin":
-            return self._start_kwin(app)
+            self.available = True
+            if not self._start_kwin(app):
+                self.available = False
+            return self.available
         return False
+
+    def _poll_failed(self):
+        """Le compositeur n'a jamais répondu en trois essais : on renonce au suivi."""
+        if not self._answered:
+            self._failures += 1
+            if self._failures >= 3:
+                self._give_up()
+
+    def _give_up(self):
+        """Suivi impossible : l'overlay ne doit pas rester caché pour toujours."""
+        if self.available:
+            self.available = False
+            self.on_change(None)
 
     def feed(self, wins):
         if self.kind == "cyberrealm" and self._wid_floor is None:
@@ -340,6 +361,7 @@ class GameWindow:
                 proc.communicate_utf8_async(None, None, self._polled)
             except Exception:
                 self._busy = False
+                self._poll_failed()
         return True
 
     def _polled(self, proc, res):
@@ -347,9 +369,13 @@ class GameWindow:
         try:
             ok, out, _err = proc.communicate_utf8_finish(res)
         except Exception:
+            self._poll_failed()
             return
         if ok and proc.get_successful():
+            self._answered = True
             self.feed(self._parse(out))
+        else:
+            self._poll_failed()
 
     # -- KWin : le script pousse l'état
     def _start_kwin(self, app):
@@ -385,7 +411,8 @@ class GameWindow:
             try:
                 sid = b.call_finish(res).unpack()[0]
             except GLib.Error:
-                return       # pas de KWin joignable : on reste à l'échelle 1
+                self._give_up()      # pas de KWin joignable
+                return
             self._kwin_loaded = True
             b.call("org.kde.KWin", f"/Scripting/Script{sid}", "org.kde.kwin.Script", "run",
                    None, None, Gio.DBusCallFlags.NONE, -1, None, None, None)

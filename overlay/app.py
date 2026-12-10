@@ -36,12 +36,14 @@ POLL_SEC = 2            # session et succès : un SELECT toutes les 2 s
 SESSION_WAIT_SEC = 15   # lancé avant que la session n'apparaisse en base : on patiente un peu
 ALERT_SEC = 20          # durée d'affichage d'un rappel de pause / de limite de session
 TOAST_ANIM_MS = 250     # entrée / sortie de la notification de succès
+HINT_SEC = 8            # durée du rappel « Maj+Tab » au lancement
 
 CSS = """
 window.ludodex-overlay { background: transparent; }
 window.ludodex-overlay.interactive { background: alpha(black, %(dim).2f); }
 .ld-card { background: alpha(#0f1115, 0.80); color: #f4f4f5; border-radius: 14px; padding: 8px 14px 10px; }
 .ld-card.interactive { border: 1px solid alpha(white, 0.28); }
+.ld-hint { background: alpha(#0f1115, 0.85); color: #f4f4f5; border-radius: 14px; padding: 10px 18px; margin-bottom: 48px; font-weight: 700; }
 .ld-header { margin-bottom: 4px; }
 .ld-settings { background: alpha(white, 0.07); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
 .ld-settings label { font-size: 12px; }
@@ -1349,14 +1351,9 @@ class RewindCard(Card):
             self._render_status()
             return
         c = self.cfg
-        target, gsr_ok = self.target()
-        if not gsr_ok:
-            self.recorder.stop()
-            self.state = "unsupported"
-            self._render_status()
-            return
         cyber = self.in_cyberrealm()
-        if cyber and not self._prepare_portal():
+        # sans la fenêtre du jeu, l'overlay est caché : son écran, celui à filmer, est inconnu
+        if self.ov.game_missing() or (cyber and not self._prepare_portal()):
             # fenêtre du jeu pas encore trouvée : on réessaie (jamais de capture d'une autre fenêtre)
             self.recorder.stop()
             self.state = "waiting"
@@ -1372,6 +1369,12 @@ class RewindCard(Card):
                             self._wait_id = GLib.timeout_add_seconds(3, retry)
                     return False
                 self._wait_id = GLib.timeout_add_seconds(3, retry)
+            return
+        target, gsr_ok = self.target()
+        if not gsr_ok:
+            self.recorder.stop()
+            self.state = "unsupported"
+            self._render_status()
             return
         audio, self.audio_names = None, []
         if c["audio_src"] == "desktop":
@@ -1731,6 +1734,7 @@ class Overlay(Gtk.Application):
         self._items, self._items_at = None, 0.0     # succès du jeu, relus au plus une fois par seconde
         self.icons_gen = 0                          # augmente quand une icône vient d'arriver en cache
         self._capture_hidden = False
+        self._hint_id, self._hint_seen_game = 0, False
 
     # -- ligne de commande (la 2e instance transmet ses arguments à la première)
     def do_command_line(self, cl):
@@ -1788,6 +1792,9 @@ class Overlay(Gtk.Application):
             self.tracker.name, self.tracker.last = self.game_name, False    # autre jeu : on renotifie
             self.tracker.window = None
             self.tracker._wid_floor, self.tracker._bound = None, None
+        self._apply_presence()              # rien à l'écran tant que la fenêtre du jeu n'est pas là
+        self._hint_seen_game = False
+        self.show_hint()
         for c in self.cards:
             if isinstance(c, NotesCard):
                 c.flush()
@@ -1844,7 +1851,15 @@ class Overlay(Gtk.Application):
             win.set_default_size(1280, 720)
         self.canvas = Canvas()
         self.canvas.on_drag_end = self.save
-        win.set_child(self.canvas)
+        # Rappel du raccourci : hors du canevas, ce n'est pas un widget qu'on déplace ou règle.
+        self.hint = Gtk.Revealer(child=Gtk.Label(label=tr("Press Shift+Tab to toggle the overlay"),
+                                                 css_classes=["ld-hint"]),
+                                 transition_type=Gtk.RevealerTransitionType.CROSSFADE,
+                                 transition_duration=TOAST_ANIM_MS, halign=Gtk.Align.CENTER,
+                                 valign=Gtk.Align.END, can_target=False)
+        root = Gtk.Overlay(child=self.canvas)
+        root.add_overlay(self.hint)
+        win.set_child(root)
         self.cards = [cls(self) for cls in CARDS]
         self.rewind = next(c for c in self.cards if isinstance(c, RewindCard))
         for c in self.cards:
@@ -1891,23 +1906,31 @@ class Overlay(Gtk.Application):
         return self._pids
 
     def _on_game_window(self, win):
-        """Appelé à chaque changement d'état de la fenêtre du jeu (None = introuvable : jamais
-        réduit — on ne cache pas l'overlay sur une simple incertitude)."""
+        """Appelé à chaque changement d'état de la fenêtre du jeu (None = introuvable)."""
         self.minimized = bool(win and win.minimized)
         self.covered = bool(win and win.covered)
         self._confine(win)
+        if win is not None and not self._hint_seen_game:
+            # le jeu peut mettre longtemps à s'afficher : le rappel repart quand sa fenêtre apparaît
+            self._hint_seen_game = True
+            self.show_hint()
         if os.environ.get("LUDODEX_OVERLAY_DEBUG"):
             print(f"overlay: fenêtre du jeu = {win}", file=sys.stderr)
-        if self.minimized and self.interactive:
-            self.set_interactive(False)      # jeu réduit : plus rien à piloter
+        if self.interactive and self._hidden():
+            self.set_interactive(False)      # jeu réduit ou fermé : plus rien à piloter
         self._apply_presence()
         if hasattr(self, "rewind"):
             self.rewind.on_game_window(win)
 
+    def game_missing(self):
+        """Fenêtres suivies, mais celle du jeu n'est pas (ou plus) là."""
+        t = self.tracker
+        return t is not None and t.available and t.window is None
+
     def _hidden(self):
-        # Une couche de la fenêtre du jeu : cachée quand elle est réduite, ou recouverte par une autre
-        # fenêtre (sauf ouvert : on ne se cache pas sous les doigts de l'utilisateur).
-        return self.minimized or (self.covered and not self.interactive)
+        # Une couche de la fenêtre du jeu : cachée quand elle est absente, réduite, ou recouverte par une
+        # autre fenêtre (sauf ouvert : on ne se cache pas sous les doigts de l'utilisateur).
+        return self.game_missing() or self.minimized or (self.covered and not self.interactive)
 
     def _confine(self, game):
         """Fenêtre du jeu non plein écran : la surface se réduit à cette fenêtre (marges de la
@@ -1984,10 +2007,28 @@ class Overlay(Gtk.Application):
                     c.list.reload()
         return False
 
+    # -- rappel du raccourci
+    def show_hint(self):
+        """Affiche « Maj+Tab » pendant HINT_SEC secondes (sauf overlay déjà ouvert)."""
+        if self.win is None or self.interactive:
+            return
+        self.hide_hint()
+        self.hint.set_reveal_child(True)
+        self._hint_id = GLib.timeout_add_seconds(
+            HINT_SEC, lambda: (setattr(self, "_hint_id", 0), self.hint.set_reveal_child(False), False)[-1])
+
+    def hide_hint(self):
+        if self._hint_id:
+            GLib.source_remove(self._hint_id)
+        self._hint_id = 0
+        self.hint.set_reveal_child(False)
+
     # -- états
     def set_interactive(self, on):
         if on and self._hidden():
-            return                           # jeu réduit : le raccourci n'ouvre rien
+            return                           # jeu pas à l'écran : le raccourci n'ouvre rien
+        if on:
+            self.hide_hint()                 # overlay ouvert : le raccourci est trouvé
         if self.interactive and not on and self.tracker:
             # fermé : l'overlay garde l'activation de la fenêtre ; le jeu doit la récupérer
             GLib.timeout_add(150, lambda: self.tracker.restore_focus() and False)

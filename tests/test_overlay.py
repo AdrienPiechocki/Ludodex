@@ -502,6 +502,26 @@ def test_tracker_keeps_the_picked_window():
     assert t.window is None
 
 
+def test_tracker_gives_up_when_the_compositor_never_answers():
+    """Sans réponse, l'overlay ne doit pas rester caché à attendre la fenêtre du jeu."""
+    seen = []
+    t = W.GameWindow(lambda: set(), "Game", seen.append)
+    t.available = True
+    t._poll_failed()
+    t._poll_failed()
+    assert t.available and seen == []
+    t._poll_failed()
+    assert not t.available and seen == [None]
+
+
+def test_tracker_survives_failures_once_the_compositor_answered():
+    t = W.GameWindow(lambda: set(), "Game", lambda _w: None)
+    t.available, t._answered = True, True
+    for _ in range(5):
+        t._poll_failed()
+    assert t.available
+
+
 def test_link_unlocks_to_their_capture():
     unlocks = [{"at": 1000, "title": "Boss"}, {"at": 1000, "title": "Sans faute"},
                {"at": 2000, "title": "Collector"}, {"at": 5000, "title": "Boss"}]
