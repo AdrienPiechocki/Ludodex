@@ -1,6 +1,233 @@
 {
  "games": [
   {
+   "achievements_pack": "fear-and-hunger",
+   "aliases": [
+    "Fear and Hunger"
+   ],
+   "author": "",
+   "auto": 1,
+   "category": "END A",
+   "count": 1,
+   "description": "UNTESTED over a full run. speedrun.com END A: ends when the God of Fear and Hunger is defeated. Start the timer yourself.",
+   "extras": [],
+   "id": "fear-and-hunger/end-a",
+   "mod": "LudodexLogger.js",
+   "name": "Fear & Hunger",
+   "sha256": "369d51b61819b5f6b8f6435c1acfe9ae2abf8dfc62274eea8513c7d2cff32243",
+   "version": "1.0",
+   "yaml": "fear-and-hunger/end-a.yaml"
+  },
+  {
+   "achievements_pack": "fear-and-hunger",
+   "aliases": [
+    "Fear and Hunger"
+   ],
+   "author": "",
+   "auto": 1,
+   "category": "END B",
+   "count": 1,
+   "description": "UNTESTED over a full run. speedrun.com END B: ends when Gro-goroth is defeated. Start the timer yourself.",
+   "extras": [],
+   "id": "fear-and-hunger/end-b",
+   "mod": "LudodexLogger.js",
+   "name": "Fear & Hunger",
+   "sha256": "e8c1684a59cac5810bc6a5c226a34b85a2884e9d53257cdce8f3919fbb810dea",
+   "version": "1.0",
+   "yaml": "fear-and-hunger/end-b.yaml"
+  },
+  {
+   "achievements_pack": "fear-and-hunger",
+   "aliases": [
+    "Fear and Hunger"
+   ],
+   "author": "",
+   "auto": 1,
+   "category": "END E",
+   "count": 1,
+   "description": "UNTESTED over a full run. speedrun.com END E: ends on the escape (the split comes with the credits, slightly after the fog). Start the timer yourself.",
+   "extras": [],
+   "id": "fear-and-hunger/end-e",
+   "mod": "LudodexLogger.js",
+   "name": "Fear & Hunger",
+   "sha256": "cb0204181cc5abc781bf0fce6398ea8a236fadbaf00bf1d23fd10eb74774d584",
+   "version": "1.0",
+   "yaml": "fear-and-hunger/end-e.yaml"
+  },
+  {
+   "achievements_pack": "",
+   "aliases": [
+    "Minecraft Java Edition",
+    "Minecraft: Java Edition"
+   ],
+   "author": "",
+   "auto": 6,
+   "category": "Any% Glitchless",
+   "count": 7,
+   "description": "UNTESTED over a full run. speedrun.com Any% Glitchless, Java Edition in English, no mod. Entering the exit portal is a manual split.",
+   "extras": [],
+   "id": "minecraft/any-percent-glitchless",
+   "mod": "",
+   "name": "Minecraft",
+   "sha256": "47fcdbf15cc4754d64ec68a9a963805545a3028e2a7e625b5e26a566d42f94cd",
+   "version": "1.0",
+   "yaml": "minecraft/any-percent-glitchless.yaml"
+  },
+  {
+   "achievements_pack": "openmw",
+   "aliases": [
+    "Morrowind",
+    "The Elder Scrolls III: Morrowind",
+    "Tamriel Rebuilt"
+   ],
+   "author": "",
+   "auto": 19,
+   "category": "All Main Quests",
+   "count": 20,
+   "description": "UNTESTED over a full run. speedrun.com All Main Quests: the 19 official quests, in any order. The end (Azura) is a manual split.",
+   "extras": [],
+   "id": "openmw/all-main-quests",
+   "mod": "LudodexLogger-OpenMW.zip",
+   "name": "OpenMW (Morrowind)",
+   "sha256": "0f82461ba16b14d00c5df2b8eff432b01a0d492f0dcf7bfdc51759a250d26bc6",
+   "version": "1.0",
+   "yaml": "openmw/all-main-quests.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 7,
+   "category": "Ending 20",
+   "count": 7,
+   "description": "UNTESTED: no story line of the logger has been seen in game yet. speedrun.com Ending 20 (ignore EZIC, do not escape). Start the timer yourself.",
+   "extras": [],
+   "id": "papers-please/ending-20",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "3e7f8f0bb449c834ad4b39fc9364523d50d0d7f6d8f3d05030049a0870379b18",
+   "version": "1.0",
+   "yaml": "papers-please/ending-20.yaml"
+  },
+  {
+   "achievements_pack": "pseudoregalia",
+   "aliases": [],
+   "author": "",
+   "auto": 11,
+   "category": "All Abilities",
+   "count": 11,
+   "description": "UNTESTED. speedrun.com All Abilities: the ten major pieces of equipment, in any order, then the Princess.",
+   "extras": [],
+   "id": "pseudoregalia/all-abilities",
+   "mod": "LudodexLogger-Pseudoregalia.zip",
+   "name": "Pseudoregalia",
+   "sha256": "6a3ccbc8677154a8d19c3ea80f09f621aa9ecdf32867a4da457495ac5acb90f8",
+   "version": "1.0",
+   "yaml": "pseudoregalia/all-abilities.yaml"
+  },
+  {
+   "achievements_pack": "pseudoregalia",
+   "aliases": [],
+   "author": "",
+   "auto": 7,
+   "category": "Any%",
+   "count": 7,
+   "description": "UNTESTED. speedrun.com Any%, No Major Glitches route: Dream Breaker, the five major keys, the Princess.",
+   "extras": [],
+   "id": "pseudoregalia/any-percent",
+   "mod": "LudodexLogger-Pseudoregalia.zip",
+   "name": "Pseudoregalia",
+   "sha256": "64a53ad6699e1d4d75af6fa92d109f4fec5844a2e0f83e01ef198ef37cecb0ca",
+   "version": "1.0",
+   "yaml": "pseudoregalia/any-percent.yaml"
+  },
+  {
+   "achievements_pack": "system-shock-2",
+   "aliases": [
+    "System Shock™ 2",
+    "System Shock 2 (NewDark)",
+    "SS2",
+    "System Shock 2 (1999)"
+   ],
+   "author": "",
+   "auto": 10,
+   "category": "Any%",
+   "count": 10,
+   "description": "UNTESTED: the logger itself was never run in game. speedrun.com Any%: splits when you first reach each deck, then on the death of SHODAN.",
+   "extras": [],
+   "id": "system-shock-2/any-percent",
+   "mod": "ludodex.nut",
+   "name": "System Shock 2",
+   "sha256": "5bbb01f9bb375a577e662db5cf788fb325f1bf7d23186a4a6a8618bbb0271371",
+   "version": "1.0",
+   "yaml": "system-shock-2/any-percent.yaml"
+  },
+  {
+   "achievements_pack": "the-big-catch-tacklebox",
+   "aliases": [
+    "The Big Catch Tacklebox",
+    "Big Catch Tacklebox",
+    "Tacklebox",
+    "The Big Catch"
+   ],
+   "author": "",
+   "auto": 10,
+   "category": "10 Fish",
+   "count": 10,
+   "description": "UNTESTED over a full run. speedrun.com 10 Fish: catch and deposit 10 fish.",
+   "extras": [],
+   "id": "the-big-catch-tacklebox/10-fish",
+   "mod": "LudodexLogger-TBCT.zip",
+   "name": "The Big Catch: Tacklebox",
+   "sha256": "c754b7afc768d491efa24a57d56e5214205b4941cfb81971898af48e1564e7b9",
+   "version": "1.0",
+   "yaml": "the-big-catch-tacklebox/10-fish.yaml"
+  },
+  {
+   "achievements_pack": "the-big-catch-tacklebox",
+   "aliases": [
+    "The Big Catch Tacklebox",
+    "Big Catch Tacklebox",
+    "Tacklebox",
+    "The Big Catch"
+   ],
+   "author": "",
+   "auto": 6,
+   "category": "All Fish",
+   "count": 6,
+   "description": "UNTESTED over a full run. speedrun.com All Fish: catch and deposit all 26 fish.",
+   "extras": [],
+   "id": "the-big-catch-tacklebox/all-fish",
+   "mod": "LudodexLogger-TBCT.zip",
+   "name": "The Big Catch: Tacklebox",
+   "sha256": "f09271fd598694bc501db880d6b878b5d5332da0d2a28ca6b2c669ff020a7d66",
+   "version": "1.0",
+   "yaml": "the-big-catch-tacklebox/all-fish.yaml"
+  },
+  {
+   "achievements_pack": "the-big-catch-tacklebox",
+   "aliases": [
+    "The Big Catch Tacklebox",
+    "Big Catch Tacklebox",
+    "Tacklebox",
+    "The Big Catch"
+   ],
+   "author": "",
+   "auto": 14,
+   "category": "Earn Your Scales",
+   "count": 14,
+   "description": "UNTESTED over a full run. speedrun.com Earn Your Scales: every coin, the treasure room door, the reward at the top.",
+   "extras": [],
+   "id": "the-big-catch-tacklebox/earn-your-scales",
+   "mod": "LudodexLogger-TBCT.zip",
+   "name": "The Big Catch: Tacklebox",
+   "sha256": "c8eb25e298907eb59d13a54c73537cb56b417b98a988d7790a0925c93b4f9ce1",
+   "version": "1.0",
+   "yaml": "the-big-catch-tacklebox/earn-your-scales.yaml"
+  },
+  {
    "achievements_pack": "the-dark-queen-of-mortholme",
    "aliases": [
     "Dark Queen of Mortholme",
@@ -8,16 +235,127 @@
    ],
    "author": "",
    "auto": 4,
-   "category": "Any%",
+   "category": "Death",
    "count": 4,
-   "description": "UNTESTED over a full run. Splits on the 5th and 10th death of the hero, the true form and the ending.",
+   "description": "UNTESTED over a full run. speedrun.com Death: fall to the hero in your final form.",
    "extras": [],
-   "id": "the-dark-queen-of-mortholme/any-percent",
+   "id": "the-dark-queen-of-mortholme/death",
    "mod": "ludodex_logger.gd",
    "name": "The Dark Queen of Mortholme",
-   "sha256": "7a65eb65296cdc5ecbab708a58f7abd1009bf7efbb371c9fb8eca025bbdf79da",
+   "sha256": "846807b7f8247a2f9e1e23622b97fb4de2c7dd5c04fe2ae4a9dc570a32cdaf6b",
    "version": "1.0",
-   "yaml": "the-dark-queen-of-mortholme/any-percent.yaml"
+   "yaml": "the-dark-queen-of-mortholme/death.yaml"
+  },
+  {
+   "achievements_pack": "the-dark-queen-of-mortholme",
+   "aliases": [
+    "Dark Queen of Mortholme",
+    "Mortholme"
+   ],
+   "author": "",
+   "auto": 4,
+   "category": "Defeat the Hero",
+   "count": 4,
+   "description": "UNTESTED over a full run. speedrun.com Defeat the Hero: kill the hero until they never come back.",
+   "extras": [],
+   "id": "the-dark-queen-of-mortholme/defeat-the-hero",
+   "mod": "ludodex_logger.gd",
+   "name": "The Dark Queen of Mortholme",
+   "sha256": "624076c100de6939e7edcffa98b05ff8e583be2968794ae8367972bea80a8f68",
+   "version": "1.0",
+   "yaml": "the-dark-queen-of-mortholme/defeat-the-hero.yaml"
+  },
+  {
+   "achievements_pack": "thief-2",
+   "aliases": [
+    "Thief II: The Metal Age",
+    "Thief 2",
+    "Thief™ II: The Metal Age"
+   ],
+   "author": "",
+   "auto": 15,
+   "category": "Any%",
+   "count": 15,
+   "description": "UNTESTED: the logger itself was never run in game. speedrun.com Any%: the fifteen missions, any difficulty.",
+   "extras": [],
+   "id": "thief-2/any-percent",
+   "mod": "ludodex.nut",
+   "name": "Thief 2: The Metal Age",
+   "sha256": "d9cfc76004b585d2974156bebfdd3f5745a4fc3ef460d2481651b7a259436338",
+   "version": "1.0",
+   "yaml": "thief-2/any-percent.yaml"
+  },
+  {
+   "achievements_pack": "thief-gold",
+   "aliases": [
+    "Thief™ Gold",
+    "Thief: The Dark Project",
+    "Thief Gold (NewDark)"
+   ],
+   "author": "",
+   "auto": 15,
+   "category": "Any% Expert",
+   "count": 15,
+   "description": "UNTESTED: the logger itself was never run in game. speedrun.com Any% Expert: from Lord Bafford's Manor to the end.",
+   "extras": [],
+   "id": "thief-gold/any-percent-expert",
+   "mod": "ludodex.nut",
+   "name": "Thief Gold",
+   "sha256": "93585b88434958aab93360ad573f92f52a63e21f3dd73490d5815fb38ae5c634",
+   "version": "1.0",
+   "yaml": "thief-gold/any-percent-expert.yaml"
+  },
+  {
+   "achievements_pack": "thief-gold",
+   "aliases": [
+    "Thief™ Gold",
+    "Thief: The Dark Project",
+    "Thief Gold (NewDark)"
+   ],
+   "author": "",
+   "auto": 16,
+   "category": "Any% Normal",
+   "count": 16,
+   "description": "UNTESTED: the logger itself was never run in game. speedrun.com Any% Normal: from the training mission to the end.",
+   "extras": [],
+   "id": "thief-gold/any-percent-normal",
+   "mod": "ludodex.nut",
+   "name": "Thief Gold",
+   "sha256": "96ffae9761d0d90c9a0ad43914ab91f4b7c4af2d965e49c451e006d4e8ec1c0f",
+   "version": "1.0",
+   "yaml": "thief-gold/any-percent-normal.yaml"
+  },
+  {
+   "achievements_pack": "tunic",
+   "aliases": [],
+   "author": "",
+   "auto": 7,
+   "category": "Any% Restricted",
+   "count": 8,
+   "description": "UNTESTED over a full run. speedrun.com Any%, Restricted ruleset (glitchless route). The ending is a manual split.",
+   "extras": [],
+   "id": "tunic/any-percent-restricted",
+   "mod": "LudodexLogger-Tunic.zip",
+   "name": "TUNIC",
+   "sha256": "e4663dc9ec81c5894a9948b0bdde6614d3adf158e8037a9c3f74c2f7f23944e5",
+   "version": "1.0",
+   "yaml": "tunic/any-percent-restricted.yaml"
+  },
+  {
+   "achievements_pack": "tunic",
+   "aliases": [],
+   "author": "",
+   "auto": 8,
+   "category": "True Ending Restricted",
+   "count": 9,
+   "description": "UNTESTED over a full run. speedrun.com True Ending: the game with every manual page. The ending is a manual split.",
+   "extras": [],
+   "id": "tunic/true-ending-restricted",
+   "mod": "LudodexLogger-Tunic.zip",
+   "name": "TUNIC",
+   "sha256": "c5f22cf2564a5136f8943da66c9ec3ae9f3531d652d1c3550cd068c390635cfd",
+   "version": "1.0",
+   "yaml": "tunic/true-ending-restricted.yaml"
   }
  ],
  "schema": 1

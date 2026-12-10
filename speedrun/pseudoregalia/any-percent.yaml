@@ -1,0 +1,32 @@
+game:
+  name: "Pseudoregalia"
+  version: "1.0"
+  description: "UNTESTED. speedrun.com Any%, No Major Glitches route: Dream Breaker, the five major keys, the Princess."
+  mod: "LudodexLogger-Pseudoregalia.zip"
+  achievements_pack: pseudoregalia    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/pseudoregalia
+# Official timing: from the opening cutscene to the hit that kills the Princess. The logger looks at
+# the game once a second, so the start and the splits can be up to a second late.
+# Needs the logger version that writes "NEW GAME" (a fresh save in the dungeon).
+
+name: "Any%"
+log_paths:
+  - "{game}/pseudoregalia/Binaries/Win64/ludodex.log"
+start: '^NEW GAME\s*$'
+reset: '^NEW GAME\s*$'
+splits:
+  - name: "Dream Breaker"
+    match: 'UPGRADE ACQUIRED: attack\b'
+  - name: "Major key 1"
+    match: 'KEY ACQUIRED: type=major \| n=1/5'
+  - name: "Major key 2"
+    match: 'KEY ACQUIRED: type=major \| n=2/5'
+  - name: "Major key 3"
+    match: 'KEY ACQUIRED: type=major \| n=3/5'
+  - name: "Major key 4"
+    match: 'KEY ACQUIRED: type=major \| n=4/5'
+  - name: "Major key 5"
+    match: 'KEY ACQUIRED: type=major \| n=5/5'
+  - name: "Princess"
+    match: 'BOSS DEFEATED: Zone_PrincessChambers\b|ENDING REACHED'

@@ -1,0 +1,40 @@
+game:
+  name: "Pseudoregalia"
+  version: "1.0"
+  description: "UNTESTED. speedrun.com All Abilities: the ten major pieces of equipment, in any order, then the Princess."
+  mod: "LudodexLogger-Pseudoregalia.zip"
+  achievements_pack: pseudoregalia    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/pseudoregalia
+# Official timing: from the opening cutscene to the hit that kills the Princess. The logger looks at
+# the game once a second, so the start and the splits can be up to a second late.
+# Needs the logger version that writes "NEW GAME" (a fresh save in the dungeon).
+
+name: "All Abilities"
+log_paths:
+  - "{game}/pseudoregalia/Binaries/Win64/ludodex.log"
+start: '^NEW GAME\s*$'
+reset: '^NEW GAME\s*$'
+splits:
+  - name: "Ability 1"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 2"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 3"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 4"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 5"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 6"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 7"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 8"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 9"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Ability 10"
+    match: 'UPGRADE ACQUIRED: (?:attack|slide|airkick|powerboost|plunge|chargeattack|wallride|light|projectile|slidejump)\b'
+  - name: "Princess"
+    match: 'BOSS DEFEATED: Zone_PrincessChambers\b|ENDING REACHED'

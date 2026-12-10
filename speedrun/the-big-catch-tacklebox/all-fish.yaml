@@ -1,0 +1,30 @@
+game:
+  name: "The Big Catch: Tacklebox"
+  aliases: ["The Big Catch Tacklebox", "Big Catch Tacklebox", "Tacklebox", "The Big Catch"]
+  version: "1.0"
+  description: "UNTESTED over a full run. speedrun.com All Fish: catch and deposit all 26 fish."
+  mod: "LudodexLogger-TBCT.zip"
+  achievements_pack: the-big-catch-tacklebox    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/bigcatch
+# Starting a new game starts the run (and resets the previous one). The mod looks at the game a few
+# times a second, so times are close but not frame exact.
+
+name: "All Fish"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+start: '^NEW GAME: '
+reset: '^NEW GAME: '
+splits:
+  - name: "1 fish"
+    match: '^FISH CASHED IN: .*\| n=1/26\s*$'
+  - name: "5 fish"
+    match: '^FISH CASHED IN: .*\| n=5/26\s*$'
+  - name: "10 fish"
+    match: '^FISH CASHED IN: .*\| n=10/26\s*$'
+  - name: "15 fish"
+    match: '^FISH CASHED IN: .*\| n=15/26\s*$'
+  - name: "20 fish"
+    match: '^FISH CASHED IN: .*\| n=20/26\s*$'
+  - name: "26 fish"
+    match: '^FISH CASHED IN: .*\| n=26/26\s*$'

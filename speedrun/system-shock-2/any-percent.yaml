@@ -1,0 +1,37 @@
+game:
+  name: "System Shock 2"
+  aliases: ["System Shock™ 2", "System Shock 2 (NewDark)", "SS2", "System Shock 2 (1999)"]
+  version: "1.0"
+  description: "UNTESTED: the logger itself was never run in game. speedrun.com Any%: splits when you first reach each deck, then on the death of SHODAN."
+  mod: "ludodex.nut"
+  achievements_pack: system-shock-2    # the mod is the one of the achievements pack
+
+# A new game (the Earth level) starts the run, and resets it.
+
+name: "Any%"
+log_paths:
+  - "{game}/[Ss][Ss]2.[Ll][Oo][Gg]"
+  - "{game}/**/[Ss][Ss]2.[Ll][Oo][Gg]"
+start: 'LUDODEX MAP START \| map=earth\b'
+reset: 'LUDODEX MAP START \| map=earth\b'
+splits:
+  - name: "MedSci"
+    match: 'LUDODEX MAP START \| map=medsci\d\b'
+  - name: "Engineering"
+    match: 'LUDODEX MAP START \| map=eng\d\b'
+  - name: "Hydroponics"
+    match: 'LUDODEX MAP START \| map=hydro\d\b'
+  - name: "Operations"
+    match: 'LUDODEX MAP START \| map=ops\d\b'
+  - name: "Recreation"
+    match: 'LUDODEX MAP START \| map=rec\d\b'
+  - name: "Command"
+    match: 'LUDODEX MAP START \| map=command\d\b'
+  - name: "Rickenbacker"
+    match: 'LUDODEX MAP START \| map=rick\d\b'
+  - name: "Body of the Many"
+    match: 'LUDODEX MAP START \| map=many\b'
+  - name: "Where am I?"
+    match: 'LUDODEX MAP START \| map=shodan\b'
+  - name: "SHODAN"
+    match: '(?i)LUDODEX KILL .*\| arch=[^|]*shodan[^|]*\|'

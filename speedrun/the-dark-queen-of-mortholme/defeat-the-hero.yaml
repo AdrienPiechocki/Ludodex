@@ -1,18 +1,19 @@
-# The Dark Queen of Mortholme — Any%, auto-splitter for Ludodex.
-# Needs the LudodexLogger mod of achievements/the-dark-queen-of-mortholme/.
 game:
   name: "The Dark Queen of Mortholme"
   aliases: ["Dark Queen of Mortholme", "Mortholme"]
   version: "1.0"
-  description: "UNTESTED over a full run. Splits on the 5th and 10th death of the hero, the true form and the ending."
+  description: "UNTESTED over a full run. speedrun.com Defeat the Hero: kill the hero until they never come back."
   mod: "ludodex_logger.gd"
   achievements_pack: the-dark-queen-of-mortholme    # the mod is the one of the achievements pack
-name: "Any%"
+
+# A new game starts the run over.
+
+name: "Defeat the Hero"
 log_paths:
   - "~/.local/share/godot/app_userdata/The Dark Queen of Mortholme/ludodex.log"
   - "{prefix}/drive_c/users/*/AppData/Roaming/Godot/app_userdata/The Dark Queen of Mortholme/ludodex.log"
 start: 'TITLE Intro$'
-reset: 'TITLE Intro$'        # a new game: the run starts over
+reset: 'TITLE Intro$'
 splits:
   - name: "5th death"
     match: 'HERO DEATH 5 '
@@ -20,5 +21,5 @@ splits:
     match: 'HERO DEATH 10 '
   - name: "True form"
     match: 'QUEEN TRANSFORMED'
-  - name: "Ending"
-    match: 'CREDITS \| deaths=[1-9]'
+  - name: "The hero gives up"
+    match: 'HERO BROKEN|TITLE Broke_game_victory'

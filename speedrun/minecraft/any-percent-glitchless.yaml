@@ -1,0 +1,35 @@
+game:
+  name: "Minecraft"
+  aliases: ["Minecraft Java Edition", "Minecraft: Java Edition"]
+  version: "1.0"
+  description: "UNTESTED over a full run. speedrun.com Any% Glitchless, Java Edition in English, no mod. Entering the exit portal is a manual split."
+
+# Category and timing rules: https://www.speedrun.com/mc
+# Create a new world: the run starts when you join it, and opening a world again resets it.
+# Official timing ends when you enter the portal leaving the End: nothing is logged then, press the
+# split shortcut. Advancement announcements must stay enabled (they are by default).
+
+name: "Any% Glitchless"
+log_paths:
+  - "{game}/instances/*/minecraft/logs/latest.log"
+  - "{game}/instances/*/.minecraft/logs/latest.log"
+  - "{game}/logs/latest.log"
+  - "~/.local/share/PrismLauncher/instances/*/*minecraft/logs/latest.log"
+  - "~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/instances/*/*minecraft/logs/latest.log"
+  - "~/.minecraft/logs/latest.log"
+start: '\[Server thread/INFO\]: .+ logged in with entity id'
+reset: 'Starting integrated minecraft server'
+splits:
+  - name: "Nether"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[We Need to Go Deeper\]'
+  - name: "Fortress"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[A Terrible Fortress\]'
+  - name: "Blaze rod"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[Into Fire\]'
+  - name: "Stronghold"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[Eye Spy\]'
+  - name: "The End"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[The End\?\]'
+  - name: "Dragon"
+    match: ': (?:\[System\] \[CHAT\] |System chat: )\S+ has (?:made the advancement|completed the challenge|reached the goal) \[Free the End\]'
+  - name: "Exit portal"

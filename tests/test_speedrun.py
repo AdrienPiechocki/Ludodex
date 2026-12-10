@@ -10,7 +10,7 @@ from core import speedrun as SR
 from overlay import config, runvideo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PRESET = ROOT / "speedrun" / "the-dark-queen-of-mortholme" / "any-percent.yaml"
+PRESET = ROOT / "speedrun" / "the-dark-queen-of-mortholme" / "death.yaml"
 
 
 class Clock:
@@ -210,7 +210,7 @@ def test_shipped_preset_imports(con):
     assert len(SR.segments(con, cid)) == 4
     assert SR.current_category(con, gid)["id"] == cid
     again = SR.import_preset(con, gid, PRESET)
-    assert SR.category(con, again)["name"] == "Any% (2)"
+    assert SR.category(con, again)["name"] == "Death (2)"
 
 
 @pytest.mark.parametrize("text", ["[]", "splits: []", "splits: [{match: x}]",

@@ -1,0 +1,51 @@
+game:
+  name: "Thief Gold"
+  aliases: ["Thief™ Gold", "Thief: The Dark Project", "Thief Gold (NewDark)"]
+  version: "1.0"
+  description: "UNTESTED: the logger itself was never run in game. speedrun.com Any% Normal: from the training mission to the end."
+  mod: "ludodex.nut"
+  achievements_pack: thief-gold    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/thiefgold
+# One split per completed mission. Starting the first mission again resets the run.
+# Times include loads.
+
+name: "Any% Normal"
+log_paths:
+  - "{game}/Thief Gold/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+  - "{game}/**/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+start: 'LUDODEX MISSION START \| miss=1 \| diff=0 '
+reset: 'LUDODEX MISSION START \| miss=1 \| diff=0 '
+splits:
+  - name: "A Keeper's Training"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Lord Bafford's Manor"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Break from Cragscleft Prison"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Down in the Bonehoard"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Assassins"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Thieves' Guild"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "The Sword"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "The Haunted Cathedral"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "The Mage Towers"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "The Lost City"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Song of the Caverns"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Undercover"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Return to the Cathedral"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Escape!"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Strange Bedfellows"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'
+  - name: "Into the Maw of Chaos"
+    match: 'LUDODEX MISSION COMPLETE \| miss=\d+'

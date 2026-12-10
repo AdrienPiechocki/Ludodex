@@ -1,0 +1,35 @@
+game:
+  name: "TUNIC"
+  version: "1.0"
+  description: "UNTESTED over a full run. speedrun.com True Ending: the game with every manual page. The ending is a manual split."
+  mod: "LudodexLogger-Tunic.zip"
+  achievements_pack: tunic    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/tunic
+# Start a new game: the run begins when the overworld loads. Launching the game again resets it.
+# Bells and keys are counted, so their order does not matter.
+# The logger has no reliable line for the ending: press the split shortcut yourself.
+
+name: "True Ending Restricted"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+start: 'SCENE ENTERED: Overworld Redux\s*$'
+reset: 'LUDODEX LOGGER READY'
+splits:
+  - name: "Sword"
+    match: 'ITEM ACQUIRED: Sword(?: Progression)?\s*$'
+  - name: "First bell"
+    match: 'FLAG SET: Rung Bell \d'
+  - name: "Second bell"
+    match: 'FLAG SET: Rung Bell \d'
+  - name: "First key"
+    match: 'ITEM ACQUIRED: Hexagon (?:Red|Green|Blue)\s*$'
+  - name: "Second key"
+    match: 'ITEM ACQUIRED: Hexagon (?:Red|Green|Blue)\s*$'
+  - name: "Third key"
+    match: 'ITEM ACQUIRED: Hexagon (?:Red|Green|Blue)\s*$'
+  - name: "All manual pages"
+    match: 'MANUAL PAGE FOUND: n=28/28'
+  - name: "The Heir's arena"
+    match: 'SCENE ENTERED: Spirit Arena\s*$'
+  - name: "Ending"

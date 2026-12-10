@@ -1,0 +1,38 @@
+game:
+  name: "The Big Catch: Tacklebox"
+  aliases: ["The Big Catch Tacklebox", "Big Catch Tacklebox", "Tacklebox", "The Big Catch"]
+  version: "1.0"
+  description: "UNTESTED over a full run. speedrun.com 10 Fish: catch and deposit 10 fish."
+  mod: "LudodexLogger-TBCT.zip"
+  achievements_pack: the-big-catch-tacklebox    # the mod is the one of the achievements pack
+
+# Category and timing rules: https://www.speedrun.com/bigcatch
+# Starting a new game starts the run (and resets the previous one). The mod looks at the game a few
+# times a second, so times are close but not frame exact.
+
+name: "10 Fish"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+start: '^NEW GAME: '
+reset: '^NEW GAME: '
+splits:
+  - name: "Fish 1"
+    match: '^FISH CASHED IN: .*\| n=1/26\s*$'
+  - name: "Fish 2"
+    match: '^FISH CASHED IN: .*\| n=2/26\s*$'
+  - name: "Fish 3"
+    match: '^FISH CASHED IN: .*\| n=3/26\s*$'
+  - name: "Fish 4"
+    match: '^FISH CASHED IN: .*\| n=4/26\s*$'
+  - name: "Fish 5"
+    match: '^FISH CASHED IN: .*\| n=5/26\s*$'
+  - name: "Fish 6"
+    match: '^FISH CASHED IN: .*\| n=6/26\s*$'
+  - name: "Fish 7"
+    match: '^FISH CASHED IN: .*\| n=7/26\s*$'
+  - name: "Fish 8"
+    match: '^FISH CASHED IN: .*\| n=8/26\s*$'
+  - name: "Fish 9"
+    match: '^FISH CASHED IN: .*\| n=9/26\s*$'
+  - name: "Fish 10"
+    match: '^FISH CASHED IN: .*\| n=10/26\s*$'
