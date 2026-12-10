@@ -437,7 +437,7 @@
    "extras": [
     {
      "path": "the-dark-queen-of-mortholme/ludodex_logger.gd",
-     "sha256": "9f0ababa109611e9cdd81e0cbd2980d72f8ea54003a1dc01e31a8189a2072a08"
+     "sha256": "e091419167bbd8e3571c149763ae8e75c62c83f0a12158fed0a728d034e12b55"
     },
     {
      "path": "the-dark-queen-of-mortholme/override.cfg",
@@ -450,9 +450,9 @@
    "log": "ludodex.log in ~/.local/share/godot/app_userdata/The Dark Queen of Mortholme/",
    "mod": "ludodex_logger.gd",
    "name": "The Dark Queen of Mortholme",
-   "sha256": "c27da561bab8316b1c7e84470a6d786ae9182bf2879cf5c89fe1f4ffdd76f25d",
+   "sha256": "7f82efaece9581618631853f1f056b1eb9e86bcf15b21600bfd9bd78285ad6ed",
    "url": "",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "yaml": "the-dark-queen-of-mortholme/the-dark-queen-of-mortholme-achievements.yaml"
   },
   {

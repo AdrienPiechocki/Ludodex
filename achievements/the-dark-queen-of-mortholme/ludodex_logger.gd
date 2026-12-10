@@ -7,7 +7,7 @@
 extends Node
 
 const LOG_PATH := "user://ludodex.log"
-const VERSION := "1.0.0"
+const VERSION := "1.0.1"
 
 var _log: FileAccess
 var _since := 0.0
@@ -18,6 +18,7 @@ var _broke := false
 var _gone := false
 var _pacifist := false
 var _credits := false
+var _in_game := false   # the credits are an ending only when they follow the game, not the title screen
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -88,8 +89,13 @@ func _process(delta: float) -> void:
 	for n in get_tree().root.get_children():
 		if n.scene_file_path == "res://Scenes/credits.tscn":
 			c = true
-	if c and not _credits:
+		elif n.scene_file_path == "res://Scenes/titlescreen.tscn":
+			_in_game = false
+		elif n.scene_file_path == "res://main.tscn":
+			_in_game = true
+	if c and not _credits and _in_game:
 		_write("CREDITS | deaths=%d | afk=%s | broke=%s" % [_deaths, _afk, _broke])
+		_in_game = false
 	_credits = c
 
 func _flag(ev: Node, prop: String, mine: String, msg: String) -> void:

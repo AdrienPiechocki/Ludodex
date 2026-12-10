@@ -1,7 +1,7 @@
 game:
   name: "The Dark Queen of Mortholme"
   aliases: ["Dark Queen of Mortholme", "Mortholme"]
-  version: "1.0.0"
+  version: "1.0.1"
   language: en
   description: "UNTESTED: a GDScript logger loaded through override.cfg (the game itself is not modified) writes ludodex.log in the game's data folder."
   mod: "ludodex_logger.gd"
@@ -171,7 +171,7 @@ achievements:
     id: ending-defeat
     description: "Fall to the hero in a final duel."
     icon: '🌅'
-    match: 'CREDITS \| deaths=\d+ \| afk=false \| broke=false'
+    match: 'CREDITS \| deaths=[1-9]\d* \| afk=false \| broke=false'
 
   - name: "I could not hold on"
     id: ending-no
