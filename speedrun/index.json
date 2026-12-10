@@ -7,7 +7,7 @@
    "auto": 9,
    "category": "All Cassettes",
    "count": 9,
-   "description": "UNTESTED: the mod has never been run in game. speedrun.com All Cassettes: collect the 8 cassettes and complete Core. Follows the file timer.",
+   "description": "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com All Cassettes: collect the 8 cassettes and complete Core. Follows the file timer.",
    "extras": [
     {
      "path": "celeste/LudodexSpeedrun-Celeste.zip",
@@ -17,7 +17,7 @@
    "id": "celeste/all-cassettes",
    "mod": "LudodexSpeedrun-Celeste.zip",
    "name": "Celeste",
-   "sha256": "3df4a67ccd904b578ad0a9291d09507ca45cb387f7fb9cbcf8955d3887a310a0",
+   "sha256": "42a9fac7bdda209edb7b2d1a3dce7db859f52c20c3f85f88e77528f7b2c101ec",
    "steam_appid": 504230,
    "version": "1.0",
    "yaml": "celeste/all-cassettes.yaml"
@@ -29,7 +29,7 @@
    "auto": 6,
    "category": "All Hearts",
    "count": 6,
-   "description": "UNTESTED: the mod has never been run in game. speedrun.com All Hearts: collect the 24 hearts. Follows the file timer.",
+   "description": "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com All Hearts: collect the 24 hearts. Follows the file timer.",
    "extras": [
     {
      "path": "celeste/LudodexSpeedrun-Celeste.zip",
@@ -39,7 +39,7 @@
    "id": "celeste/all-hearts",
    "mod": "LudodexSpeedrun-Celeste.zip",
    "name": "Celeste",
-   "sha256": "beb3e9876f9e264f428d6b03f7f046b0122e65eeb70333a0cf48f2c1eb7c27c4",
+   "sha256": "1950b3131001cdc8b9a034f09984232646a3daea9c76130eca4e6a23c93cd4c9",
    "steam_appid": 504230,
    "version": "1.0",
    "yaml": "celeste/all-hearts.yaml"
@@ -51,7 +51,7 @@
    "auto": 8,
    "category": "All Red Berries",
    "count": 8,
-   "description": "UNTESTED: the mod has never been run in game. speedrun.com All Red Berries: collect the 175 red berries and complete Core. Follows the file timer.",
+   "description": "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com All Red Berries: collect the 175 red berries and complete Core. Follows the file timer.",
    "extras": [
     {
      "path": "celeste/LudodexSpeedrun-Celeste.zip",
@@ -61,7 +61,7 @@
    "id": "celeste/all-red-berries",
    "mod": "LudodexSpeedrun-Celeste.zip",
    "name": "Celeste",
-   "sha256": "7b4dd8b372abe89f8c6ade53d314d2680a14ac1a8630373288524ba445217ab4",
+   "sha256": "6752fb75910c9786ca3d5761cd495f04841681885ab88449e263fe085b6fb388",
    "steam_appid": 504230,
    "version": "1.0",
    "yaml": "celeste/all-red-berries.yaml"
@@ -73,7 +73,7 @@
    "auto": 8,
    "category": "Any%",
    "count": 8,
-   "description": "UNTESTED: the mod has never been run in game. speedrun.com Any%: unlock the Epilogue from a new file. Follows the file timer.",
+   "description": "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com Any%: unlock the Epilogue from a new file. Follows the file timer.",
    "extras": [
     {
      "path": "celeste/LudodexSpeedrun-Celeste.zip",
@@ -83,7 +83,7 @@
    "id": "celeste/any-percent",
    "mod": "LudodexSpeedrun-Celeste.zip",
    "name": "Celeste",
-   "sha256": "397c4348cf9d0c392e26008ec9b66d13bc57662854e1045e2352ac315396a2fe",
+   "sha256": "cec14b151724f360f815d0155b5886c81b088b57ef2503298c8b2527aea018e8",
    "steam_appid": 504230,
    "version": "1.0",
    "yaml": "celeste/any-percent.yaml"
@@ -95,7 +95,7 @@
    "auto": 10,
    "category": "True Ending",
    "count": 10,
-   "description": "UNTESTED: the mod has never been run in game. speedrun.com True Ending: complete Farewell from a new file. Follows the file timer.",
+   "description": "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com True Ending: complete Farewell from a new file. Follows the file timer.",
    "extras": [
     {
      "path": "celeste/LudodexSpeedrun-Celeste.zip",
@@ -105,7 +105,7 @@
    "id": "celeste/true-ending",
    "mod": "LudodexSpeedrun-Celeste.zip",
    "name": "Celeste",
-   "sha256": "6974fa2d7f414b4e8f9463ebfa7359118f04dd9cfe31c9b71505ada4a29241ec",
+   "sha256": "381a1c5ebc497b153afb25e06f65aba8ae77724b5806b8c812a61cb4b0b8c174",
    "steam_appid": 504230,
    "version": "1.0",
    "yaml": "celeste/true-ending.yaml"

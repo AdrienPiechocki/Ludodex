@@ -2,7 +2,7 @@ game:
   name: "Celeste"
   steam_appid: 504230
   version: "1.0"
-  description: "UNTESTED: the mod has never been run in game. speedrun.com All Hearts: collect the 24 hearts. Follows the file timer."
+  description: "UNTESTED over a full run (start, Prologue split and timer pauses checked in game). speedrun.com All Hearts: collect the 24 hearts. Follows the file timer."
   mod: "LudodexSpeedrun-Celeste.zip"
 
 # Category and timing rules: https://www.speedrun.com/celeste
