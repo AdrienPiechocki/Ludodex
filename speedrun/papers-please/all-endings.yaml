@@ -1,0 +1,60 @@
+game:
+  name: "Papers, Please"
+  aliases: ["Papers Please"]
+  steam_appid: 239030
+  version: "1.0"
+  description: "UNTESTED. speedrun.com All Endings: one split per ending screen, in any order. Seeing the same ending twice counts twice."
+  mod: "LudodexLogger-PP.zip"
+  achievements_pack: papers-please    # the mod is the one of the achievements pack
+
+# Category rules: https://www.speedrun.com/papers_please
+# Needs logger 2.1.0 (install: see achievements/papers-please/README.md).
+# The timer starts on the first new story and runs through every ending: new stories do not reset
+# it (reset by hand). Each ending screen takes one split, whichever it is.
+
+name: "All Endings"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+  - "{game}/game/BepInEx/ludodex.log"
+start: '\] STORY START\s*$'
+splits:
+  - name: "Ending 1 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 2 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 3 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 4 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 5 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 6 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 7 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 8 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 9 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 10 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 11 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 12 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 13 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 14 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 15 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 16 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 17 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 18 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 19 of 20"
+    match: '\] ENDING \S+\s*$'
+  - name: "Ending 20 of 20"
+    match: '\] ENDING \S+\s*$'

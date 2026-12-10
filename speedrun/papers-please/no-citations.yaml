@@ -1,0 +1,84 @@
+game:
+  name: "Papers, Please"
+  aliases: ["Papers Please"]
+  steam_appid: 239030
+  version: "1.0"
+  description: "UNTESTED. speedrun.com No citations: Ending 20 with only the forced citation. The timer does not check citations."
+  mod: "LudodexLogger-PP.zip"
+  achievements_pack: papers-please    # the mod is the one of the achievements pack
+
+# Category rules: https://www.speedrun.com/papers_please
+# Needs logger 2.1.0 (install: see achievements/papers-please/README.md).
+# The timer starts when the intro of a new story appears (a new story also resets the run) and
+# stops on the ending screen. Real time: nothing is paused.
+# One split per day up to the last day that always comes before this ending.
+
+name: "No citations"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+  - "{game}/game/BepInEx/ludodex.log"
+start: '\] STORY START\s*$'
+reset: '\] STORY START\s*$'
+splits:
+  - name: "Day 1"
+    match: '\] NIGHT \| day=1\s*$'
+  - name: "Day 2"
+    match: '\] NIGHT \| day=2\s*$'
+  - name: "Day 3"
+    match: '\] NIGHT \| day=3\s*$'
+  - name: "Day 4"
+    match: '\] NIGHT \| day=4\s*$'
+  - name: "Day 5"
+    match: '\] NIGHT \| day=5\s*$'
+  - name: "Day 6"
+    match: '\] NIGHT \| day=6\s*$'
+  - name: "Day 7"
+    match: '\] NIGHT \| day=7\s*$'
+  - name: "Day 8"
+    match: '\] NIGHT \| day=8\s*$'
+  - name: "Day 9"
+    match: '\] NIGHT \| day=9\s*$'
+  - name: "Day 10"
+    match: '\] NIGHT \| day=10\s*$'
+  - name: "Day 11"
+    match: '\] NIGHT \| day=11\s*$'
+  - name: "Day 12"
+    match: '\] NIGHT \| day=12\s*$'
+  - name: "Day 13"
+    match: '\] NIGHT \| day=13\s*$'
+  - name: "Day 14"
+    match: '\] NIGHT \| day=14\s*$'
+  - name: "Day 15"
+    match: '\] NIGHT \| day=15\s*$'
+  - name: "Day 16"
+    match: '\] NIGHT \| day=16\s*$'
+  - name: "Day 17"
+    match: '\] NIGHT \| day=17\s*$'
+  - name: "Day 18"
+    match: '\] NIGHT \| day=18\s*$'
+  - name: "Day 19"
+    match: '\] NIGHT \| day=19\s*$'
+  - name: "Day 20"
+    match: '\] NIGHT \| day=20\s*$'
+  - name: "Day 21"
+    match: '\] NIGHT \| day=21\s*$'
+  - name: "Day 22"
+    match: '\] NIGHT \| day=22\s*$'
+  - name: "Day 23"
+    match: '\] NIGHT \| day=23\s*$'
+  - name: "Day 24"
+    match: '\] NIGHT \| day=24\s*$'
+  - name: "Day 25"
+    match: '\] NIGHT \| day=25\s*$'
+  - name: "Day 26"
+    match: '\] NIGHT \| day=26\s*$'
+  - name: "Day 27"
+    match: '\] NIGHT \| day=27\s*$'
+  - name: "Day 28"
+    match: '\] NIGHT \| day=28\s*$'
+  - name: "Day 29"
+    match: '\] NIGHT \| day=29\s*$'
+  - name: "Day 30"
+    match: '\] NIGHT \| day=30\s*$'
+  - name: "Ending 20"
+    match: '\] ENDING ignore-ezic\s*$'

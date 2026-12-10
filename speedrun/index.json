@@ -197,6 +197,25 @@
     "Papers Please"
    ],
    "author": "",
+   "auto": 20,
+   "category": "All Endings",
+   "count": 20,
+   "description": "UNTESTED. speedrun.com All Endings: one split per ending screen, in any order. Seeing the same ending twice counts twice.",
+   "extras": [],
+   "id": "papers-please/all-endings",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "ec830e83dedc8a8c28a0a719572501514fb1db2212e29fdcf5f9e09106f39c43",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/all-endings.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
    "auto": 2,
    "category": "Ending 1",
    "count": 2,
@@ -216,6 +235,44 @@
     "Papers Please"
    ],
    "author": "",
+   "auto": 28,
+   "category": "Ending 18",
+   "count": 28,
+   "description": "UNTESTED. speedrun.com Ending 18, one split per day. Ending 17 stops the timer too: the game gives both the same id.",
+   "extras": [],
+   "id": "papers-please/ending-18",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "84a8a074ffbc5fc56ec4f9fd89630464f9301a388dcf2f175fa0ff343d4287e9",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-18.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 31,
+   "category": "Ending 19",
+   "count": 31,
+   "description": "UNTESTED. speedrun.com Ending 19, one split per day.",
+   "extras": [],
+   "id": "papers-please/ending-19",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "2fb85c6f426abe0cd889de136a967ced9404ff6fd30b1ef9c5ba411a6af3951f",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-19.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
    "auto": 3,
    "category": "Ending 2",
    "count": 3,
@@ -228,6 +285,101 @@
    "steam_appid": 239030,
    "version": "1.0",
    "yaml": "papers-please/ending-2.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 31,
+   "category": "Ending 20",
+   "count": 31,
+   "description": "UNTESTED. speedrun.com Ending 20, one split per day.",
+   "extras": [],
+   "id": "papers-please/ending-20",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "35273e7381fe51999748ece1a3c6727947f4805c648e03e4eb14d3902906342c",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-20.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 12,
+   "category": "Ending 3",
+   "count": 12,
+   "description": "UNTESTED. speedrun.com Ending 3, one split per day.",
+   "extras": [],
+   "id": "papers-please/ending-3",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "99779865fe0d2a080e87ba22e9bbbea1c66d84ab828376602488c2e1bec9ba7b",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-3.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 16,
+   "category": "Ending 5 or 7 or 9 or 10",
+   "count": 16,
+   "description": "UNTESTED. speedrun.com Ending 5 or 7 or 9 or 10: any of the four stops the timer.",
+   "extras": [],
+   "id": "papers-please/ending-5-7-9-10",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "e9aa973ae0a16ca1af326eee035ae8019627459899e093aebd5046eae55ad1a4",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-5-7-9-10.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 16,
+   "category": "Ending 6 or 8",
+   "count": 16,
+   "description": "UNTESTED. speedrun.com Ending 6 or 8: either one stops the timer.",
+   "extras": [],
+   "id": "papers-please/ending-6-8",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "961645468df7d75ca38c4baaee433cdbbe98e80d19b7d56014f477dde39cf75a",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/ending-6-8.yaml"
+  },
+  {
+   "achievements_pack": "papers-please",
+   "aliases": [
+    "Papers Please"
+   ],
+   "author": "",
+   "auto": 31,
+   "category": "No citations",
+   "count": 31,
+   "description": "UNTESTED. speedrun.com No citations: Ending 20 with only the forced citation. The timer does not check citations.",
+   "extras": [],
+   "id": "papers-please/no-citations",
+   "mod": "LudodexLogger-PP.zip",
+   "name": "Papers, Please",
+   "sha256": "21a0835b8b29d8a593452c5df897cdd3a891399371d7ee73f3693a711a70d644",
+   "steam_appid": 239030,
+   "version": "1.0",
+   "yaml": "papers-please/no-citations.yaml"
   },
   {
    "achievements_pack": "",
