@@ -1,40 +1,42 @@
 game:
   name: "The Big Catch: Tacklebox"
   aliases: ["The Big Catch Tacklebox", "Big Catch Tacklebox", "Tacklebox", "The Big Catch"]
-  version: "1.1"
+  version: "1.2"
   description: "UNTESTED over a full run. speedrun.com 10 Fish: catch and deposit 10 fish."
   mod: "LudodexLogger-TBCT.zip"
   achievements_pack: the-big-catch-tacklebox    # the mod is the one of the achievements pack
 
 # Category and timing rules: https://www.speedrun.com/bigcatch
-# New Game resets the timer, which starts when you gain control (end of the loading), as the rules
-# ask. The mod (1.4.0+) looks at the game ten times a second.
+# New Game resets the timer, which starts when you gain control: at the end of the opening
+# cutscene, watched or skipped. Each fish is split when you catch it. Needs the mod 1.5.0+.
 
 name: "10 Fish"
 log_paths:
   - "{game}/BepInEx/ludodex.log"
-start: '^SAVE LOADED: playtime=0min fish=0/26'
+start: '^INTRO ENDED'
 reset: '^NEW GAME: '
 splits:
   - name: "Fish 1"
-    match: '^FISH CASHED IN: .*\| n=1/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=1/26\s*$'
   - name: "Whistle"
     match: '^VAR: HasWhistle = True'
   - name: "Fish 2"
-    match: '^FISH CASHED IN: .*\| n=2/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=2/26\s*$'
   - name: "Fish 3"
-    match: '^FISH CASHED IN: .*\| n=3/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=3/26\s*$'
   - name: "Fish 4"
-    match: '^FISH CASHED IN: .*\| n=4/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=4/26\s*$'
   - name: "Fish 5"
-    match: '^FISH CASHED IN: .*\| n=5/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=5/26\s*$'
   - name: "Fish 6"
-    match: '^FISH CASHED IN: .*\| n=6/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=6/26\s*$'
   - name: "Fish 7"
-    match: '^FISH CASHED IN: .*\| n=7/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=7/26\s*$'
   - name: "Fish 8"
-    match: '^FISH CASHED IN: .*\| n=8/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=8/26\s*$'
   - name: "Fish 9"
-    match: '^FISH CASHED IN: .*\| n=9/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=9/26\s*$'
   - name: "Fish 10"
+    match: '^FISH CAUGHT: .*\| n=10/26\s*$'
+  - name: "Deposit"
     match: '^FISH CASHED IN: .*\| n=10/26\s*$'

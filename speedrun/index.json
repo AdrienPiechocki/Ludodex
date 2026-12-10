@@ -507,16 +507,16 @@
     "The Big Catch"
    ],
    "author": "",
-   "auto": 11,
+   "auto": 12,
    "category": "10 Fish",
-   "count": 11,
+   "count": 12,
    "description": "UNTESTED over a full run. speedrun.com 10 Fish: catch and deposit 10 fish.",
    "extras": [],
    "id": "the-big-catch-tacklebox/10-fish",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "c35bb27d4e40bf74c2663e88eb97cbae07bf975733d93022ed11c8e521783dfe",
-   "version": "1.1",
+   "sha256": "d17f57a25b31ec568fe13a2633b14556dc9925d37fcb452904deb4d4a7376fdc",
+   "version": "1.2",
    "yaml": "the-big-catch-tacklebox/10-fish.yaml"
   },
   {
@@ -528,16 +528,16 @@
     "The Big Catch"
    ],
    "author": "",
-   "auto": 27,
+   "auto": 28,
    "category": "All Fish",
-   "count": 27,
+   "count": 28,
    "description": "UNTESTED over a full run. speedrun.com All Fish: catch and deposit all 26 fish.",
    "extras": [],
    "id": "the-big-catch-tacklebox/all-fish",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "fe7a20211997a089f5a97d0f429996d35a806029db3d41999e89158285e5adf7",
-   "version": "1.1",
+   "sha256": "3e2e2b14cd81b90a7b8352d32f2b2dccd0f5ecd8abeb1d53f965e59bdfd38e12",
+   "version": "1.2",
    "yaml": "the-big-catch-tacklebox/all-fish.yaml"
   },
   {
@@ -557,8 +557,8 @@
    "id": "the-big-catch-tacklebox/earn-your-scales",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "c959f575604ed5ad30681db3c6d53dee059791ee7efee65a22410c2dd1b8df68",
-   "version": "1.1",
+   "sha256": "4081d3225807899cf973b3b53ecd99612d7ccd88f34cd687a3d079fd9673362b",
+   "version": "1.2",
    "yaml": "the-big-catch-tacklebox/earn-your-scales.yaml"
   },
   {

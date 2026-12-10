@@ -20,6 +20,7 @@ game:
 #   CATALOG: fish=26 coins=696 areas=1
 #   SAVE LOADED: playtime=<min>min fish=<n>/26 | run=<id>
 #   NEW GAME: run=<id> | NEW GAME PLUS: run=<id>   (<id>: the save's start date, one per run)
+#   INTRO ENDED                    the opening cutscene is over (1.5, for the speedrun timer)
 #   FISH CAUGHT: <zone> | id=<asset> | area=<area> | n=<count>/26
 #   FISH CASHED IN: <zone> | id=<asset> | n=<count>/26
 #   ZONE FISH COMPLETE: <zone> | n=<count>

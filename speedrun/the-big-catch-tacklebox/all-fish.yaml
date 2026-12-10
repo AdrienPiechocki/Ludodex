@@ -1,72 +1,74 @@
 game:
   name: "The Big Catch: Tacklebox"
   aliases: ["The Big Catch Tacklebox", "Big Catch Tacklebox", "Tacklebox", "The Big Catch"]
-  version: "1.1"
+  version: "1.2"
   description: "UNTESTED over a full run. speedrun.com All Fish: catch and deposit all 26 fish."
   mod: "LudodexLogger-TBCT.zip"
   achievements_pack: the-big-catch-tacklebox    # the mod is the one of the achievements pack
 
 # Category and timing rules: https://www.speedrun.com/bigcatch
-# New Game resets the timer, which starts when you gain control (end of the loading), as the rules
-# ask. The mod (1.4.0+) looks at the game ten times a second.
+# New Game resets the timer, which starts when you gain control: at the end of the opening
+# cutscene, watched or skipped. Each fish is split when you catch it. Needs the mod 1.5.0+.
 
 name: "All Fish"
 log_paths:
   - "{game}/BepInEx/ludodex.log"
-start: '^SAVE LOADED: playtime=0min fish=0/26'
+start: '^INTRO ENDED'
 reset: '^NEW GAME: '
 splits:
   - name: "Fish 1"
-    match: '^FISH CASHED IN: .*\| n=1/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=1/26\s*$'
   - name: "Whistle"
     match: '^VAR: HasWhistle = True'
   - name: "Fish 2"
-    match: '^FISH CASHED IN: .*\| n=2/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=2/26\s*$'
   - name: "Fish 3"
-    match: '^FISH CASHED IN: .*\| n=3/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=3/26\s*$'
   - name: "Fish 4"
-    match: '^FISH CASHED IN: .*\| n=4/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=4/26\s*$'
   - name: "Fish 5"
-    match: '^FISH CASHED IN: .*\| n=5/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=5/26\s*$'
   - name: "Fish 6"
-    match: '^FISH CASHED IN: .*\| n=6/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=6/26\s*$'
   - name: "Fish 7"
-    match: '^FISH CASHED IN: .*\| n=7/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=7/26\s*$'
   - name: "Fish 8"
-    match: '^FISH CASHED IN: .*\| n=8/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=8/26\s*$'
   - name: "Fish 9"
-    match: '^FISH CASHED IN: .*\| n=9/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=9/26\s*$'
   - name: "Fish 10"
-    match: '^FISH CASHED IN: .*\| n=10/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=10/26\s*$'
   - name: "Fish 11"
-    match: '^FISH CASHED IN: .*\| n=11/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=11/26\s*$'
   - name: "Fish 12"
-    match: '^FISH CASHED IN: .*\| n=12/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=12/26\s*$'
   - name: "Fish 13"
-    match: '^FISH CASHED IN: .*\| n=13/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=13/26\s*$'
   - name: "Fish 14"
-    match: '^FISH CASHED IN: .*\| n=14/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=14/26\s*$'
   - name: "Fish 15"
-    match: '^FISH CASHED IN: .*\| n=15/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=15/26\s*$'
   - name: "Fish 16"
-    match: '^FISH CASHED IN: .*\| n=16/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=16/26\s*$'
   - name: "Fish 17"
-    match: '^FISH CASHED IN: .*\| n=17/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=17/26\s*$'
   - name: "Fish 18"
-    match: '^FISH CASHED IN: .*\| n=18/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=18/26\s*$'
   - name: "Fish 19"
-    match: '^FISH CASHED IN: .*\| n=19/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=19/26\s*$'
   - name: "Fish 20"
-    match: '^FISH CASHED IN: .*\| n=20/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=20/26\s*$'
   - name: "Fish 21"
-    match: '^FISH CASHED IN: .*\| n=21/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=21/26\s*$'
   - name: "Fish 22"
-    match: '^FISH CASHED IN: .*\| n=22/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=22/26\s*$'
   - name: "Fish 23"
-    match: '^FISH CASHED IN: .*\| n=23/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=23/26\s*$'
   - name: "Fish 24"
-    match: '^FISH CASHED IN: .*\| n=24/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=24/26\s*$'
   - name: "Fish 25"
-    match: '^FISH CASHED IN: .*\| n=25/26\s*$'
+    match: '^FISH CAUGHT: .*\| n=25/26\s*$'
   - name: "Fish 26"
+    match: '^FISH CAUGHT: .*\| n=26/26\s*$'
+  - name: "Deposit"
     match: '^FISH CASHED IN: .*\| n=26/26\s*$'

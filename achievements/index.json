@@ -411,7 +411,7 @@
    "extras": [
     {
      "path": "the-big-catch-tacklebox/LudodexLogger-TBCT.zip",
-     "sha256": "b0401ec12b3d7855c931a148ea72e8e0d2c3c6531e7f6fd41c387d39254d406c"
+     "sha256": "c9d7c9da223667ddfe5212a3675951793c4f5343007f530da21a85db330fdab7"
     }
    ],
    "hidden": 3,
@@ -420,7 +420,7 @@
    "log": "BepInEx/ludodex.log in the game folder (written by the BepInEx 5 mod)",
    "mod": "LudodexLogger-TBCT.zip",
    "name": "The Big Catch: Tacklebox",
-   "sha256": "af7fdfa57488349e6f338abf0202f43697a06d5d4b42d09ce08fe1138a74b0d5",
+   "sha256": "d5e807e677ae736404d58de662ed60cc64e74aa3fb3fce71cb81ea2f107b88a7",
    "steam_appid": 2985610,
    "url": "",
    "version": "",
