@@ -11,6 +11,8 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 import picker as P
 from core import speedrun as SR
+from core import speedrun_backup as BACKUP
+from core import speedrun_web as WEB
 from core import splits_repo as REPO
 from i18n import tr
 
@@ -40,6 +42,7 @@ class SpeedrunMixin:
         head.append(Gtk.Label(label=tr("Speedrun"), xalign=0, hexpand=True, css_classes=["heading"]))
         head.append(self.sr_installed)
         head.append(self.sr_only)
+        head.append(self._sr_share_button())
         self.sr_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, css_classes=["navigation-sidebar"])
         self.sr_list.connect("row-selected", self._on_sr_game)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -66,6 +69,20 @@ class SpeedrunMixin:
         paned.set_position(260)
         self._fill_sr_games()
         return paned
+
+    def _sr_share_button(self):
+        """Menu : exporter ou importer les statistiques de tous les jeux."""
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for label, cb in ((tr("Export stats (.zip)…"), self._on_sr_export_zip),
+                          (tr("Import stats (.zip)…"), self._on_sr_import_zip),
+                          (tr("Export as a web page…"), self._on_sr_export_web)):
+            b = Gtk.Button(child=Gtk.Label(label=label, xalign=0), css_classes=["flat"])
+            b.connect("clicked", lambda _b, cb=cb: (pop.popdown(), cb()))
+            box.append(b)
+        pop.set_child(box)
+        return Gtk.MenuButton(icon_name="view-more-symbolic", popover=pop, css_classes=["flat"],
+                              tooltip_text=tr("Export and import"), valign=Gtk.Align.CENTER)
 
     def _sr_games(self):
         with_runs = SR.games_with_runs(self.con)
@@ -520,6 +537,65 @@ class SpeedrunMixin:
                 return
             self._sr_reload()
         self._sr_choose_file(tr("Import an auto-splitter…"), chosen, yaml=True)
+
+    # -- export et import des statistiques
+    def _sr_toast(self, text):
+        self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(text)))
+
+    def _sr_save_file(self, name, done):
+        dlg = Gtk.FileDialog(title=tr("Export"), initial_name=name)
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                  # annulé
+            try:
+                done(path)
+            except OSError as e:
+                self._sr_toast(tr("Failed: {e}", e=e))
+        dlg.save(self, None, chosen)
+
+    def _on_sr_export_zip(self):
+        def export(path):
+            games, _cats, runs = BACKUP.backup(self.con, path)
+            self._sr_toast(tr("Exported {runs} run(s) from {games} game(s): {path}", runs=runs, games=games,
+                              path=path) if games else tr("No speedrun to export"))
+        self._sr_save_file(f"speedrun-{datetime.date.today().isoformat()}.zip", export)
+
+    def _on_sr_export_web(self):
+        def export(path):
+            page = WEB.speedrun_html(self.con)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(page)
+            self._sr_toast(tr("Exported: {path}", path=path))
+        self._sr_save_file("speedrun.html", export)
+
+    def _on_sr_import_zip(self):
+        zips = Gtk.FileFilter(name="ZIP")
+        zips.add_pattern("*.zip")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(zips)
+        dlg = Gtk.FileDialog(title=tr("Import stats (.zip)…"), filters=filters)
+
+        def chosen(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+            except GLib.Error:
+                return                  # annulé
+            try:
+                r = BACKUP.restore(self.con, path)
+            except (ValueError, OSError) as e:
+                self._sr_toast(tr("Failed: {e}", e=e))
+                return
+            parts = [tr("Imported {runs} run(s), {n} new category(ies)", runs=r["runs"], n=r["categories"])]
+            if r["skipped"]:
+                parts.append(tr("{n} run(s) already there", n=r["skipped"]))
+            if r["unknown"]:
+                parts.append(tr("Not in your library: {games}", games=", ".join(r["unknown"][:5])))
+            self._sr_toast(" — ".join(parts))
+            self._sr_reload()
+        dlg.open(self, None, chosen)
 
     def _sr_choose_file(self, title, done, yaml=False):
         dlg = Gtk.FileDialog(title=title)

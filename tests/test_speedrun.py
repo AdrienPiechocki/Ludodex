@@ -1,11 +1,13 @@
 """Speedrun : splits, chronomètre, statistiques, auto-splitter (sans GTK)."""
+import json
 import pathlib
+import zipfile
 import time
 
 import pytest
 
 import picker as P
-from core import community, splits_repo
+from core import community, speedrun_backup, speedrun_web, splits_repo
 from core import speedrun as SR
 from overlay import config, runvideo
 
@@ -361,3 +363,77 @@ def test_shipped_index_is_up_to_date_and_its_mod_exists():
     assert (root / "index.json").read_text(encoding="utf-8") == community.index_json(index)
     packs = {e["id"] for e in community.load_index(str(ROOT / "achievements"))}
     assert all(e["achievements_pack"] in packs for e in index["games"] if e["achievements_pack"])
+
+
+# ---------- export et import ----------
+def _two_runs(con):
+    cid, clock = _category(con, "A", "B"), Clock()
+    run = SR.Run(con, cid, clock=clock)
+    _play(run, clock, 10, 20)
+    run.reset()
+    run.split()
+    clock.t += 5
+    run.split()
+    run.reset()                                     # abandonné après A
+    return cid
+
+
+def test_backup_restore_round_trip(con, tmp_path):
+    cid = _two_runs(con)
+    gid = SR.category(con, cid)["game_id"]
+    before = SR.stats(con, cid)
+    path = tmp_path / "s.zip"
+    assert speedrun_backup.backup(con, path) == (1, 1, 2)
+    # tout est déjà là : rien n'est doublé
+    assert speedrun_backup.restore(con, path) == {"runs": 0, "skipped": 2, "categories": 0, "unknown": []}
+    SR.delete_category(con, cid)
+    assert speedrun_backup.restore(con, path) == {"runs": 2, "skipped": 0, "categories": 1, "unknown": []}
+    new = SR.current_category(con, gid)
+    after = SR.stats(con, new["id"])
+    for key in ("attempts", "finished", "total_ms", "pb", "sum_of_best", "history"):
+        assert after[key] == before[key]
+    assert [(s["name"], s["regex"], s["best"]) for s in after["segments"]] == \
+           [(s["name"], s["regex"], s["best"]) for s in before["segments"]]
+
+
+def test_restore_with_changed_splits_creates_a_second_category(con, tmp_path):
+    cid = _two_runs(con)
+    gid = SR.category(con, cid)["game_id"]
+    path = tmp_path / "s.zip"
+    speedrun_backup.backup(con, path)
+    SR.add_segment(con, cid, "C")
+    assert speedrun_backup.restore(con, path)["categories"] == 1
+    assert [c["name"] for c in SR.categories(con, gid)] == ["Any%", "Any% (2)"]
+    assert speedrun_backup.restore(con, path)["runs"] == 0      # retrouve « Any% (2) »
+
+
+def test_restore_unknown_game_and_invalid_files(con, tmp_path):
+    _two_runs(con)
+    path = tmp_path / "s.zip"
+    speedrun_backup.backup(con, path)
+    for table in ("speedrun_splits", "speedrun_runs", "speedrun_segments", "speedrun_categories", "games"):
+        con.execute(f"DELETE FROM {table}")
+    con.commit()
+    assert speedrun_backup.restore(con, path)["unknown"] == ["Jeu"]
+
+    _game(con)
+    with zipfile.ZipFile(path) as z:
+        data = json.loads(z.read("speedrun.json"))
+    data["games"][0]["categories"][0]["runs"][1]["splits"][0]["split"] = 99
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("speedrun.json", json.dumps(data))
+    with pytest.raises(ValueError):
+        speedrun_backup.restore(con, path)
+    assert not SR.games_with_runs(con)               # rien n'est écrit à moitié
+    path.write_text("pas un zip")
+    with pytest.raises(ValueError):
+        speedrun_backup.restore(con, path)
+
+
+def test_web_page(con):
+    cid = _two_runs(con)
+    SR.rename_category(con, cid, "<Any%>")
+    SR.set_auto(con, cid, log_path="/home/quelquun/jeu.log")
+    page = speedrun_web.speedrun_html(con, covers=False)
+    assert "&lt;Any%&gt;" in page and "<Any%>" not in page
+    assert SR.format_time(30000) in page and "jeu.log" not in page

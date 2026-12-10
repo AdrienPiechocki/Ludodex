@@ -903,5 +903,22 @@
   "Change the shortcut": "Modifier le raccourci",
   "Back to the default": "Revenir au raccourci par défaut",
   "Press the new shortcut": "Appuie sur le nouveau raccourci",
-  "Already used by “{name}”": "Déjà utilisé par « {name} »"
+  "Already used by “{name}”": "Déjà utilisé par « {name} »",
+  "Export stats (.zip)…": "Exporter les stats (.zip)…",
+  "Import stats (.zip)…": "Importer des stats (.zip)…",
+  "Export as a web page…": "Exporter en page web…",
+  "Export and import": "Exporter et importer",
+  "Exported {runs} run(s) from {games} game(s): {path}": "{runs} run(s) de {games} jeu(x) exporté(s) : {path}",
+  "No speedrun to export": "Aucun speedrun à exporter",
+  "Imported {runs} run(s), {n} new category(ies)": "{runs} run(s) importé(s), {n} nouvelle(s) catégorie(s)",
+  "{n} run(s) already there": "{n} run(s) déjà présent(s)",
+  "Not in your library: {games}": "Absents de ta bibliothèque : {games}",
+  "this is not a Ludodex speedrun export": "ce n’est pas un export de speedruns Ludodex",
+  "the file is too large": "le fichier est trop gros",
+  "this export comes from a newer version of Ludodex": "cet export vient d’une version plus récente de Ludodex",
+  "Speedruns": "Speedruns",
+  "{name}’s speedruns": "Speedruns de {name}",
+  "PB time": "Temps du PB",
+  "No finished run yet": "Aucun run terminé",
+  "No run recorded yet.": "Aucun run enregistré."
 }
