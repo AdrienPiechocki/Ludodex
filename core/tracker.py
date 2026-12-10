@@ -233,11 +233,28 @@ def fetch_remote_achievements(con, gid):
 # ---------- tri et filtre de la liste des jeux (volet gauche des succès) ----------
 # L'ordre de la tuple EST l'ordre du menu (les libellés la suivent, index pour
 # index) : « name » (le tri par défaut) ouvre la liste à l'indice 0
-ACH_GAME_SORTS = ("name", "completion")
+ACH_GAME_SORTS = ("name", "completion", "recent")
 ACH_GAME_SOURCES = ("all", "ra", "steam", "gog", "custom")
 
 
-def filter_sort_game_rows(rows, comp, sort="name", source="all"):
+def latest_unlocks(con):
+    """{gid: date (epoch) du dernier succès débloqué}, toutes sources activées confondues.
+    Un jeu sans aucun succès débloqué est absent."""
+    from .ra import ra_enabled  # import local : évite un cycle de chargement
+    from .steam import steam_enabled
+    from .gog import gog_enabled
+    tables = [("achievements", "unlocked_at")]
+    tables += [(table, "earned_at") for table, enabled in
+               (("ra_achievements", ra_enabled), ("steam_achievements", steam_enabled),
+                ("gog_achievements", gog_enabled)) if enabled(con)]
+    out = {}
+    for table, col in tables:
+        for r in con.execute(f"SELECT game_id, MAX({col}) FROM {table} WHERE {col}>0 GROUP BY game_id"):
+            out[r[0]] = max(out.get(r[0], 0), r[1])
+    return out
+
+
+def filter_sort_game_rows(rows, comp, sort="name", source="all", latest=None):
     """Liste de gauche des succès : filtre par source, puis tri.
 
     `rows` : (gid, nom, a_un_suivi, a_un_lien_ra, a_du_steam, a_du_gog) — la sortie d'
@@ -248,6 +265,9 @@ def filter_sort_game_rows(rows, comp, sort="name", source="all"):
     ordonne par POURCENTAGE (done/total) décroissant, départagé par le nom :
     3/3 (100 %) passe devant 20/100 (20 %), même si ce dernier compte plus de
     réussites. Un jeu sans total (inconnu ou vide) vaut 0 %.
+
+    `latest` : {gid: date} de `latest_unlocks()` — le tri « recent » met en tête le jeu au succès
+    le plus récent ; les jeux sans aucun succès débloqué ferment la liste, par nom.
 
     Modes inconnus : ramenés aux valeurs par défaut (« all » / « name »), comme
     `filter_achievements` le fait pour les succès eux-mêmes."""
@@ -263,6 +283,8 @@ def filter_sort_game_rows(rows, comp, sort="name", source="all"):
             d, t = comp.get(gid, (0.0, 0))
             return d / t if t else 0.0
         rows = sorted(rows, key=lambda r: (-_taux(r[0]), r[1].lower()))
+    elif sort == "recent":
+        rows = sorted(rows, key=lambda r: (-(latest or {}).get(r[0], 0), r[1].lower()))
     else:
         rows = sorted(rows, key=lambda r: r[1].lower())
     return rows
@@ -607,9 +629,8 @@ def saved_state(con, gid):
     return _state_list(defs, {d["id"]: rules.load_state(d, rows.get(d["id"])) for d in defs})
 
 
-# ---------- tri et filtre des succès (partagé par les succès YAML et RetroAchievements) ----------
+# ---------- filtre des succès (partagé par les succès YAML et RetroAchievements) ----------
 ACHIEVEMENT_FILTERS = ("all", "unlocked", "locked")
-ACHIEVEMENT_SORTS = ("origin", "title-asc", "unlocked", "locked", "recent")
 
 
 def _norm(s):
@@ -670,34 +691,3 @@ def filter_achievements(rows, status="all", query="", show_hidden=False):
 
         rows = [a for a in rows if matches(a)]
     return rows
-
-
-def _display_title(a, show_hidden=False):
-    """Titre qui SERA AFFICHÉ : le libellé générique si le succès est masqué,
-    sinon son vrai nom.
-
-    Le tri doit ranger sur ce que l'utilisateur voit — sinon le tri par nom
-    disperse les succès cachés selon un nom secret, et contredit la recherche
-    (`filter_achievements`), qui elle range déjà sous le libellé générique."""
-    return tr("Hidden achievement") if is_masked(a, show_hidden) else _title(a)
-
-
-def sort_achievements(rows, mode="origin", show_hidden=False):
-    """Copie triée de `rows` selon `mode` (cf. ACHIEVEMENT_SORTS).
-
-    Les tris par titre classent sur le libellé AFFICHÉ (`_display_title`), donc
-    un succès masqué rejoint les autres sous « Succès caché » / « Hidden
-    achievement ». Les tris par statut sont stables : à part égalité, l'ordre
-    d'origine est conservé (prévisible, et identique à l'ordre du fichier YAML).
-    « recent » : derniers débloqués d'abord, les verrouillés ensuite."""
-    if mode == "title-asc":
-        return sorted(rows, key=lambda a: _norm(_display_title(a, show_hidden)))
-    if mode == "unlocked":
-        return sorted(rows, key=lambda a: not is_unlocked(a))
-    if mode == "locked":
-        return sorted(rows, key=lambda a: is_unlocked(a))
-    if mode == "recent":
-        # date de déblocage : `unlocked_at` (YAML) ou `earned_at` (autres sources)
-        return sorted(rows, key=lambda a: (not is_unlocked(a),
-                                           -(a.get("unlocked_at") or a.get("earned_at") or 0)))
-    return list(rows)

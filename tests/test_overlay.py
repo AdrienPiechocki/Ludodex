@@ -542,11 +542,17 @@ def test_link_unlocks_to_their_capture():
     assert [c["path"] for c in others] == ["manual"]
 
 
-def test_app_achievements_sorted_by_most_recent_unlock():
-    rows = [{"name": "locked", "done": False, "unlocked_at": 0},
-            {"name": "old", "done": True, "unlocked_at": 100},
-            {"title": "newest", "earned_at": 300},            # RetroAchievements, Steam, GOG
-            {"title": "locked too", "earned_at": 0},
-            {"name": "middle", "done": True, "unlocked_at": 200}]
-    got = [a.get("name") or a.get("title") for a in P.sort_achievements(rows, "recent")]
-    assert got == ["newest", "middle", "old", "locked", "locked too"]
+def test_achievement_games_sorted_by_most_recent_unlock():
+    rows = [(1, "Beta"), (2, "Alpha"), (3, "Old"), (4, "New")]
+    got = P.filter_sort_game_rows(rows, {}, "recent", latest={3: 100, 4: 200})
+    assert [r[1] for r in got] == ["New", "Old", "Alpha", "Beta"]
+
+
+def test_latest_unlocks_takes_the_newest_across_sources():
+    con = P.db()
+    gid = con.execute("INSERT INTO games (name, source, ext_id) VALUES ('Latest','custom','custom:latest')").lastrowid
+    assert gid not in P.latest_unlocks(con)
+    con.execute("INSERT INTO achievements (game_id, ach_id, count, unlocked_at) VALUES (?,?,1,?)", (gid, "a", 100))
+    con.execute("INSERT INTO steam_achievements (game_id, ach_id, title, earned_at) VALUES (?,?,?,?)",
+                (gid, "b", "B", 300))
+    assert P.latest_unlocks(con)[gid] == 300

@@ -64,7 +64,6 @@ class AchievementsMixin:
         self._ach_rows = {}           # nom du succès → état (ligne construite)
         self._ach_group = None        # Gtk.ListBox courante (contient les Adw.ActionRow)
         self.ach_filter = "all"       # tri/filtre appliqués au volet droit (persistants)
-        self.ach_sort = "origin"
         self.ach_query = ""
         self.ach_game_query = ""      # recherche appliquée au volet GAUCHE (liste des jeux)
         self.ach_game_sort = "name"       # tri de la liste de gauche (menu dédié)
@@ -147,10 +146,6 @@ class AchievementsMixin:
         self.ach_filter_dd = Gtk.DropDown.new_from_strings([tr(f) for f in
                                                             ("All", "Unlocked", "Locked")])
         self.ach_filter_dd.connect("notify::selected", self._on_ach_tool_changed)
-        self.ach_sort_dd = Gtk.DropDown.new_from_strings([
-            tr("Original order"), tr("Name"), tr("Unlocked first"),
-            tr("Locked first"), tr("Recently unlocked")])    # l'ordre suit ACHIEVEMENT_SORTS
-        self.ach_sort_dd.connect("notify::selected", self._on_ach_tool_changed)
         # Les Adw.ActionRow doivent vivre dans un Gtk.ListBox (posées dans un Gtk.Box
         # direct, libadwaita émet un avertissement et peut faire planter GTK).
         self.achievements_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
@@ -158,7 +153,6 @@ class AchievementsMixin:
         tools = Gtk.Box(spacing=6, margin_start=12, margin_end=12, margin_top=2)
         tools.append(self.ach_search)
         tools.append(self.ach_filter_dd)
-        tools.append(self.ach_sort_dd)
         scroll_r = Gtk.ScrolledWindow(child=self.achievements_box, vexpand=True,
                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
         detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -400,8 +394,9 @@ class AchievementsMixin:
             # source et tri — les deux menus du volet gauche.
             q = self.ach_game_query.strip().casefold()
             cand = [g for g in tous if not q or q in g[1].casefold()]
+            latest = P.latest_unlocks(self.con) if self.ach_game_sort == "recent" else None
             games = P.filter_sort_game_rows(cand, compl, self.ach_game_sort,
-                                            self.ach_game_source)
+                                            self.ach_game_source, latest)
             for gid, name, _has_tracker, _has_ra, _has_steam, _has_gog in games:
                 row = Adw.ActionRow(title=GLib.markup_escape_text(name))
                 row._gid = gid
@@ -498,7 +493,7 @@ class AchievementsMixin:
         if kind == "source":
             return [tr("All sources"), tr("RetroAchievements"), tr("Steam"), "GOG",
                     tr("Custom achievements")]  # l'ordre suit ACH_GAME_SOURCES
-        return [tr("Name"), tr("Completion")]  # l'ordre suit ACH_GAME_SORTS
+        return [tr("Name"), tr("Completion"), tr("Recently unlocked")]  # l'ordre suit ACH_GAME_SORTS
 
     def _refill_ach_menu(self, btn):
         """Reconstruit les lignes du menu au moment de l'ouvrir : la coche suit
@@ -547,9 +542,8 @@ class AchievementsMixin:
         self._show_ach_game(gid)
 
     def _on_ach_tool_changed(self, *_args):
-        """Tri/filtre/recherche modifiés : on redessine sans re-scan ni appel réseau."""
+        """Filtre ou recherche modifiés : on redessine sans re-scan ni appel réseau."""
         self.ach_filter = P.ACHIEVEMENT_FILTERS[self.ach_filter_dd.get_selected()]
-        self.ach_sort = P.ACHIEVEMENT_SORTS[self.ach_sort_dd.get_selected()]
         self.ach_query = self.ach_search.get_text() or ""
         self._render_ach_lists()
 
@@ -625,26 +619,18 @@ class AchievementsMixin:
         self._ach_rows = {}
         self._ach_group = None
         gid = self.ach_game_id
-        # Les trois listes passent par le même tri et le même filtre (logique
-        # partagée). `show_hidden` est indispensable : sans lui, la recherche
+        # Toutes les listes gardent leur ordre d'origine et passent par le même
+        # filtre. `show_hidden` est indispensable : sans lui, la recherche
         # matcherait le vrai nom d'un succès encore masqué et en trahirait le
         # spoiler.
-        local = P.sort_achievements(
-            P.filter_achievements(self._ach_state, self.ach_filter, self.ach_query,
-                                  show_hidden=self._ach_show_hidden),
-            self.ach_sort, show_hidden=self._ach_show_hidden)
-        ra_rows = P.sort_achievements(
-            P.filter_achievements(self._ra_state, self.ach_filter, self.ach_query,
-                                  show_hidden=self._ach_show_hidden),
-            self.ach_sort, show_hidden=self._ach_show_hidden)
-        steam_rows = P.sort_achievements(
-            P.filter_achievements(self._steam_state, self.ach_filter, self.ach_query,
-                                  show_hidden=self._ach_show_hidden),
-            self.ach_sort, show_hidden=self._ach_show_hidden)
-        gog_rows = P.sort_achievements(
-            P.filter_achievements(self._gog_state, self.ach_filter, self.ach_query,
-                                  show_hidden=self._ach_show_hidden),
-            self.ach_sort, show_hidden=self._ach_show_hidden)
+        local = P.filter_achievements(self._ach_state, self.ach_filter, self.ach_query,
+                                      show_hidden=self._ach_show_hidden)
+        ra_rows = P.filter_achievements(self._ra_state, self.ach_filter, self.ach_query,
+                                      show_hidden=self._ach_show_hidden)
+        steam_rows = P.filter_achievements(self._steam_state, self.ach_filter, self.ach_query,
+                                      show_hidden=self._ach_show_hidden)
+        gog_rows = P.filter_achievements(self._gog_state, self.ach_filter, self.ach_query,
+                                      show_hidden=self._ach_show_hidden)
         if self._ach_error:
             self._ach_group = self._new_ach_group()
             self._add_game_error(self._ach_name, self._ach_error)
