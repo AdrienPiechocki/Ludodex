@@ -1112,6 +1112,7 @@ class RewindCard(Card):
         self.session_caps = []
         self._memo_dirty, self._memo_save_id, self._memo_loading = False, 0, False
         self._restart_id = 0
+        self._reopen = False                # overlay à rouvrir après la capture en cours
         self.input_reader = None            # lecture des commandes (« Show inputs »)
         self.recorder = rewind.Recorder(lambda st, ok: GLib.idle_add(self._on_state, st))
         super().__init__(ov)
@@ -1542,8 +1543,9 @@ class RewindCard(Card):
                            lambda p, e: GLib.idle_add(self._saved, gid, kind, label, p, e), post)
 
     def screenshot(self, label="", auto=False):
-        """Capture d'écran. Manuelle : l'overlay s'efface le temps de la prise (image propre) ;
-        automatique (succès) : la notification fait partie de l'image, comme un trophée."""
+        """Capture d'écran. Manuelle : l'overlay se désactive le temps de la prise (image propre),
+        puis revient dans son état d'avant ; automatique (succès) : la notification fait partie de
+        l'image, comme un trophée."""
         gid = self.ov.gid
         dest = self._dest("screenshot", "png", label)
         target, gsr_ok = self.target()
@@ -1555,26 +1557,32 @@ class RewindCard(Card):
 
         def shoot():
             if cyber and not self._prepare_portal():
-                self.ov.hide_for_capture(False)
+                self._end_capture()
                 self.flash(tr("Game window not found: no screenshot"))
                 return False
             self.recorder.screenshot(target, dest,
                                      lambda p, e: GLib.idle_add(self._saved, gid, "screenshot", label, p, e),
                                      gsr_ok, portal_restore=not cyber)
             return False
-        if auto or cyber:      # CyberRealm : c'est la fenêtre du jeu qui est copiée, sans l'overlay
-            shoot()
-            return
+        if auto:
             shoot()
             return
         if self.ov.interactive:
+            self._reopen = True
             self.ov.set_interactive(False)
         self.ov.hide_for_capture(True)
         GLib.timeout_add(350, shoot)
 
+    def _end_capture(self):
+        """Capture finie (ou abandonnée) : l'overlay revient, rouvert s'il l'était."""
+        self.ov.hide_for_capture(False)
+        if self._reopen:
+            self._reopen = False
+            self.ov.set_interactive(True)
+
     def _saved(self, gid, kind, label, path, err):
         if kind == "screenshot":
-            self.ov.hide_for_capture(False)
+            self._end_capture()
         if path is None:
             self.flash(tr("Capture failed: {error}", error=err or "?"), 8)
             return False
