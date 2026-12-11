@@ -465,7 +465,7 @@ class SpeedrunMixin:
         « Mod » télécharge le mod qui écrit le log. Réseau en arrière-plan."""
         gid = self.sr_game_id
         game = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
-        dlg = Adw.Dialog(content_width=520, content_height=560, title=tr("Community auto-splitters"))
+        dlg = Adw.Dialog(content_width=620, content_height=640, title=tr("Community auto-splitters"))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                       margin_top=12, margin_bottom=12, margin_start=12, margin_end=12)
         search = Gtk.SearchEntry(text=game["name"])
@@ -518,10 +518,10 @@ class SpeedrunMixin:
                 sub = f"{e.get('category', '')} · " + tr("{n} splits", n=e["count"])
                 if str(e.get("description") or "").upper().startswith("UNTESTED"):
                     sub = "⚠️ " + tr("Untested") + " · " + sub
-                row = Adw.ActionRow(title=GLib.markup_escape_text(e["name"]),
-                                    subtitle=GLib.markup_escape_text(sub), subtitle_lines=2)
                 if e.get("description"):
-                    row.set_tooltip_text(e["description"])
+                    sub += "\n" + str(e["description"])
+                row = Adw.ActionRow(title=GLib.markup_escape_text(e["name"]),
+                                    subtitle=GLib.markup_escape_text(sub), subtitle_lines=0)
                 if REPO.has_mod(e):
                     mod = Gtk.Button(label=tr("Mod"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                      tooltip_text=tr("Download the logger mod"))
