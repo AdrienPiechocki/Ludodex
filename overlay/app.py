@@ -341,6 +341,11 @@ class Card(Gtk.Box):
         pass
 
     # -- état
+    @property
+    def enabled(self):
+        """Activé dans les réglages de l'overlay ET module correspondant activé dans l'application."""
+        return self.cfg["enabled"] and self.KEY not in self.ov.widgets_off
+
     def apply(self):
         """Reflète la config : opacité, texte… (surchargé)."""
         self.set_opacity(self.cfg["opacity"])
@@ -1824,7 +1829,7 @@ class SpeedrunCard(Card):
             return
         con = self.ov.con
         cat = None
-        if self.cfg["enabled"] and module_enabled(con, "speedrun"):
+        if self.cfg["enabled"] and module_enabled(con, config.WIDGET_MODULES[self.KEY]):
             cat = speedrun.current_category(con, self.ov.gid)
         had = self.run is not None
         if cat is None:
@@ -2137,6 +2142,7 @@ class Overlay(Gtk.Application):
         self._save_id = 0
         self.session_started, self.game_name = time.time(), ""
         self._items, self._items_at = None, 0.0     # succès du jeu, relus au plus une fois par seconde
+        self.widgets_off = set()                    # widgets dont le module est désactivé
         self.icons_gen = 0                          # augmente quand une icône vient d'arriver en cache
         self._capture_hidden = False
         self._hint_id, self._hint_seen_game = 0, False
@@ -2185,6 +2191,7 @@ class Overlay(Gtk.Application):
         self._wait_until = time.monotonic() + SESSION_WAIT_SEC
         self.known = data.unlocked(self.con, gid)   # base : on n'annonce que les NOUVEAUX succès
         self._items = None
+        self._sync_widgets_off()
         if self.win is None:
             self._build_window()
             self.hold()
@@ -2241,6 +2248,13 @@ class Overlay(Gtk.Application):
             self.tracker.stop()
         self.win = None
         self.quit()
+
+    def _sync_widgets_off(self):
+        """Relit les modules désactivés ; vrai si la liste des widgets concernés a changé."""
+        off = {w for w, m in config.WIDGET_MODULES.items() if not module_enabled(self.con, m)}
+        changed = off != self.widgets_off
+        self.widgets_off = off
+        return changed
 
     # -- fenêtre
     def _build_window(self):
@@ -2469,18 +2483,18 @@ class Overlay(Gtk.Application):
     def show_note(self, nid):
         """Ouvre le widget Notes sur la note `nid` (s'il est activé)."""
         for c in self.cards:
-            if isinstance(c, NotesCard) and c.cfg["enabled"]:
+            if isinstance(c, NotesCard) and c.enabled:
                 c.select(nid)
 
     def notes_enabled(self):
-        return any(isinstance(c, NotesCard) and c.cfg["enabled"] for c in self.cards)
+        return any(isinstance(c, NotesCard) and c.enabled for c in self.cards)
 
     def refresh(self):
         """Visibilité de chaque carte selon l'état, et région de saisie de la surface."""
         if not hasattr(self, "rewind"):      # cartes en construction : le premier refresh viendra après
             return
         for c in self.cards:
-            c.set_visible(c.cfg["enabled"] and (self.interactive or c.wants_display()))
+            c.set_visible(c.enabled and (self.interactive or c.wants_display()))
         self.canvas.queue_allocate()
         self._apply_input()
 
@@ -2523,6 +2537,8 @@ class Overlay(Gtk.Application):
                 self.shutdown()
                 return False
             now = data.unlocked(self.con, self.gid)
+            if self._sync_widgets_off():        # module coché ou décoché pendant la partie
+                self.refresh()
         except Exception as e:   # base momentanément verrouillée, etc. : on réessaie au tour suivant
             print("overlay:", e)
             return True
@@ -2533,14 +2549,15 @@ class Overlay(Gtk.Application):
         if ach.get_visible() and ach.list_shown():
             ach.list.reload()
         for c in self.cards:
-            if isinstance(c, TrackedCard) and c.cfg["enabled"]:
+            if isinstance(c, TrackedCard) and c.enabled:
                 c.reload()
         try:
             self.speedrun.sync()
         except Exception as e:
             print("overlay:", e)
-        for a in fresh:
-            ach.push(a)
+        if ach.KEY not in self.widgets_off:     # module Succès désactivé : ni annonce ni son
+            for a in fresh:
+                ach.push(a)
         self.rewind.on_achievements(fresh)
         self.known = now
         return True

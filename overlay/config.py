@@ -8,6 +8,9 @@ import copy, json, os, pathlib, tempfile
 from core.platform import data_dir
 
 WIDGETS = ("clock", "achievements", "tracked", "notes", "rewind", "speedrun")
+# Widgets rattachés à un module de l'application : module désactivé → widget désactivé.
+WIDGET_MODULES = {"achievements": "achievements", "tracked": "achievements",
+                  "notes": "notes", "speedrun": "speedrun"}
 LIST_FILTERS = ("all", "unlocked", "locked")
 LIST_SORTS = ("origin", "recent", "progress", "points")
 LIST_SOURCES = ("all", "log", "ra", "steam", "gog")

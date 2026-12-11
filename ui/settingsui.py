@@ -186,6 +186,7 @@ class SettingsMixin:
         widgets = Adw.ExpanderRow(title=tr("Overlay widgets"),
                                   subtitle=tr("Taken into account the next time the overlay starts"))
         ov_cfg = ov_config.load()
+        self._overlay_widget_rows = {}
         for key, title, sub in (
                 ("clock", tr("Clock"), tr("Time, session, stopwatch, countdown, break reminders")),
                 ("achievements", tr("Achievements"), tr("Unlock pop-ups and the achievement list")),
@@ -196,6 +197,8 @@ class SettingsMixin:
             row = Adw.SwitchRow(title=title, subtitle=sub, active=ov_cfg["widgets"][key]["enabled"])
             row.connect("notify::active", self._on_overlay_widget, key)
             widgets.add_row(row)
+            self._overlay_widget_rows[key] = row
+        self._sync_overlay_widget_rows()
         ov_group.add(widgets)
         ov_group.add(self._build_shortcut_rows())
         page.add(ov_group)
@@ -381,6 +384,7 @@ class SettingsMixin:
     def _on_module(self, sw, _p, name):
         P.set_setting(self.con, f"module_{name}", "1" if sw.get_active() else "0")
         self._sync_modules()
+        self._sync_overlay_widget_rows()
         if name == "wishlist" and sw.get_active():
             self._sync_wishlist_bg()
 
@@ -571,6 +575,12 @@ class SettingsMixin:
         keys.connect("key-pressed", pressed)
         dlg.add_controller(keys)
         dlg.present(self._settings_win or self)
+
+    def _sync_overlay_widget_rows(self):
+        """Grise les widgets d'overlay dont le module est désactivé (leur réglage est conservé)."""
+        from overlay import config as ov_config
+        for key, module in ov_config.WIDGET_MODULES.items():
+            self._overlay_widget_rows[key].set_sensitive(P.module_enabled(self.con, module))
 
     def _on_overlay_widget(self, row, _p, key):
         from overlay import config as ov_config
