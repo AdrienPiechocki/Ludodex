@@ -1,0 +1,24 @@
+game:
+  name: "Mindustry"
+  version: "1.0"
+  description: "UNTESTED. Not an official category: the first three sectors of the Serpulo campaign, captured in order. Needs the LudodexLogger-Mindustry script mod of the achievements pack."
+  mod: "LudodexLogger-Mindustry.zip"
+  achievements_pack: mindustry    # the mod is the one of the achievements pack
+
+# The timer starts when the first sector begins and each split is a sector captured. The log is appended
+# across sessions, so a new run is started by relaunching the first sector (it is also the reset).
+# Split names stay neutral on purpose.
+
+name: "First sectors"
+log_paths:
+  - "~/.local/share/Mindustry/ludodex.log"
+  - "~/.var/app/com.github.Anuken.Mindustry/data/Mindustry/ludodex.log"
+start: 'GAME STARTED: .*campaign=true \| sector=groundZero\b'
+reset: 'GAME STARTED: .*campaign=true \| sector=groundZero\b'
+splits:
+  - name: "Sector 1"
+    match: 'SECTOR CAPTURED: groundZero\b'
+  - name: "Sector 2"
+    match: 'SECTOR CAPTURED: frozenForest\b'
+  - name: "Sector 3"
+    match: 'SECTOR CAPTURED: craters\b'

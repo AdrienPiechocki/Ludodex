@@ -133,6 +133,39 @@
    "yaml": "inscryption/kaycees-mod.yaml"
   },
   {
+   "achievements_pack": "lethal-company",
+   "aliases": [],
+   "author": "",
+   "auto": 3,
+   "category": "Three quotas",
+   "count": 3,
+   "description": "UNTESTED. Not an official category: meet three quotas in a row. Needs the LudodexLogger-LC BepInEx mod of the achievements pack; client-side, so in multiplayer it follows your crew from your point of view.",
+   "extras": [],
+   "id": "lethal-company/three-quotas",
+   "mod": "LudodexLogger-LC.zip",
+   "name": "Lethal Company",
+   "sha256": "333b8b1971ac6f1d8ba610d23a385436786e4fe8dda44ed70faf7807db7cd8ec",
+   "steam_appid": 1966720,
+   "version": "1.0",
+   "yaml": "lethal-company/three-quotas.yaml"
+  },
+  {
+   "achievements_pack": "mindustry",
+   "aliases": [],
+   "author": "",
+   "auto": 3,
+   "category": "First sectors",
+   "count": 3,
+   "description": "UNTESTED. Not an official category: the first three sectors of the Serpulo campaign, captured in order. Needs the LudodexLogger-Mindustry script mod of the achievements pack.",
+   "extras": [],
+   "id": "mindustry/first-sectors",
+   "mod": "LudodexLogger-Mindustry.zip",
+   "name": "Mindustry",
+   "sha256": "e5921d4612f56900e1e026aad62af338547fc840248c6eb7e227bacde623eef0",
+   "version": "1.0",
+   "yaml": "mindustry/first-sectors.yaml"
+  },
+  {
    "achievements_pack": "",
    "aliases": [
     "Minecraft Java Edition",
@@ -560,6 +593,47 @@
    "sha256": "4081d3225807899cf973b3b53ecd99612d7ccd88f34cd687a3d079fd9673362b",
    "version": "1.2",
    "yaml": "the-big-catch-tacklebox/earn-your-scales.yaml"
+  },
+  {
+   "achievements_pack": "thief-2",
+   "aliases": [
+    "Thief 2",
+    "Thief™ II: The Metal Age"
+   ],
+   "author": "",
+   "auto": 15,
+   "category": "All missions",
+   "count": 15,
+   "description": "UNTESTED. Every mission of the campaign in order, one split per mission. Not an official speedrun.com category: adjust the splits to the category you run. Needs the NewDark script of the achievements pack (see its README).",
+   "extras": [],
+   "id": "thief-2/all-missions",
+   "mod": "",
+   "name": "Thief II: The Metal Age",
+   "sha256": "340befc98e83dfb79d808cd7f5e37fcde8b64d6821ed01766485a45fbc7ae9b5",
+   "steam_appid": 211740,
+   "version": "1.0",
+   "yaml": "thief-2/all-missions.yaml"
+  },
+  {
+   "achievements_pack": "thief-gold",
+   "aliases": [
+    "Thief™ Gold",
+    "Thief: The Dark Project",
+    "Thief Gold (NewDark)"
+   ],
+   "author": "",
+   "auto": 16,
+   "category": "All missions",
+   "count": 16,
+   "description": "UNTESTED. Every mission of the campaign in order, one split per mission. Not an official speedrun.com category: adjust the splits to the category you run. Needs the NewDark script of the achievements pack (see its README).",
+   "extras": [],
+   "id": "thief-gold/all-missions",
+   "mod": "",
+   "name": "Thief Gold",
+   "sha256": "52fdd89c04f1c61b3b82bc2882f5aa9953acec86af986c6297b97b088bb926d3",
+   "steam_appid": 211600,
+   "version": "1.0",
+   "yaml": "thief-gold/all-missions.yaml"
   },
   {
    "achievements_pack": "tunic",

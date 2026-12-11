@@ -577,11 +577,21 @@ def scan(con, gid, now=None):
                 states[d["id"]] = rules.new_state()
     if start == 0 and data[:2] == b"\x1f\x8b":
         data = _gunzip(data)
-    rules.run(defs, states, data.decode("utf-8", "replace").splitlines(), now)
+    rules.run(defs, states, data.decode("utf-8", "replace").splitlines(), now,
+              rules.LineClock.from_header(rules.parse_header(data_yaml)))
 
+    if changed:
+        # Nouvelle version du fichier : tout est recompté, mais un succès déjà obtenu garde sa date (sous son id
+        # ou l'un de ses `replaces`), sinon il passerait pour tout juste débloqué.
+        for d in defs:
+            st = states[d["id"]]
+            olds = [before[i][1] for i in (d["id"], *d["replaces"]) if i in before and before[i][1]]
+            if st["unlocked_at"] and olds:
+                st["unlocked_at"] = min(olds)
     for d in defs:
         st = states[d["id"]]
-        if d["id"] in rows or st["count"] or st["unlocked_at"] or st["seen"] or st["step"] or st["value"]:
+        if (d["id"] in rows or st["count"] or st["unlocked_at"] or st["seen"] or st["step"] or st["value"]
+                or st["times"]):
             seen, extra = rules.dump_state(d, st)
             con.execute(
                 "INSERT INTO achievements (game_id, ach_id, count, unlocked_at, seen_patterns, state) "

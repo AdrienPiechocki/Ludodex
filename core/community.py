@@ -180,10 +180,40 @@ def install(entry, with_extras=False, base=None):
     return target
 
 
+def version_key(v):
+    """Clé de tri d'une version (« 1.10 » > « 1.9 », « 2.0-beta » < « 2.0 », « 1.0 » = « 1 ») ; '' est la plus ancienne."""
+    parts = []
+    for tok in re.findall(r"\d+|[A-Za-z]+", str(v or "")):
+        if not tok.isdigit():
+            while parts and parts[-1] == (1, 0, ""):
+                parts.pop()
+            parts.append((0, 0, tok.lower()))
+        else:
+            parts.append((1, int(tok), ""))
+    while parts and parts[-1] == (1, 0, ""):
+        parts.pop()
+    return parts + [(1, 0, "")]                        # fin : « 2.0 » passe devant « 2.0-beta »
+
+
+def update_status(entry, have=None):
+    """État d'un fichier installé face à l'index : « absent » (pas installé), « current », « new » (version
+    plus récente), « older » (le dépôt est revenu en arrière) ou « changed » (même version, contenu modifié :
+    correction sans changement de numéro)."""
+    have = installed() if have is None else have
+    mine = have.get(entry["id"])
+    if mine is None:
+        return "absent"
+    if mine["sha256"] == entry["sha256"]:
+        return "current"
+    a, b = version_key(mine.get("version")), version_key(entry.get("version"))
+    return "new" if b > a else "older" if b < a else "changed"
+
+
 def outdated(index):
-    """Entrées installées dont l'empreinte de l'index diffère de celle installée."""
+    """Entrées installées dont l'empreinte de l'index diffère de celle installée, hors retour en arrière du
+    dépôt (« older »)."""
     have = installed()
-    return [e for e in index if e["id"] in have and have[e["id"]]["sha256"] != e["sha256"]]
+    return [e for e in index if update_status(e, have) in ("new", "changed")]
 
 
 def uninstall(entry_id):

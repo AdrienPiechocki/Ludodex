@@ -16,12 +16,83 @@ from .game_collections import find_collection, list_collections, add_collection,
 from .importers import import_all, add_custom
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
-from . import community, export as retro_export, hltb, speedrun, splits_repo
+from . import authoring, community, export as retro_export, hltb, livesplit, speedrun, speedrun_com, splits_repo
 from . import rules as tracker_rules, tracker
 from .tracker import (tracked_games, tracker_paths, set_tracker, clear_tracker, scan, reset,
                       show_hidden)
 from .ra import (ra_user, ra_key, set_ra_credentials, sync_account, sync_game, ra_achievements,
                  ra_linked_games, link, RaError, account_games)
+
+
+def _authoring(args):
+    """`repo dry-run <yaml> --log <fichier>` et `repo scan-log <log>` (avec `--splits` : auto-splitters)."""
+    if not args.query:
+        raise SystemExit(tr("usage: repo {action} <file>", action=args.action))
+    try:
+        if args.action == "dry-run":
+            if not args.log:
+                raise SystemExit(tr("usage: repo dry-run <file.yaml> --log <log file> [--splits]"))
+            text = open(args.query, encoding="utf-8").read()
+            lines = authoring.read_lines(args.log)
+            report = (authoring.dry_run_splits if args.splits else authoring.dry_run_achievements)(text, lines)
+            print("\n".join(authoring.summary(report)))
+            if not report["ok"]:
+                raise SystemExit(1)
+            return
+        lines = authoring.read_lines(args.query)
+        if args.splits:
+            out = authoring.splits_to_yaml(authoring.suggest_splits(lines))
+        else:
+            out = authoring.to_yaml(authoring.suggest_achievements(lines))
+        if args.out:
+            open(args.out, "w", encoding="utf-8").write(out)
+            print(tr("written: {path}", path=args.out))
+        else:
+            print(out)
+    except OSError as e:
+        raise SystemExit(f"! {e}")
+
+
+def _speedrun(con, args):
+    """`speedrun …` : LiveSplit, speedrun.com, analyses."""
+    g = find(con, args.game)
+    cats = speedrun.categories(con, g["id"])
+    cat = next((c for c in cats if args.category and c["name"].casefold() == args.category.casefold()),
+               speedrun.current_category(con, g["id"]) if not args.category else None)
+    if args.action == "import-lss":
+        if not args.file:
+            raise SystemExit(tr("usage: speedrun import-lss <game> <file.lss>"))
+        try:
+            res = livesplit.import_file(con, g["id"], args.file)
+        except ValueError as e:
+            raise SystemExit(f"! {e}")
+        print(tr("{n} runs imported ({done} finished)", n=res["runs"], done=res["finished"]))
+        return
+    if cat is None:
+        raise SystemExit(tr("no such category"))
+    if args.action == "export-lss":
+        if not args.file:
+            raise SystemExit(tr("usage: speedrun export-lss <game> <file.lss>"))
+        n, a = livesplit.export(con, cat["id"], args.file)
+        print(tr("{n} splits, {a} attempts written to {path}", n=n, a=a, path=args.file))
+    elif args.action == "link":
+        try:
+            res = speedrun_com.link(con, cat["id"])
+        except speedrun_com.SpeedrunComError as e:
+            raise SystemExit(f"! {e}")
+        print(tr("World record: {time}", time=speedrun.format_time(res["wr_ms"])) if res["wr_ms"]
+              else tr("Linked, no world record found"))
+    elif args.action == "loss":
+        for r in speedrun.time_loss(con, cat["id"]):
+            print(f"{r['name']:<28} {speedrun.format_time(r['loss'], 1):>9}  "
+                  + tr("resets: {n} ({pct}%)", n=r["resets"], pct=r["reset_pct"]))
+    elif args.action == "trend":
+        t = speedrun.trend(con, cat["id"], args.period)
+        for p in t["periods"]:
+            print(f"{p['start']}  {p['attempts']:>4}  {speedrun.format_time(p['best'], 1):>9}  "
+                  f"{speedrun.format_time(p['pb'], 1):>9}")
+        if t["gain"]:
+            print(tr("Gained {time} since the first period", time=speedrun.format_time(abs(t["gain"]), 1)))
 
 
 def _splits_repo(con, args):
@@ -156,6 +227,12 @@ def main():
                    help=tr("tag(s) to exclude from the draw (repeatable, or comma-separated)"))
     p.add_argument("-f", "--finish-in", type=float, metavar="HOURS",
                    help=tr("only games whose main story (HowLongToBeat) can be finished in this many hours"))
+    p.add_argument("--chase-achievements", action="store_true",
+                   help=tr("only games with few achievements left to get (at least half done, or 3 or fewer left)"))
+    f = sub.add_parser("finish", help=tr("games that look finished (all achievements, or a finished speedrun)"))
+    f.add_argument("--accept", action="append", metavar="GAME", help=tr("mark this game as Finished (repeatable)"))
+    f.add_argument("--dismiss", action="append", metavar="GAME", help=tr("stop suggesting this game"))
+    f.add_argument("--accept-all", action="store_true", help=tr("mark every suggested game as Finished"))
     s = sub.add_parser("set")
     s.add_argument("name")
     s.add_argument("--status", choices=list(STATUS_WEIGHT))
@@ -206,12 +283,19 @@ def main():
     ex_.add_argument("--theme", choices=["dark", "light"], help=tr("png/pdf theme (default: dark for png, light for pdf)"))
     rp = sub.add_parser("repo")  # dépôt communautaire de fichiers de succès (achievements/)
     rp.add_argument("action", choices=["list", "search", "info", "install", "installed", "update", "uninstall",
-                                       "validate"])
+                                       "validate", "dry-run", "scan-log"])
     rp.add_argument("query", nargs="?", help=tr("game id or name (validate: YAML file)"))
     rp.add_argument("--game", help=tr("install: library game to attach the file to"))
-    rp.add_argument("--log", help=tr("install: log file of that game"))
+    rp.add_argument("--log", help=tr("install: log file of that game; dry-run: the recorded log to replay"))
+    rp.add_argument("--out", help=tr("scan-log: write the draft to this file instead of printing it"))
     rp.add_argument("--mod", action="store_true", help=tr("install: also download the logger mod"))
     rp.add_argument("--splits", action="store_true", help=tr("speedrun auto-splitters instead of achievements"))
+    sr = sub.add_parser("speedrun")
+    sr.add_argument("action", choices=["import-lss", "export-lss", "link", "loss", "trend"])
+    sr.add_argument("game", help=tr("game name"))
+    sr.add_argument("file", nargs="?", help=tr("LiveSplit file (.lss)"))
+    sr.add_argument("--category", help=tr("category name (default: the current one)"))
+    sr.add_argument("--period", choices=["day", "week", "month"], default="week")
     hl = sub.add_parser("hltb")  # durées HowLongToBeat (jamais récupérées sans cette commande ou le bouton des réglages)
     hl.add_argument("action", choices=["fetch", "show", "link", "set"])
     hl.add_argument("name", nargs="?", help=tr("game name"))
@@ -244,7 +328,25 @@ def main():
         excl = set(excluded_tags(con))
         excl.update(t.strip() for v in (args.exclude or []) for t in v.split(",") if t.strip())
         pick(con, args.time, moods or None, cids, args.mood_mode, sorted(excl),
-             round(args.finish_in * 60) if args.finish_in is not None else None)
+             round(args.finish_in * 60) if args.finish_in is not None else None, args.chase_achievements)
+    elif args.cmd == "finish":
+        from . import finish
+        todo = finish.pending(con)
+        if args.accept_all:
+            args.accept = [t["name"] for t in todo]
+        for name in args.accept or []:
+            g = find(con, name)
+            finish.accept(con, g["id"])
+            print(tr("{game} marked as Finished", game=g["name"]))
+        for name in args.dismiss or []:
+            g = find(con, name)
+            finish.dismiss(con, g["id"])
+            print(tr("{game}: no longer suggested", game=g["name"]))
+        if not (args.accept or args.dismiss):
+            for t in todo:
+                print(f"{t['name']}: {t['text']}")
+            if not todo:
+                print(tr("Nothing to suggest."))
     elif args.cmd == "set":
         g = find(con, args.name)
         for col in ("status", "tags", "session_length"):
@@ -332,6 +434,10 @@ def main():
         for path in retro_export.export(con, args.kind, args.format, out, now=now, game=args.game,
                                         inline=args.inline, theme=args.theme):
             print(path)
+    elif args.cmd == "speedrun":
+        _speedrun(con, args)
+    elif args.cmd == "repo" and args.action in ("dry-run", "scan-log"):
+        _authoring(args)
     elif args.cmd == "repo":
         _repo(con, args)
     elif args.cmd == "hltb":

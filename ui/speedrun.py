@@ -10,12 +10,17 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 
 import picker as P
+from core import authoring
 from core import live as LIVE
+from core import livesplit as LSS
 from core import speedrun as SR
 from core import speedrun_backup as BACKUP
+from core import speedrun_com as SC
 from core import speedrun_web as WEB
 from core import splits_repo as REPO
 from i18n import tr
+
+from . import yamleditor as YE
 
 ICON = "ludodex-stopwatch-symbolic"
 HISTORY_ROWS = 30
@@ -176,9 +181,11 @@ class SpeedrunMixin:
             self.sr_detail.append(self._sr_category_bar(cat))
             st = SR.stats(self.con, cat["id"])
             self.sr_detail.append(self._sr_tiles(st))
+            self.sr_detail.append(self._sr_timing_group(cat, st))
             self.sr_detail.append(self._sr_splits_group(cat, st))
             self.sr_detail.append(self._sr_auto_group(cat))
             self._sr_history(cat, st)
+            self._sr_analysis(cat, st)
         self._sr_sig = self._sr_signature()
         if keep:
             GLib.idle_add(lambda: self.sr_scroll.get_vadjustment().set_value(keep) and False)
@@ -223,7 +230,158 @@ class SpeedrunMixin:
             b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat"])
             b.connect("clicked", cb)
             bar.append(b)
+        bar.append(self._sr_more_menu(cat))
         return bar
+
+    def _sr_more_menu(self, cat):
+        """Menu de la catégorie : éditeur YAML, test sur un log, LiveSplit."""
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for label, cb in ((tr("Edit as YAML…"), self._on_sr_edit_yaml),
+                          (tr("Test the auto-splitter on a log…"), self._on_sr_test_log),
+                          (tr("Import a LiveSplit file (.lss)…"), self._on_sr_import_lss),
+                          (tr("Export as a LiveSplit file (.lss)…"), self._on_sr_export_lss)):
+            b = Gtk.Button(child=Gtk.Label(label=label, xalign=0), css_classes=["flat"])
+            b.connect("clicked", lambda _b, cb=cb: (pop.popdown(), cb()))
+            box.append(b)
+        pop.set_child(box)
+        return Gtk.MenuButton(icon_name="view-more-symbolic", popover=pop, css_classes=["flat"],
+                              tooltip_text=tr("More"), valign=Gtk.Align.CENTER)
+
+    # -- chronométrage, comparaison et record du monde
+    def _sr_timing_group(self, cat, st):
+        group = Adw.PreferencesGroup(
+            title=tr("Timing and comparison"),
+            description=tr("The comparison is what the overlay timer measures you against; cycle through them "
+                           "with the Speedrun widget's comparison button."))
+        cid = cat["id"]
+        kinds = [k for k in SR.COMPARISONS if st["comparisons"].get(k) or k == cat["comparison"]]
+        cmp_row = Adw.ComboRow(title=tr("Compare to"),
+                               model=Gtk.StringList.new([SR.comparison_label(k) for k in kinds]))
+        cmp_row.set_selected(kinds.index(cat["comparison"]) if cat["comparison"] in kinds else 0)
+
+        def cmp_changed(row, _p):
+            SR.set_category(self.con, cid, comparison=kinds[row.get_selected()])
+            self._sr_sig = self._sr_signature()
+        cmp_row.connect("notify::selected", cmp_changed)
+        group.add(cmp_row)
+
+        timing_row = Adw.ComboRow(title=tr("Clock"), subtitle=tr(
+            "Without loads: loading screens stop the timer (needs pause/resume patterns). Real time: they count. "
+            "In-game time: the game's own clock, read from the log (see the IGT pattern below)."),
+            model=Gtk.StringList.new([SR.timing_label(k) for k in SR.TIMINGS]))
+        timing_row.set_selected(SR.TIMINGS.index(cat["timing"]) if cat["timing"] in SR.TIMINGS else 0)
+
+        def timing_changed(row, _p):
+            SR.set_category(self.con, cid, timing=SR.TIMINGS[row.get_selected()])
+            self._sr_sig = self._sr_signature()
+        timing_row.connect("notify::selected", timing_changed)
+        group.add(timing_row)
+
+        wr = Adw.ActionRow(title=tr("World record"),
+                           subtitle=SR.format_time(cat["wr_ms"]) if cat["wr_ms"] else tr("Not set"))
+        link = Gtk.Button(icon_name="network-workgroup-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER,
+                          tooltip_text=tr("Look it up on speedrun.com (sends this game's name there)"))
+        link.connect("clicked", self._on_sr_link, cat)
+        edit = Gtk.Button(icon_name="document-edit-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER,
+                          tooltip_text=tr("Enter it by hand"))
+        edit.connect("clicked", self._on_sr_wr_manual, cat)
+        wr.add_suffix(link)
+        wr.add_suffix(edit)
+        if cat["src_category"]:
+            wr.set_subtitle(wr.get_subtitle() + " · speedrun.com")
+            unlink = Gtk.Button(icon_name="edit-clear-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER,
+                                tooltip_text=tr("Forget the speedrun.com link and the record"))
+            unlink.connect("clicked", lambda _b: (SC.unlink(self.con, cid), self._sr_reload()))
+            wr.add_suffix(unlink)
+        group.add(wr)
+        return group
+
+    def _on_sr_link(self, _b, cat):
+        self._sr_toast(tr("Asking speedrun.com…"))
+
+        def work():
+            con = P.db()
+            try:
+                return SC.link(con, cat["id"])
+            finally:
+                con.close()
+
+        def done(res):
+            if isinstance(res, Exception):
+                self._sr_toast(str(res))
+            else:
+                self._sr_toast(tr("World record: {time}", time=SR.format_time(res["wr_ms"])) if res["wr_ms"]
+                               else tr("Linked, but no world record found"))
+            self._sr_reload()
+        YE._background(work, done)
+
+    def _on_sr_wr_manual(self, _b, cat):
+        def done(text):
+            ms = SC.parse_duration(text) if text.strip() else 0
+            if ms is None:
+                raise ValueError(tr("Not a time: use 1:23:45.6, 83.5 or 1h02m03s"))
+            SC.set_manual_wr(self.con, cat["id"], ms)
+            self._sr_reload()
+        self._prompt_collection(tr("World record"), SR.format_time(cat["wr_ms"], 2) if cat["wr_ms"] else "", done)
+
+    # -- YAML, test sur un log, LiveSplit
+    def _on_sr_edit_yaml(self):
+        cat = SR.current_category(self.con, self.sr_game_id)
+        game = self.con.execute("SELECT name FROM games WHERE id=?", (self.sr_game_id,)).fetchone()
+
+        def save(text):
+            check = authoring.check_preset(text)
+            changes = SR.preset_changes(self.con, cat["id"], check["preset"])
+
+            def apply():
+                SR.apply_preset(self.con, cat["id"], check["preset"])
+                self._sr_reload()
+            if changes["lost_times"]:
+                self._sr_confirm(tr("Delete the removed splits?"),
+                                 tr("Their recorded times are lost: {names}", names=", ".join(changes["lost_times"])),
+                                 apply)
+            else:
+                apply()
+        YE.open_editor(self, tr("Edit the auto-splitter"), SR.preset_yaml(self.con, cat["id"]), "splits", save,
+                       log_path=cat["log_path"] if cat["log_path"] and os.path.isfile(cat["log_path"]) else "",
+                       game_name=game["name"] if game else "")
+
+    def _on_sr_test_log(self):
+        cat = SR.current_category(self.con, self.sr_game_id)
+        text = SR.preset_yaml(self.con, cat["id"])
+
+        def chosen(path):
+            def work():
+                return authoring.summary(authoring.dry_run_splits(text, authoring.read_lines(path)))
+
+            def done(lines):
+                YE.open_report(self, tr("Test on a log"), [tr("Failed: {e}", e=lines)]
+                               if isinstance(lines, Exception) else lines)
+            YE._background(work, done)
+        YE.choose_log(self, chosen)
+
+    def _on_sr_import_lss(self):
+        gid = self.sr_game_id
+
+        def chosen(path):
+            try:
+                res = LSS.import_file(self.con, gid, path)
+            except (ValueError, OSError) as e:
+                self._sr_toast(tr("Cannot import this file: {error}", error=str(e)))
+                return
+            self._sr_toast(tr("{n} runs imported ({done} finished)", n=res["runs"], done=res["finished"]))
+            SR.set_current(self.con, gid, res["category"])
+            self._sr_reload()
+        self._sr_choose_file(tr("Import a LiveSplit file (.lss)…"), chosen, lss=True)
+
+    def _on_sr_export_lss(self):
+        cat = SR.current_category(self.con, self.sr_game_id)
+
+        def export(path):
+            n, a = LSS.export(self.con, cat["id"], path)
+            self._sr_toast(tr("{n} splits, {a} attempts written to {path}", n=n, a=a, path=path))
+        self._sr_save_file(f"{cat['name']}.lss".replace("/", "-"), export)
 
     def _sr_tiles(self, st):
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=8,
@@ -250,21 +408,32 @@ class SpeedrunMixin:
             description=tr("In order; the last one ends the run. The auto-split pattern (optional) is a regular "
                            "expression: the split is taken when the mod writes a matching line."))
         grid = Gtk.Grid(column_spacing=8, row_spacing=6)
-        for col, text in enumerate((tr("Name"), tr("Auto-split pattern"), tr("PB segment"),
-                                    tr("Best"), tr("Average"))):
-            grid.attach(Gtk.Label(label=text, xalign=0 if col < 2 else 1, css_classes=["dim-label", "caption"]),
+        practice = SR.practice_stats(self.con, cat["id"])
+        heads = (tr("Name"), tr("Group"), tr("Auto-split pattern"), tr("PB segment"), tr("Best"), tr("Average"),
+                 tr("Practice"))
+        for col, text in enumerate(heads):
+            grid.attach(Gtk.Label(label=text, xalign=0 if col < 3 else 1, css_classes=["dim-label", "caption"]),
                         col, 0, 1, 1)
         for row, seg in enumerate(st["segments"], start=1):
             name = Gtk.Entry(text=seg["name"], hexpand=True, width_chars=12)
             name.connect("changed", self._on_sr_segment_name, seg["id"])
+            grp = Gtk.Entry(text=seg["group"], width_chars=8, placeholder_text=tr("none"),
+                            tooltip_text=tr("Consecutive splits with the same group are summed in the overlay"))
+            grp.connect("changed", self._on_sr_segment_group, seg["id"])
             regex = Gtk.Entry(text=seg["regex"], hexpand=True, width_chars=12, placeholder_text=tr("manual"))
             regex.connect("changed", self._on_sr_segment_regex, seg["id"])
             self._sr_mark_pattern(regex)
             grid.attach(name, 0, row, 1, 1)
-            grid.attach(regex, 1, row, 1, 1)
-            for col, key in ((2, "pb_segment"), (3, "best"), (4, "average")):
+            grid.attach(grp, 1, row, 1, 1)
+            grid.attach(regex, 2, row, 1, 1)
+            for col, key in ((3, "pb_segment"), (4, "best"), (5, "average")):
                 grid.attach(Gtk.Label(label=SR.format_time(seg[key]), xalign=1, css_classes=["numeric"]),
                             col, row, 1, 1)
+            p = practice.get(seg["id"])
+            grid.attach(Gtk.Label(label=SR.format_time(p["best"]) if p else "—", xalign=1,
+                                  css_classes=["numeric", "dim-label"],
+                                  tooltip_text=tr("{n} practice attempts", n=p["attempts"]) if p else None),
+                        6, row, 1, 1)
             actions = Gtk.Box()
             for icon, tip, cb, on in (
                     ("go-up-symbolic", tr("Move up"), lambda _b, s=seg["id"]: self._sr_move(s, -1), row > 1),
@@ -274,7 +443,7 @@ class SpeedrunMixin:
                 b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat"], sensitive=on)
                 b.connect("clicked", cb)
                 actions.append(b)
-            grid.attach(actions, 5, row, 1, 1)
+            grid.attach(actions, 7, row, 1, 1)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         if st["segments"]:
             box.append(grid)
@@ -297,6 +466,10 @@ class SpeedrunMixin:
         if entry.get_text().strip():
             SR.update_segment(self.con, sid, name=entry.get_text().strip())
             self._sr_sig = self._sr_signature()
+
+    def _on_sr_segment_group(self, entry, sid):
+        SR.update_segment(self.con, sid, group=entry.get_text())
+        self._sr_sig = self._sr_signature()
 
     def _on_sr_segment_regex(self, entry, sid):
         self._sr_mark_pattern(entry)
@@ -350,7 +523,8 @@ class SpeedrunMixin:
         expander.add_row(path)
         for key, title in (("start_regex", tr("Start pattern")), ("reset_regex", tr("Reset pattern")),
                            ("pause_regex", tr("Pause pattern (loading starts)")),
-                           ("resume_regex", tr("Resume pattern (loading ends)"))):
+                           ("resume_regex", tr("Resume pattern (loading ends)")),
+                           ("igt_regex", tr("In-game time pattern (seconds in the first group, e.g. IGT=(\\d+\\.\\d+))"))):
             row = Adw.EntryRow(title=title, text=cat[key])
             self._sr_mark_pattern(row)
             row.connect("changed", changed, key)
@@ -419,6 +593,74 @@ class SpeedrunMixin:
                 cr.arc(x(i), y(ms), 4 if record else 2.5, 0, 6.2832)
                 cr.fill()
         area.set_draw_func(draw)
+        return area
+
+    # -- analyses : écart au PB, pertes de temps, progression
+    def _sr_analysis(self, cat, st):
+        rows = SR.pace(self.con, cat["id"], against=cat["comparison"] if cat["comparison"] in st["comparisons"]
+                       and st["comparisons"][cat["comparison"]] else "pb", st=st)
+        if sum(1 for r in rows if r["delta"] is not None) >= 2:
+            group = Adw.PreferencesGroup(
+                title=tr("Gap to {what}", what=SR.comparison_label(cat["comparison"]).lower()),
+                description=tr("Your last run, split by split: green bars are time gained, red bars time lost "
+                               "(cumulative, at each split)."))
+            group.add(self._sr_pace_chart(rows))
+            self.sr_detail.append(group)
+        loss = [r for r in SR.time_loss(self.con, cat["id"], st) if r["loss"] or r["resets"]][:5]
+        if loss:
+            group = Adw.PreferencesGroup(
+                title=tr("Where you lose time"),
+                description=tr("Average minus best segment, and the attempts you gave up in each split."))
+            for r in loss:
+                row = Adw.ActionRow(title=GLib.markup_escape_text(r["name"]), subtitle=tr(
+                    "Average loss {loss} · PB loss {pb} · {n} reset(s) ({pct}%)",
+                    loss=SR.format_time(r["loss"], 1), pb=SR.format_time(r["pb_loss"], 1), n=r["resets"],
+                    pct=r["reset_pct"]))
+                group.add(row)
+            self.sr_detail.append(group)
+        trend = SR.trend(self.con, cat["id"], "week")
+        shown = [p for p in trend["periods"] if p["best"] is not None]
+        if len(shown) >= 2:
+            note = (tr("{time} gained since the first week", time=SR.format_time(trend["gain"], 1))
+                    if trend["gain"] and trend["gain"] > 0 else "")
+            group = Adw.PreferencesGroup(title=tr("Weekly progress"), description=note)
+            for p in reversed(shown[-8:]):
+                group.add(Adw.ActionRow(
+                    title=p["start"].strftime("%x"),
+                    subtitle=tr("{n} attempt(s) · best {best} · personal best {pb}", n=p["attempts"],
+                                best=SR.format_time(p["best"], 1), pb=SR.format_time(p["pb"], 1))))
+            self.sr_detail.append(group)
+
+    def _sr_pace_chart(self, rows):
+        area = Gtk.DrawingArea(content_height=170, hexpand=True, css_classes=["retro-card"])
+        known = [r["delta"] for r in rows if r["delta"] is not None]
+        top = max(abs(d) for d in known) or 1
+
+        def draw(widget, cr, w, h):
+            fg = widget.get_color()
+            left, pad = 70, 14
+            mid, step = h / 2, (w - left - pad) / len(rows)
+            cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.35)
+            cr.set_line_width(1)
+            cr.move_to(left, mid)
+            cr.line_to(w - pad, mid)
+            cr.stroke()
+            cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.7)
+            cr.set_font_size(11)
+            for value, y in ((-top, pad + 4), (top, h - pad + 4)):
+                cr.move_to(6, y)
+                cr.show_text(SR.format_delta(value))
+            for i, r in enumerate(rows):
+                if r["delta"] is None:
+                    continue
+                height = abs(r["delta"]) / top * (mid - pad)
+                y = mid - height if r["delta"] < 0 else mid
+                cr.set_source_rgba(*((0.18, 0.62, 0.38, 1) if r["delta"] <= 0 else (0.82, 0.27, 0.23, 1)))
+                cr.rectangle(left + i * step + 2, y, max(step - 4, 1), max(height, 1))
+                cr.fill()
+        area.set_draw_func(draw)
+        area.set_tooltip_text(", ".join(f"{r['name']}: {SR.format_delta(r['delta'])}"
+                                        for r in rows if r["delta"] is not None))
         return area
 
     # ---------- actions ----------
@@ -636,12 +878,12 @@ class SpeedrunMixin:
             self._sr_reload()
         dlg.open(self, None, chosen)
 
-    def _sr_choose_file(self, title, done, yaml=False):
+    def _sr_choose_file(self, title, done, yaml=False, lss=False):
         dlg = Gtk.FileDialog(title=title)
-        if yaml:
-            filt = Gtk.FileFilter(name="YAML")
-            filt.add_pattern("*.yaml")
-            filt.add_pattern("*.yml")
+        if yaml or lss:
+            filt = Gtk.FileFilter(name="LiveSplit" if lss else "YAML")
+            for pattern in (("*.lss",) if lss else ("*.yaml", "*.yml")):
+                filt.add_pattern(pattern)
             filters = Gio.ListStore.new(Gtk.FileFilter)
             filters.append(filt)
             dlg.set_filters(filters)

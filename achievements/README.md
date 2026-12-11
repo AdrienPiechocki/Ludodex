@@ -105,3 +105,67 @@ is required to be referenced by `requires` / `all_of` / `any_of` when the slug w
     description: Unlock all three of the above.
     all_of: [explorer, millionaire, pacifist-run-chapter-1]
 ```
+
+### Time rules (`within`)
+
+`within: <duration>` (seconds, or `"90s"`, `"5m"`, `"1h30m"`, `"1:30"`) bounds a rule in time:
+
+| Rule | With `within` |
+|---|---|
+| `match` / `any` + `count: N` | N lines **inside any window** of that length ("kill 5 enemies in 30 seconds") |
+| `distinct` + `count: N` | N different values **inside the window** |
+| `sequence` | from the first step to the last, at most that long; too slow and it starts over |
+
+`sum`, `max`, `all` and the meta-achievements don't take `within`. The rule reads the **time of each
+log line**: found automatically at the start of the line (`[2026-03-04 21:05:09]`, `21:05:09`, a Unix time).
+For another format, say where it is in the `game:` block:
+
+```yaml
+game:
+  name: My Game
+  timestamp: '^t=(\d+\.\d+)'       # the first group is the time (a plain number = seconds)
+  timestamp_format: '%d/%m/%Y %H:%M:%S'   # optional strptime format for the captured text
+achievements:
+  - name: Rampage
+    description: Defeat 5 enemies in 30 seconds.
+    match: 'Enemy defeated'
+    count: 5
+    within: 30s
+```
+
+A line **without a time never counts** for a `within` rule (better a rule that does nothing than one that
+unlocks by mistake): if it stays locked, **Test on a log…** tells you why.
+
+## Writing and testing a file
+
+- **In the app:** Achievements → ✎ → *Edit the achievements file…* checks the YAML as you type, can
+  **replay it on a recorded log** (*Test on a log…*: which line unlocks what, nothing is saved) and
+  **draft rules from a log** (*Draft from a log…*, or *Write a file from a log…* for a game without a file).
+- **On the command line:**
+
+```sh
+python3 picker.py repo scan-log game.log --out draft.yaml       # propose rules from a log
+python3 picker.py repo dry-run draft.yaml --log game.log        # replay them: unlocked, progress, line numbers
+python3 picker.py repo scan-log game.log --splits               # same for a speedrun auto-splitter
+python3 picker.py repo dry-run any.yaml --log game.log --splits
+```
+
+The draft guesses (events that come back become `count` rules, a growing number becomes `max`, a list of
+values becomes `distinct`): read the names and thresholds before sharing it. To write the logger itself, start
+from [`docs/logger-templates/`](../docs/logger-templates/).
+
+## Versions
+
+Bump `version:` in the `game:` block whenever a file changes in a way players should hear about (the
+index and the app compare it: *Update available (1.1 → 1.2)*). When a new version **renames or splits an
+achievement**, list the old ids in `replaces:` so nobody loses an unlock:
+
+```yaml
+  - name: Dragonslayer            # was "Boss 1" in version 1.0
+    id: dragonslayer
+    replaces: [boss-1]
+    match: 'BOSS DEFEATED \| name=Dragon'
+```
+
+On an update every achievement is recounted from the log, but one that was already unlocked keeps its
+original date (under its new id or any of its `replaces`).

@@ -28,21 +28,27 @@ def _date(ts, hour=True):
     return datetime.datetime.fromtimestamp(ts).strftime("%x %H:%M" if hour else "%x")
 
 
-def _tiles(st):
+def _tiles(st, wr=0):
     pb, sob = st["pb"], st["sum_of_best"]
     save = None if pb is None or sob is None else max(0, pb - sob)
     rate = f"{st['finished']} ({round(100 * st['finished'] / st['attempts'])} %)" if st["attempts"] else "0"
     tiles = ((tr("Personal best"), SR.format_time(pb)), (tr("Sum of best"), SR.format_time(sob)),
              (tr("Possible time save"), SR.format_time(save)), (tr("Attempts"), str(st["attempts"])),
              (tr("Finished runs"), rate), (tr("Time in runs"), SR.format_time(st["total_ms"], 0)))
+    if wr:
+        tiles += ((tr("World record"), SR.format_time(wr)),)
     return '<div class="tiles">' + "".join(
         f'<div class="tile"><b>{_e(v)}</b><span>{_e(k)}</span></div>' for k, v in tiles) + "</div>"
 
 
 def _splits(st):
     head = (tr("Name"), tr("PB time"), tr("PB segment"), tr("Best"), tr("Average"))
-    rows = []
+    rows, group = [], None
     for s in st["segments"]:
+        if s["group"] != group:
+            group = s["group"]
+            if group:
+                rows.append(f'<tr class="grp"><td colspan="5">{_e(group)}</td></tr>')
         cells = (st["pb_times"].get(s["id"]), s["pb_segment"], s["best"], s["average"])
         gold = s["best"] is not None and s["pb_segment"] == s["best"]   # le PB tient le record de ce segment
         rows.append(f"<tr><td>{_e(s['name'])}</td>" + "".join(
@@ -77,6 +83,59 @@ def _chart(history):
                     "</title></circle>")
     return (f'<h3>{_e(tr("Progress"))}</h3><svg viewBox="0 0 {w} {h}" role="img" aria-label="{_e(tr("Progress"))}">'
             f'{labels}<polyline points="{line}"/>{"".join(dots)}</svg>')
+
+
+def _pace(rows):
+    """Écart au record personnel du dernier run, split par split : une barre par split, verte en avance."""
+    known = [r for r in rows if r["delta"] is not None]
+    if len(known) < 2:
+        return ""
+    w, h, left, pad = 800, 180, 60, 16
+    top = max(abs(r["delta"]) for r in known) or 1
+    mid, step = h / 2, (w - left - pad) / len(rows)
+    bars, names = [], []
+    for i, r in enumerate(rows):
+        if r["delta"] is None:
+            continue
+        hh = abs(r["delta"]) / top * (mid - pad)
+        y = mid - hh if r["delta"] < 0 else mid
+        seg = "" if r["segment_delta"] is None else f" ({SR.format_delta(r['segment_delta'])})"
+        bars.append(f'<rect class="{"ahead" if r["delta"] <= 0 else "behind"}" x="{left + i * step + 2:.1f}" '
+                    f'y="{y:.1f}" width="{max(step - 4, 1):.1f}" height="{max(hh, 1):.1f}">'
+                    f'<title>{_e(r["name"])}: {_e(SR.format_delta(r["delta"]))}{_e(seg)}</title></rect>')
+    return (f'<h3>{_e(tr("Gap to your personal best"))}</h3><svg viewBox="0 0 {w} {h}" role="img" '
+            f'aria-label="{_e(tr("Gap to your personal best"))}"><line x1="{left}" x2="{w - pad}" y1="{mid}" y2="{mid}" '
+            f'class="axis"/><text x="4" y="{pad + 4}">{_e(SR.format_delta(-top))}</text>'
+            f'<text x="4" y="{h - pad + 4}">{_e(SR.format_delta(top))}</text>{"".join(bars)}</svg>')
+
+
+def _loss(loss):
+    """Les splits où l'on perd le plus de temps (moyenne − meilleur) et ceux où l'on abandonne."""
+    rows = [r for r in loss if r["loss"] or r["resets"]][:5]
+    if not rows:
+        return ""
+    head = (tr("Name"), tr("Average loss"), tr("PB loss"), tr("Resets"))
+    body = "".join(f"<tr><td>{_e(r['name'])}</td><td>{_e(SR.format_time(r['loss']))}</td>"
+                   f"<td>{_e(SR.format_time(r['pb_loss']))}</td><td>{r['resets']} ({r['reset_pct']} %)</td></tr>"
+                   for r in rows)
+    return (f'<h3>{_e(tr("Where you lose time"))}</h3><div class="scroll"><table><tr>'
+            + "".join(f"<th>{_e(h)}</th>" for h in head) + f"</tr>{body}</table></div>")
+
+
+def _trend(tr_data):
+    periods = [p for p in tr_data["periods"] if p["best"] is not None]
+    if len(periods) < 2:
+        return ""
+    note = ""
+    if tr_data["gain"]:
+        note = f'<p class="note">{_e(tr("{time} gained since the first week", time=SR.format_time(abs(tr_data["gain"]), 1)))}</p>' \
+            if tr_data["gain"] > 0 else ""
+    rows = "".join(f"<tr><td>{_e(p['start'].strftime('%x'))}</td><td>{p['attempts']}</td>"
+                   f"<td>{_e(SR.format_time(p['best']))}</td><td>{_e(SR.format_time(p['pb']))}</td></tr>"
+                   for p in reversed(periods[-12:]))
+    head = (tr("Week of"), tr("Attempts"), tr("Best"), tr("Personal best"))
+    return (f'<h3>{_e(tr("Weekly progress"))}</h3>{note}<div class="scroll"><table><tr>'
+            + "".join(f"<th>{_e(h)}</th>" for h in head) + f"</tr>{rows}</table></div>")
 
 
 def _history(con, cid, st):
@@ -118,7 +177,9 @@ def _sections(con, covers):
                 tr("No finished run yet")
             body.append(f'<details data-category="{c["id"]}"{" open" if len(cats) == 1 else ""}>'
                         f'<summary><b>{_e(c["name"])}</b><span>{_e(summary)}</span></summary>'
-                        + _tiles(st) + _chart(st["history"]) + _splits(st) + _history(con, c["id"], st)
+                        + _tiles(st, c["wr_ms"]) + _chart(st["history"]) + _pace(SR.pace(con, c["id"], st=st))
+                        + _loss(SR.time_loss(con, c["id"], st)) + _trend(SR.trend(con, c["id"], "week"))
+                        + _splits(st) + _history(con, c["id"], st)
                         + "</details>")
         body.append("</section>")
         out.append((g["id"], "".join(body)))
@@ -232,6 +293,11 @@ _TEMPLATE = """<!DOCTYPE html>
   th { color: var(--dim); font-weight: 500; font-size: .8em; }
   th:first-child, td:first-child { text-align: left; }
   td.gold { color: var(--gold); font-weight: 600; }
+  tr.grp td { text-align: left; color: var(--dim); font-size: .8em; text-transform: uppercase; letter-spacing: .06em; }
+  .note { color: var(--dim); margin: 0 0 6px; }
+  svg rect.ahead { fill: #2e9d62; }
+  svg rect.behind { fill: #d0453b; }
+  svg line.axis { stroke: var(--line); stroke-width: 1; }
   svg { width: 100%; height: auto; }
   svg text { fill: var(--dim); font-size: 12px; }
   svg polyline { fill: none; stroke: var(--accent); stroke-width: 2; }

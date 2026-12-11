@@ -211,6 +211,14 @@ class PickViewMixin:
         self.mood_mode_row.set_selected(0 if self.mood_mode == "any" else 1)
         self.mood_mode_row.connect("notify::selected", self._on_mood_mode_changed)
         group2.add(self.mood_mode_row)
+        # « Finir les succès » : ne tire que des jeux dont il manque peu de succès (au moins la moitié obtenus)
+        self.pick_chase_row = Adw.SwitchRow(
+            title=tr("Only games close to 100% achievements"),
+            subtitle=tr("At least half of the achievements done, or 3 or fewer left"))
+        self.pick_chase_row.set_active(P.get_setting(self.con, "pick_chase") == "1")
+        self.pick_chase_row.connect("notify::active", lambda r, _p: P.set_setting(
+            self.con, "pick_chase", "1" if r.get_active() else "0"))
+        group2.add(self.pick_chase_row)
         self.pick_col_selected = set()  # collections du tirage (vide = toutes)
         self.collections_row = Adw.ActionRow(title=tr("Collections"), activatable=False)
         self.collections_btn = Gtk.MenuButton(valign=Gtk.Align.CENTER)
@@ -464,7 +472,8 @@ class PickViewMixin:
         sc = P.source_cond(self.con)
         if sc:
             sql += " AND " + sc
-        pool = [(g, P.weight(g, minutes, mood, now, self.mood_mode, include_not_installed, exclude))
+        chase = P.chase_map(self.con) if self.pick_chase_row.get_active() else None
+        pool = [(g, P.weight(g, minutes, mood, now, self.mood_mode, include_not_installed, exclude, None, chase))
                 for g in self.con.execute(sql)]
         pool = [(g, w) for g, w in pool if allowed is None or g["id"] in allowed]
         return [(g, w) for g, w in pool if w > 0]

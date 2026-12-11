@@ -256,3 +256,156 @@ def test_saved_state_survives_a_missing_log(tmp_path):
         tracker.scan(con, gid)
     st = {a["id"]: a for a in tracker.saved_state(con, gid)}
     assert st["done"]["done"] and st["three"]["progress"] == 1 and not st["three"]["done"]
+
+
+# ---------- règles temporelles (within) ----------
+from core import authoring as _AU  # noqa: E402
+R = rules
+
+
+def _ach(**kw):
+    return {"name": "T", "id": "t", **kw}
+
+
+def _replay(defs, lines, clock=None):
+    states = {d["id"]: R.new_state() for d in defs}
+    R.run(defs, states, lines, 1, clock or R.LineClock())
+    return states
+
+
+def test_duration_parsing():
+    assert R.duration(90) == 90.0 and R.duration("90s") == 90 and R.duration("5m") == 300
+    assert R.duration("1h30m") == 5400 and R.duration("1:30") == 90 and R.duration("45") == 45
+    assert R.duration(0) is None and R.duration("abc") is None and R.duration(True) is None
+
+
+def test_within_match_counts_inside_a_sliding_window():
+    d = [R.compile_def(_ach(match="kill", count=3, within="10s"), 0)]
+    slow = ["00:00:00 kill", "00:00:06 kill", "00:00:12 kill", "00:00:20 kill"]
+    assert not _replay(d, slow)["t"]["unlocked_at"]                  # jamais 3 en 10 s
+    fast = ["00:00:00 kill", "00:00:06 kill", "00:00:12 kill", "00:00:14 kill"]
+    assert _replay(d, fast)["t"]["unlocked_at"]                      # 06, 12, 14
+
+
+def test_within_ignores_lines_without_a_time():
+    d = [R.compile_def(_ach(match="kill", count=2, within="10s"), 0)]
+    assert not _replay(d, ["kill", "kill", "kill"])["t"]["unlocked_at"]
+
+
+def test_within_sequence_restarts_when_too_slow():
+    d = [R.compile_def(_ach(sequence=["A", "B", "C"], within="30s"), 0)]
+    assert not _replay(d, ["00:00:00 A", "00:00:20 B", "00:01:00 C"])["t"]["unlocked_at"]
+    assert _replay(d, ["00:00:00 A", "00:00:40 A", "00:00:50 B", "00:01:05 C"])["t"]["unlocked_at"]
+
+
+def test_within_distinct():
+    d = [R.compile_def(_ach(distinct=r"hit (\w+)", count=3, within="1m"), 0)]
+    assert not _replay(d, ["00:00:00 hit a", "00:00:30 hit b", "00:01:45 hit c"])["t"]["unlocked_at"]
+    assert _replay(d, ["00:00:00 hit a", "00:00:30 hit a", "00:00:40 hit b", "00:01:05 hit c"])["t"]["unlocked_at"]
+
+
+def test_within_survives_a_scan_boundary():
+    d = R.compile_def(_ach(match="kill", count=3, within="10s"), 0)
+    st = R.new_state()
+    R.run([d], {"t": st}, ["00:00:00 kill", "00:00:04 kill"], 1, R.LineClock())
+    seen, extra = R.dump_state(d, st)
+    row = {"count": st["count"], "unlocked_at": 0, "seen_patterns": seen, "state": extra}
+    st2 = R.load_state(d, row)
+    R.run([d], {"t": st2}, ["00:00:08 kill"], 2, R.LineClock())
+    assert st2["unlocked_at"]
+
+
+def test_within_validation():
+    with pytest.raises(ValueError):
+        R.compile_def(_ach(match="x", count=2, within="soon"), 0)
+    with pytest.raises(ValueError):
+        R.compile_def(_ach(sum="x (\\d+)", count=5, within="1m"), 0)
+    assert any("within" in w for w in R.lint({"achievements": [_ach(match="x", within="5m", description="d")]}))
+
+
+def test_line_clock_formats():
+    c = R.LineClock()
+    assert c.parse("[2026-03-04 21:05:09] x") == pytest.approx(
+        __import__("datetime").datetime(2026, 3, 4, 21, 5, 9).timestamp())
+    assert c.parse("1700000000 x") == 1700000000 and c.parse("1700000000123 x") == pytest.approx(1700000000.123)
+    a = c.parse("23:59:58 x")
+    assert c.parse("00:00:02 y") - a == pytest.approx(4)             # minuit passé
+    assert c.parse("no time here") is None
+    custom = R.LineClock(r"t=(\d+)ms", None)
+    assert custom.parse("foo t=1500ms") == 1500 and custom.parse("foo") is None
+    fmt = R.LineClock(r"^(\d{2}/\d{2}/\d{4})", "%d/%m/%Y")
+    assert fmt.parse("04/03/2026 hi") is not None
+
+
+def test_dry_run_reports_unlock_line_and_progress():
+    text = ("achievements:\n"
+            "  - {id: a, name: A, match: 'boss dead'}\n"
+            "  - {id: b, name: B, match: 'coin', count: 5}\n")
+    rep = _AU.dry_run_achievements(text, ["x", "coin", "boss dead", "coin"])
+    by = {r["id"]: r for r in rep["results"]}
+    assert by["a"]["unlocked"] and by["a"]["line"] == 3 and by["a"]["text"] == "boss dead"
+    assert not by["b"]["unlocked"] and by["b"]["progress"] == 2
+    assert not _AU.dry_run_achievements("achievements: [", [])["ok"]
+    assert not _AU.dry_run_achievements("achievements:\n  - {name: X}\n", [])["ok"]
+
+
+def test_log_scanner_suggests_rules_that_pass_their_own_dry_run():
+    lines = [f"[21:00:0{i % 10}] Enemy killed: {['Goblin', 'Orc', 'Troll'][i % 3]}" for i in range(30)]
+    lines += [f"Level up! now level {n}" for n in range(1, 8)] + ["Boss defeated: Dragon"]
+    items = _AU.suggest_achievements(lines)
+    kinds = {next(k for k in ("distinct", "max", "match") if k in i) for i in items}
+    assert kinds == {"distinct", "max", "match"}
+    rep = _AU.dry_run_achievements(_AU.to_yaml(items), lines)
+    assert rep["ok"] and all(r["unlocked"] for r in rep["results"])
+
+
+def test_split_suggestions_find_milestones_and_loads():
+    lines = ["NEW GAME", "LOAD START", "LOAD END", "tick", "tick", "tick", "Boss 1 down", "tick", "Credits"]
+    sug = _AU.suggest_splits(lines)
+    assert sug["start"] and sug["pause"] and sug["resume"]
+    assert [s["name"] for s in sug["splits"]] == ["Boss 1 down", "Credits"]
+    rep = _AU.dry_run_splits(_AU.splits_to_yaml(sug), lines)
+    assert rep["ok"] and rep["state"] == "finished" and rep["never"] == []
+
+
+def _mem_con():
+    import sqlite3
+    from core.migrations import migrate
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    migrate(con)
+    return con
+
+
+def test_new_pack_version_keeps_unlock_dates(tmp_path):
+    """Une mise à jour du fichier recompte tout, mais un succès déjà obtenu garde sa date — même renommé (`replaces`)."""
+    y = tmp_path / "g.yaml"
+    y.write_text("achievements:\n  - {id: boss, name: Boss, match: 'BOSS'}\n"
+                 "  - {id: coins, name: Coins, match: 'COIN', count: 2}\n", encoding="utf-8")
+    log = tmp_path / "g.log"
+    log.write_text("BOSS\nCOIN\nCOIN\n", encoding="utf-8")
+    con = _mem_con()
+    gid = con.execute("INSERT INTO games (source, ext_id, name) VALUES ('custom', 'x', 'G')").lastrowid
+    tracker.set_tracker(con, gid, y, log)
+    first = {a["id"]: a for a in tracker.scan(con, gid, now=1000)}
+    assert first["boss"]["unlocked_at"] == 1000
+    y.write_text("achievements:\n  - {id: boss-fight, name: Boss fight, match: 'BOSS', replaces: [boss]}\n"
+                 "  - {id: coins, name: Coins, match: 'COIN', count: 2}\n"
+                 "  - {id: new, name: New, match: 'COIN'}\n", encoding="utf-8")
+    second = {a["id"]: a for a in tracker.scan(con, gid, now=5000)}
+    assert second["boss-fight"]["unlocked_at"] == 1000
+    assert second["coins"]["unlocked_at"] == 1000
+    assert second["new"]["unlocked_at"] == 5000           # vraiment nouveau
+
+
+def test_pack_version_comparison_and_update_status():
+    from core import community as C
+    assert C.version_key("1.10") > C.version_key("1.9") and C.version_key("2.0") > C.version_key("2.0-beta")
+    assert C.version_key("1.0") == C.version_key("1") and C.version_key("") < C.version_key("0.1")
+    entry = {"id": "g", "sha256": "bb", "version": "1.2"}
+    have = {"g": {"sha256": "aa", "version": "1.1"}}
+    assert C.update_status(entry, {}) == "absent"
+    assert C.update_status(entry, have) == "new"
+    assert C.update_status({**entry, "version": "1.1"}, have) == "changed"
+    assert C.update_status({**entry, "version": "1.0"}, have) == "older"
+    assert C.update_status({**entry, "sha256": "aa"}, have) == "current"

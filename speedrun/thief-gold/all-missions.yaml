@@ -1,0 +1,52 @@
+game:
+  name: "Thief Gold"
+  aliases: ["Thief™ Gold", "Thief: The Dark Project", "Thief Gold (NewDark)"]
+  steam_appid: 211600
+  version: "1.0"
+  description: "UNTESTED. Every mission of the campaign in order, one split per mission. Not an official speedrun.com category: adjust the splits to the category you run. Needs the NewDark script of the achievements pack (see its README)."
+  achievements_pack: thief-gold    # the script is the one of the achievements pack
+
+# Timing is the real time between the first mission start and the last mission's completion. The game rewrites
+# its log at each launch, so the file only holds the current session: reset by restarting the first mission.
+# Split names stay neutral on purpose (no spoilers): they follow the order of the campaign.
+# The last split (the campaign's final mission) ends the run.
+
+name: "All missions"
+log_paths:
+  - "{game}/Thief Gold/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+  - "{game}/**/[Tt][Hh][Ii][Ee][Ff]*.[Ll][Oo][Gg]"
+start: 'LUDODEX MISSION START \| miss=1 \|'
+reset: 'LUDODEX MISSION START \| miss=1 \|'
+splits:
+  - name: "Mission 1"
+    match: 'LUDODEX MISSION COMPLETE \| miss=1 \|'
+  - name: "Mission 2"
+    match: 'LUDODEX MISSION COMPLETE \| miss=2 \|'
+  - name: "Mission 3"
+    match: 'LUDODEX MISSION COMPLETE \| miss=3 \|'
+  - name: "Mission 4"
+    match: 'LUDODEX MISSION COMPLETE \| miss=4 \|'
+  - name: "Mission 5"
+    match: 'LUDODEX MISSION COMPLETE \| miss=5 \|'
+  - name: "Mission 6"
+    match: 'LUDODEX MISSION COMPLETE \| miss=15 \|'
+  - name: "Mission 7"
+    match: 'LUDODEX MISSION COMPLETE \| miss=6 \|'
+  - name: "Mission 8"
+    match: 'LUDODEX MISSION COMPLETE \| miss=7 \|'
+  - name: "Mission 9"
+    match: 'LUDODEX MISSION COMPLETE \| miss=16 \|'
+  - name: "Mission 10"
+    match: 'LUDODEX MISSION COMPLETE \| miss=9 \|'
+  - name: "Mission 11"
+    match: 'LUDODEX MISSION COMPLETE \| miss=17 \|'
+  - name: "Mission 12"
+    match: 'LUDODEX MISSION COMPLETE \| miss=10 \|'
+  - name: "Mission 13"
+    match: 'LUDODEX MISSION COMPLETE \| miss=11 \|'
+  - name: "Mission 14"
+    match: 'LUDODEX MISSION COMPLETE \| miss=12 \|'
+  - name: "Mission 15"
+    match: 'LUDODEX MISSION COMPLETE \| miss=13 \|'
+  - name: "Mission 16"
+    match: 'LUDODEX MISSION COMPLETE \| miss=14 \|'

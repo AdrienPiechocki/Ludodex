@@ -39,11 +39,21 @@ start: 'NEW GAME'            # starts the timer
 reset: 'NEW GAME'            # optional: resets a run in progress (may be the same line as start)
 pause: 'LOADING START'       # optional: load removal, the timer stops…
 resume: 'LOADING END'        # …and goes on
+timing: loadless             # optional: loadless (default) | real | igt — which clock the splits record
+igt: 'IGT=(?P<s>[\d.:]+)'     # optional, with timing: igt: the game's own clock, read from the log
 splits:                      # in order; the last one ends the run
   - name: "First boss"
     match: 'BOSS 1 DEFEATED'
+  - name: "Second boss"
+    match: 'BOSS 2 DEFEATED'
+    group: "Act 1"           # optional: consecutive splits with the same group are summed in the overlay
   - name: "Credits"          # no `match`: taken by hand
 ```
+
+**Clocks.** `loadless` (default) stops the timer between `pause` and `resume`; `real` counts everything;
+`igt` follows the game's own clock: the first group of `igt` (or a group named `s` for seconds / `ms` for
+milliseconds) is read from the log, e.g. `IGT=83.52` or `IGT=1:23.52`. Whatever the clock, the real time is
+kept next to it and shown in the overlay when it differs.
 
 Patterns are Python regular expressions searched in each new line. Only the current split's pattern
 is watched, so a line that comes early or twice does no harm. Lines already in the file when the
@@ -58,3 +68,18 @@ RPG Maker…).
 
 To share yours: add the folder, run `python3 tools/build_index.py`, commit the files **and** the
 regenerated `speedrun/index.json`, and open a pull request.
+
+## Testing a file
+
+Replay a recorded log on your auto-splitter without starting the game or saving anything:
+
+```sh
+python3 picker.py repo dry-run speedrun/<game>/<category>.yaml --log game.log --splits
+python3 picker.py repo scan-log game.log --splits --out draft.yaml     # draft a file from a log
+```
+
+It lists every line that started, split, paused or reset the timer and the splits that were never reached.
+In the app: Speedrun → ⋯ → *Test the auto-splitter on a log…* and *Edit as YAML…* (which also drafts from a
+log). Logger templates for common engines: [`docs/logger-templates/`](../docs/logger-templates/).
+
+Keep split names **neutral** (`Mission 3`, `Boss 2`): a file shared here should not spoil the game.

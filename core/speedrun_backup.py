@@ -57,7 +57,9 @@ def collect(con):
             auto = {k: c[k] for k in SR.AUTO_FIELDS}
             auto["log_path"] = _short(auto["log_path"])
             cats.append({"name": c["name"], "auto": auto,
-                         "splits": [{"name": s["name"], "match": s["regex"]} for s in segs], "runs": runs})
+                         "timing": c["timing"], "wr_ms": c["wr_ms"],
+                         "splits": [{"name": s["name"], "match": s["regex"], "group": s["grp"]} for s in segs],
+                         "runs": runs})
         games.append({"name": g["name"], "source": g["source"], "ext_id": g["ext_id"], "categories": cats})
     return games
 
@@ -133,8 +135,13 @@ def _category_for(con, gid, cat):
         f"INSERT INTO speedrun_categories (game_id, name, position, {', '.join(SR.AUTO_FIELDS)}) "
         f"VALUES (?,?,?,{','.join('?' * len(SR.AUTO_FIELDS))})",
         (gid, new, pos, *(str(auto.get(k) or "") for k in SR.AUTO_FIELDS))).lastrowid
-    ids = [con.execute("INSERT INTO speedrun_segments (category_id, game_id, position, name, regex) "
-                       "VALUES (?,?,?,?,?)", (cid, gid, i, n, m)).lastrowid for i, (n, m) in enumerate(splits)]
+    timing = str(cat.get("timing") or "loadless")
+    con.execute("UPDATE speedrun_categories SET timing=?, wr_ms=? WHERE id=?",
+                (timing if timing in SR.TIMINGS else "loadless", _int(cat.get("wr_ms") or 0), cid))
+    groups = [str(s.get("group") or "") for s in cat["splits"]]
+    ids = [con.execute("INSERT INTO speedrun_segments (category_id, game_id, position, name, regex, grp) "
+                       "VALUES (?,?,?,?,?,?)", (cid, gid, i, n, m, groups[i])).lastrowid
+           for i, (n, m) in enumerate(splits)]
     return cid, ids, True
 
 

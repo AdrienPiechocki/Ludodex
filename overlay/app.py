@@ -93,6 +93,7 @@ levelbar.ld-recap-bar block.empty { background: rgba(255,255,255,0.12); }
 picture.ld-preview { border-radius: 8px; }
 .ld-run-title { font-weight: 700; font-size: 13px; }
 .ld-run-row { padding: 2px 6px; border-radius: 5px; font-size: 13px; font-feature-settings: "tnum"; }
+.ld-run-group { padding: 4px 6px 0 6px; font-size: 11px; opacity: 0.8; }
 .ld-run-row.current { background: alpha(#3584e4, 0.45); font-weight: 700; }
 .ld-run-time { font-weight: 800; font-feature-settings: "tnum"; }
 .ld-run-time.paused { color: alpha(white, 0.55); }
@@ -1768,6 +1769,7 @@ class SpeedrunCard(Card):
 
     def __init__(self, ov):
         self.run = self.splitter = None
+        self.practice = self.pr_splitter = None     # mode entraînement : un seul split, en boucle
         self._auto_sig = self._rows_sig = None
         self._timeout = 0
         self.video, self._video_stop_id, self._video_note = None, 0, ""
@@ -1819,7 +1821,13 @@ class SpeedrunCard(Card):
         self.skip_btn.connect("clicked", lambda _b: self.act("skip"))
         self.reset_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Reset"))
         self.reset_btn.connect("clicked", lambda _b: self.act("reset"))
-        for b in (self.split_btn, self.pause_btn, self.undo_btn, self.skip_btn, self.reset_btn):
+        self.cmp_btn = Gtk.Button(icon_name="view-sort-descending-symbolic")
+        self.cmp_btn.connect("clicked", lambda _b: self.act("compare"))
+        self.practice_btn = Gtk.Button(icon_name="media-playlist-repeat-symbolic",
+                                       tooltip_text=tr("Practice mode: train one split in a loop"))
+        self.practice_btn.connect("clicked", lambda _b: self.act("practice"))
+        for b in (self.split_btn, self.pause_btn, self.undo_btn, self.skip_btn, self.reset_btn, self.cmp_btn,
+                  self.practice_btn):
             self.controls.append(b)
         self.body.append(self.controls)
         self.hint = Gtk.Label(label=tr("No splits for this game yet: define them in Ludodex → Speedrun."),
@@ -1841,11 +1849,12 @@ class SpeedrunCard(Card):
             cat = speedrun.current_category(con, self.ov.gid)
         had = self.run is not None
         if cat is None:
-            self.run = self.splitter = None
+            self.run = self.splitter = self.practice = self.pr_splitter = None
         else:
             if self.run is None or self.run.cid != cat["id"]:
                 self.run, self._auto_sig = speedrun.Run(con, cat["id"], listener=self._on_run_event), None
-            else:
+                self.practice = self.pr_splitter = None
+            elif self.practice is None:
                 self.run.reload()
             sig = (cat["id"], *(cat[k] for k in speedrun.AUTO_FIELDS))
             if sig != self._auto_sig:       # sinon on garde la position de lecture du log
@@ -1861,11 +1870,15 @@ class SpeedrunCard(Card):
             self._timeout = 0
             return False
         try:
-            if self.splitter is not None and self.splitter.poll():
+            if self.practice is not None:
+                if self.pr_splitter is not None and self.pr_splitter.poll():
+                    self.render()
+            elif self.splitter is not None and self.splitter.poll():
                 self.render()
         except Exception as e:      # base momentanément verrouillée…
             print("overlay:", e)
-        if self.get_visible() and self.run.timer.state == "running":
+        timer = self.practice.timer if self.practice is not None else self.run.timer
+        if self.get_visible() and timer.state == "running":
             self._render_time()
         if self.video is not None and (error := self.video.failed()) is not None:
             self._drop_video()
@@ -1878,12 +1891,47 @@ class SpeedrunCard(Card):
         if self.run is None:
             return
         try:
-            changed = getattr(self.run, what)()
+            if what == "practice":
+                changed = self._toggle_practice()
+            elif self.practice is not None:
+                changed = self._act_practice(what)
+            else:
+                changed = getattr(self.run, "cycle_comparison" if what == "compare" else what)()
         except Exception as e:
             print("overlay:", e)
             return
         if changed:
+            self._rows_sig = None
             self.render()
+
+    # -- mode entraînement
+    def _toggle_practice(self):
+        """Entre dans le mode entraînement (jamais pendant un run) ou en sort."""
+        if self.practice is not None:
+            self.practice = self.pr_splitter = None
+            return True
+        if self.active() or not self.run.segments:
+            return False
+        index = 0
+        self.practice = speedrun.Practice(self.ov.con, self.run.cid, index)
+        self.pr_splitter = speedrun.PracticeSplitter(self.practice)
+        return True
+
+    def _act_practice(self, what):
+        p = self.practice
+        if what == "split":
+            if p.timer.state == "idle":
+                return p.start()
+            return p.finish() is not None
+        if what == "reset":
+            p.abort()
+            return True
+        if what == "pause":
+            return p.timer.toggle_pause()
+        if what in ("undo", "skip"):             # « split précédent » / « split suivant »
+            p.select(p.index + (1 if what == "skip" else -1))
+            return True
+        return False
 
     def stop(self):
         """Fin de l'overlay ou changement de jeu : un run en cours compte comme tentative."""
@@ -1897,7 +1945,7 @@ class SpeedrunCard(Card):
             self._end_video()
         finally:
             self._closing = False
-        self.run = self.splitter = None
+        self.run = self.splitter = self.practice = self.pr_splitter = None
         self._rows_sig = None
 
     # -- vidéo du run
@@ -2036,15 +2084,19 @@ class SpeedrunCard(Card):
             # fenêtre autour du split en cours ; le dernier (l'arrivée) reste toujours visible
             first = min(max(at - (shown - 1) // 2, 0), n - shown)
             indices = list(range(first, first + shown - 1)) + [n - 1]
-        sig = (run.cid, run.timer.state, tuple(run.timer.times),
-               tuple((run.segments[i]["name"], run.stats["pb_times"].get(run.segments[i]["id"])) for i in indices))
+        sig = (run.cid, run.timer.state, tuple(run.timer.times), run.comparison,
+               tuple((run.segments[i]["name"], run.segments[i]["group"], run.compare.get(run.segments[i]["id"]))
+                     for i in indices))
         if sig == self._rows_sig:
             return
         self._rows_sig = sig
         while (child := self.rows.get_first_child()) is not None:
             self.rows.remove(child)
+        heads = {g["first"]: g for g in run.stats["groups"]}
         for i in indices:
             seg = run.segments[i]
+            if i in heads:
+                self.rows.append(self._group_row(run, heads[i]))
             current = run.timer.state == "running" and i == at
             row = Gtk.Box(spacing=10, css_classes=["ld-run-row"] + (["current"] if current else []))
             row.append(Gtk.Label(label=seg["name"], xalign=0, hexpand=True, ellipsize=3, max_width_chars=20))
@@ -2057,24 +2109,76 @@ class SpeedrunCard(Card):
             if i < at:
                 shown_time = run.timer.times[i]
             else:
-                shown_time = run.stats["pb_times"].get(seg["id"])
+                shown_time = run.compare.get(seg["id"])
             row.append(Gtk.Label(label=speedrun.format_time(shown_time, 1), xalign=1, width_chars=8))
             self.rows.append(row)
 
+    def _group_row(self, run, group):
+        """Ligne d'en-tête d'un groupe de splits (« Acte 1 »), avec l'écart à la comparaison une fois le groupe fini."""
+        row = Gtk.Box(spacing=10, css_classes=["ld-run-group"])
+        row.append(Gtk.Label(label=group["name"], xalign=0, hexpand=True, ellipsize=3, max_width_chars=20,
+                             css_classes=["ld-ach-desc"]))
+        delta = run.group_delta(group)
+        if delta is not None:
+            row.append(Gtk.Label(label=speedrun.format_delta(delta),
+                                 css_classes=["ld-ahead" if delta < 0 else "ld-behind"]))
+        return row
+
     def _render_time(self):
+        if self.practice is not None:
+            timer = self.practice.timer
+            self.time.set_css_classes(["ld-run-time", "paused"] if timer.paused else ["ld-run-time"])
+            self.time.set_markup(f'<span size="{self.cfg["size"] * 1024}">'
+                                 f'{speedrun.format_time(timer.elapsed())}</span>')
+            return
         timer = self.run.timer
         ms = timer.elapsed()
         css = ["ld-run-time"]
         if timer.paused:
             css.append("paused")
         elif timer.state != "idle" and self.run.segments:
-            # en avance ou en retard sur le temps du PB au split visé (ou atteint, à l'arrivée)
+            # en avance ou en retard sur la comparaison choisie au split visé (ou atteint, à l'arrivée)
             i = min(timer.index, len(self.run.segments) - 1)
-            pb = self.run.stats["pb_times"].get(self.run.segments[i]["id"])
-            if pb is not None:
-                css.append("ld-behind" if ms > pb else "ld-ahead")
+            ref = self.run.compare.get(self.run.segments[i]["id"])
+            if ref is not None:
+                css.append("ld-behind" if ms > ref else "ld-ahead")
         self.time.set_css_classes(css)
-        self.time.set_markup(f'<span size="{self.cfg["size"] * 1024}">{speedrun.format_time(ms)}</span>')
+        text = f'<span size="{self.cfg["size"] * 1024}">{speedrun.format_time(ms)}</span>'
+        if timer.state != "idle" and timer.mode != "real":
+            real = timer.real_elapsed()           # le temps réel à côté du temps sans chargements / de jeu
+            if abs(real - ms) >= 100:
+                text += (f'\n<span size="{int(self.cfg["size"] * 1024 * 0.45)}" alpha="65%">'
+                         f'{GLib.markup_escape_text(tr("Real time"))} {speedrun.format_time(real, 1)}</span>')
+        self.time.set_markup(text)
+
+    def _render_practice(self):
+        """Mode entraînement : le split travaillé, son chrono et les meilleurs temps d'entraînement."""
+        p = self.practice
+        seg = p.segment
+        self.title.set_label(f"{tr('Practice')} · {seg['name']} ({p.index + 1}/{len(p.segments)})")
+        self.rows.set_visible(False)
+        st = p.stats()
+        parts = []
+        if p.last is not None:
+            parts.append(f"{tr('Last')} {speedrun.format_time(p.last)}")
+        if st:
+            parts += [f"{tr('Best')} {speedrun.format_time(st['best'])}",
+                      f"{tr('Average')} {speedrun.format_time(st['average'])}",
+                      tr("{n} attempts", n=st["attempts"])]
+        self.summary.set_label(" · ".join(parts) or tr("The timer starts when the previous split is reached."))
+        self.split_btn.set_label(tr("Start") if p.timer.state == "idle" else tr("Done"))
+        self.split_btn.set_sensitive(not p.timer.user_paused)
+        self.pause_btn.set_sensitive(p.timer.state == "running")
+        self.undo_btn.set_icon_name("go-previous-symbolic")
+        self.undo_btn.set_tooltip_text(tr("Previous split"))
+        self.undo_btn.set_sensitive(p.index > 0)
+        self.skip_btn.set_icon_name("go-next-symbolic")
+        self.skip_btn.set_tooltip_text(tr("Next split"))
+        self.skip_btn.set_sensitive(p.index < len(p.segments) - 1)
+        self.reset_btn.set_sensitive(p.timer.state != "idle")
+        self.cmp_btn.set_sensitive(False)
+        self.practice_btn.set_tooltip_text(tr("Leave the practice mode"))
+        self.practice_btn.add_css_class("suggested-action")
 
     def render(self):
         if not hasattr(self, "hint"):
@@ -2084,7 +2188,7 @@ class SpeedrunCard(Card):
         self.hint.set_visible(self.interactive and not ready)
         for w in (self.title, self.rows, self.time):
             w.set_visible(run is not None)
-        self.summary.set_visible(ready and self.cfg["show_stats"])
+        self.summary.set_visible(ready and (self.cfg["show_stats"] or self.practice is not None))
         self.controls.set_visible(ready and self.interactive)
         recording = self.video is not None
         self.video_label.set_visible(recording or bool(self._video_note))
@@ -2093,14 +2197,37 @@ class SpeedrunCard(Card):
         self._render_categories()
         if run is None:
             return
+        if self.practice is not None:
+            self._render_practice()
+            self._render_time()
+            self.queue_resize()
+            return
+        self.rows.set_visible(True)
+        for b, icon, tip in ((self.undo_btn, "edit-undo-symbolic", tr("Undo the last split")),
+                             (self.skip_btn, "media-skip-forward-symbolic", tr("Skip this split"))):
+            b.set_icon_name(icon)
+            b.set_tooltip_text(tip)
+        self.practice_btn.set_tooltip_text(tr("Practice mode: train one split in a loop"))
+        self.practice_btn.remove_css_class("suggested-action")
+        self.practice_btn.set_sensitive(not self.active())
+        self.cmp_btn.set_tooltip_text(tr("Compared to: {what} (click for the next comparison)",
+                                         what=speedrun.comparison_label(run.comparison)))
+        self.cmp_btn.set_sensitive(len(run.available_comparisons()) > 1)
         st = run.stats
         self.title.set_label(f"{run.category['name']} · {tr('{n} attempts', n=st['attempts'])}")
         self._render_rows()
         self._render_time()
-        self.summary.set_label(" · ".join((
-            f"PB {speedrun.format_time(st['pb'])}",
-            f"{tr('Sum of best')} {speedrun.format_time(st['sum_of_best'])}",
-            f"{tr('Best possible')} {speedrun.format_time(run.best_possible())}")))
+        parts = [f"PB {speedrun.format_time(st['pb'])}",
+                 f"{tr('Sum of best')} {speedrun.format_time(st['sum_of_best'])}",
+                 f"{tr('Best possible')} {speedrun.format_time(run.best_possible())}"]
+        if run.comparison != "pb":
+            parts.insert(0, f"{tr('vs')} {speedrun.comparison_label(run.comparison)}")
+        predicted = run.predicted() if run.timer.state == "running" else None
+        if predicted is not None:
+            parts.append(f"{tr('Predicted')} {speedrun.format_time(predicted)}")
+        if st["comparisons"].get("wr") and run.comparison != "wr":
+            parts.append(f"WR {speedrun.format_time(run.category['wr_ms'])}")
+        self.summary.set_label(" · ".join(parts))
         state, paused = run.timer.state, run.timer.user_paused
         self.split_btn.set_label(tr("Start") if state == "idle" else tr("Split"))
         self.split_btn.set_sensitive(state != "finished" and not paused)
@@ -2130,7 +2257,8 @@ def parse_args(argv):
                    help="Rewind: save the last MIN minutes of the replay buffer (default: the widget's setting)")
     for flag, text in (("split", "start the run or split"), ("run-pause", "pause / resume the run"),
                        ("run-reset", "reset the run"), ("run-undo", "undo the last split"),
-                       ("run-skip", "skip the current split")):
+                       ("run-skip", "skip the current split"), ("run-compare", "cycle the comparison"),
+                       ("run-practice", "enter / leave the practice mode")):
         p.add_argument(f"--{flag}", action="store_true", help=f"Speedrun: {text}")
     return p.parse_args(argv)
 
@@ -2175,7 +2303,8 @@ class Overlay(Gtk.Application):
         if ns.save_replay is not None and self.win:
             self.rewind.save_replay(ns.save_replay * 60 or None)
         for flag, what in (("split", "split"), ("run_pause", "pause"), ("run_reset", "reset"),
-                           ("run_undo", "undo"), ("run_skip", "skip")):
+                           ("run_undo", "undo"), ("run_skip", "skip"), ("run_compare", "compare"),
+                           ("run_practice", "practice")):
             if getattr(ns, flag) and self.win:
                 self.speedrun.act(what)
         if self.win is None:

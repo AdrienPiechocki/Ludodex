@@ -1,0 +1,23 @@
+game:
+  name: "Lethal Company"
+  steam_appid: 1966720
+  version: "1.0"
+  description: "UNTESTED. Not an official category: meet three quotas in a row. Needs the LudodexLogger-LC BepInEx mod of the achievements pack; client-side, so in multiplayer it follows your crew from your point of view."
+  mod: "LudodexLogger-LC.zip"
+  achievements_pack: lethal-company    # the mod is the one of the achievements pack
+
+# The timer starts when the lobby loads and each split is a quota met. Being fired resets the run.
+# Split names stay neutral on purpose.
+
+name: "Three quotas"
+log_paths:
+  - "{game}/BepInEx/ludodex.log"
+start: 'LOBBY LOADED: host='
+reset: 'FIRED: '
+splits:
+  - name: "Quota 1"
+    match: 'QUOTA MET: n=1 \|'
+  - name: "Quota 2"
+    match: 'QUOTA MET: n=2 \|'
+  - name: "Quota 3"
+    match: 'QUOTA MET: n=3 \|'

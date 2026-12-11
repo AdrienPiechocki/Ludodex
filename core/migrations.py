@@ -337,12 +337,31 @@ def m_25_speedrun_video(con):
     add_column(con, "speedrun_runs", "video", "TEXT NOT NULL DEFAULT ''")
 
 
+def m_26_speedrun_more(con):
+    """Speedrun : comparaison choisie, mode de chronométrage (temps sans chargements, temps réel ou temps de jeu
+    lu dans le log), record du monde (speedrun.com), groupes de splits, temps réel de chaque split et mode
+    entraînement (temps d'un seul segment, rejoué en boucle)."""
+    add_column(con, "speedrun_categories", "comparison", "TEXT NOT NULL DEFAULT 'pb'")
+    add_column(con, "speedrun_categories", "timing", "TEXT NOT NULL DEFAULT 'loadless'")
+    add_column(con, "speedrun_categories", "igt_regex", "TEXT NOT NULL DEFAULT ''")
+    add_column(con, "speedrun_categories", "wr_ms", "INTEGER NOT NULL DEFAULT 0")
+    add_column(con, "speedrun_categories", "src_game", "TEXT NOT NULL DEFAULT ''")
+    add_column(con, "speedrun_categories", "src_category", "TEXT NOT NULL DEFAULT ''")
+    add_column(con, "speedrun_segments", "grp", "TEXT NOT NULL DEFAULT ''")
+    add_column(con, "speedrun_runs", "real_ms", "INTEGER NOT NULL DEFAULT 0")
+    add_column(con, "speedrun_splits", "real_ms", "INTEGER")
+    con.execute("""CREATE TABLE IF NOT EXISTS speedrun_practice (
+        id INTEGER PRIMARY KEY, segment_id INTEGER NOT NULL, category_id INTEGER NOT NULL,
+        game_id INTEGER NOT NULL, started INTEGER NOT NULL, ms INTEGER NOT NULL)""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_speedrun_practice ON speedrun_practice (segment_id)")
+
+
 MIGRATIONS = [(1, m_1_baseline), (2, m_2_rule_state), (3, m_3_hltb), (4, m_4_indexes), (5, m_5_overlay_off),
               (6, m_6_gog_achievements), (7, m_7_early_access), (8, m_8_wishlist), (9, m_9_wishlist_release), (10, m_10_wishlist_tags), (11, m_11_wishlist_image), (12, m_12_wishlist_demo), (13, m_13_wishlist_listed),
               (14, m_14_game_notes), (15, m_15_captures), (16, m_16_steam_notes),
               (17, m_17_steam_notes_seen), (18, m_18_session_memo),
               (19, m_19_game_removed), (20, m_20_purge_removed), (21, m_21_favorite), (22, m_22_epic_unreleased_free),
-              (23, m_23_wishlist_early_access), (24, m_24_speedrun), (25, m_25_speedrun_video)]
+              (23, m_23_wishlist_early_access), (24, m_24_speedrun), (25, m_25_speedrun_video), (26, m_26_speedrun_more)]
 LATEST = MIGRATIONS[-1][0]
 
 

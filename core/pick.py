@@ -43,7 +43,25 @@ def tags_summary(inclus, exclus):
     return "  ".join(x for x in (inc, exc) if x)
 
 
-def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None):
+def near_completion(done, total):
+    """Part déjà obtenue (0–1) d'un jeu dont il manque PEU de succès, sinon None : au moins la moitié obtenue
+    (ou ≤ 3 restants), un début fait, et pas tout fini. Un jeu sans succès suivi n'est jamais « presque fini »."""
+    if not total or done <= 0 or done >= total:
+        return None
+    ratio = done / total
+    return ratio if ratio >= 0.5 or total - done <= 3 else None
+
+
+def chase_map(con):
+    """{id du jeu: (obtenus, total)} des jeux qui ont des succès suivis, pour le tirage « finir les succès »."""
+    from . import tracker      # import local : tracker tire beaucoup de modules
+    return tracker.completions(con)
+
+
+def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None,
+           chase=None):
+    """`chase` : {id: (obtenus, total)} (voir `chase_map`) ; fourni, ne garde que les jeux dont il manque peu de
+    succès (`near_completion`) et favorise ceux qui en sont le plus proches."""
     if g["hidden"] or g["removed"] or (not g["installed"] and not include_not_installed):
         return 0
     w = STATUS_WEIGHT.get(g["status"], 0)
@@ -55,6 +73,12 @@ def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, 
         main = g["hltb_main"]
         if not main or max(0, main - g["playtime_min"]) > finish_in:
             return 0
+    bonus = 1.0
+    if chase is not None:
+        ratio = near_completion(*chase.get(g["id"], (0, 0)))
+        if ratio is None:
+            return 0
+        bonus = 1 + 2 * ratio ** 2
     tags = {t.strip().lower() for t in (g["tags"] + "," + g["store_tags"]).split(",") if t.strip()}
     excluded = {t.strip().lower() for t in (exclude or ()) if t.strip()}
     if excluded & tags:  # un tag exclu écarte le jeu d'office (filtre dur)
@@ -70,7 +94,7 @@ def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, 
         w *= 1 + math.exp(-days / 14)          # jeu récent = on garde l'élan
     else:
         w *= 1 + math.log1p(min(days, 365)) / 3  # backlog délaissé = remonte doucement
-    return w
+    return w * bonus
 
 
 def store_page(g):
@@ -102,11 +126,13 @@ def heroic_store_page(g):
     return f"https://store.epicgames.com/{'fr' if fr else 'en-US'}/browse?q={query}&sortBy=relevancy&sortDir=DESC"
 
 
-def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None, finish_in=None):
+def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None, finish_in=None, chase=False):
     """Bassin de jeux éligibles : (installés, possédés non installés).
     Exclut les plateformes d'import désactivées (données conservées)
     et tout jeu portant un tag de `exclude`. `finish_in` (minutes) ne garde que les jeux dont
-    l'histoire principale (HowLongToBeat) se termine en ce temps, au vu du temps déjà joué."""
+    l'histoire principale (HowLongToBeat) se termine en ce temps, au vu du temps déjà joué. `chase` : ne garde
+    que les jeux dont il manque peu de succès."""
+    chase_data = chase_map(con) if chase else None
     if collection is None:
         allowed = None
     elif isinstance(collection, (set, list, tuple)):  # plusieurs collections : union de leurs jeux
@@ -121,7 +147,8 @@ def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None
         sql += " WHERE " + cond
 
     def build(include_not_installed):
-        pool = [(g, weight(g, minutes, mood, time.time(), mood_mode, include_not_installed, exclude, finish_in))
+        pool = [(g, weight(g, minutes, mood, time.time(), mood_mode, include_not_installed, exclude, finish_in,
+                           chase_data))
                 for g in con.execute(sql)]
         return [(g, w) for g, w in pool if w > 0 and (allowed is None or g["id"] in allowed)]
 
@@ -296,10 +323,10 @@ def tirer_candidats(pool, tires=frozenset(), courant=None):
     return reste, tires
 
 
-def pick(con, minutes, mood, collection=None, mood_mode="any", exclude=None, finish_in=None):
+def pick(con, minutes, mood, collection=None, mood_mode="any", exclude=None, finish_in=None, chase=False):
     if exclude is None:
         exclude = excluded_tags(con)
-    installed, owned = pick_pool(con, minutes, mood, collection, mood_mode, exclude, finish_in)
+    installed, owned = pick_pool(con, minutes, mood, collection, mood_mode, exclude, finish_in, chase)
     if not installed and not owned:
         return print(tr("No eligible game (filters too strict, or library empty)."))
     stage = "installed" if installed else "owned"

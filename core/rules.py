@@ -20,11 +20,21 @@ et des modificateurs facultatifs, valables pour toutes les règles sur lignes :
   requires: [<id>, …]       ne compte qu'une fois ces succès débloqués
   count: N                  seuil (défaut : 1 ; `all` : nombre de patterns ; `sequence` : nombre d'étapes)
   case_insensitive: true
+  within: 90 | "5m"         fenêtre de temps (secondes, ou « 90s », « 5m », « 1h30m », « 1:30 ») : `match`,
+                            `any` et `distinct` comptent `count` événements DANS cette fenêtre glissante ;
+                            `sequence` doit aller de sa première à sa dernière étape dans la fenêtre
+  replaces: [<id>, …]       anciens ids de ce succès (renommé dans une nouvelle version du pack) : leurs
+                            déblocages lui sont conservés
+
+Les règles `within` lisent l'HEURE de chaque ligne (bloc `game:` : `timestamp` = regex dont le 1er groupe est
+l'heure, `timestamp_format` = format strptime ; sans eux : ISO « 2026-03-04 21:05:09 », « 21:05:09 » ou une
+date Unix en tête de ligne). Une ligne sans heure ne compte jamais pour une règle `within`.
 
 Les règles historiques (match / any / all + count) gardent exactement leur comportement.
 La progression de chaque succès est un petit état (`State`) rejoué ligne à ligne : le
 moteur ne lit jamais le log lui-même, tracker.scan() lui donne les nouvelles lignes.
 """
+import datetime
 import json
 import re
 import unicodedata
@@ -33,11 +43,12 @@ LEGACY_OPS = ("match", "any", "all")
 LINE_OPS = LEGACY_OPS + ("sequence", "distinct", "sum", "max")
 META_OPS = ("all_of", "any_of")
 PRIMARY = LINE_OPS + META_OPS
-MODIFIERS = ("exclude", "reset_on", "requires", "count", "case_insensitive")
-COMMON = ("id", "name", "description", "icon", "hidden")
+MODIFIERS = ("exclude", "reset_on", "requires", "count", "case_insensitive", "within")
+COMMON = ("id", "name", "description", "icon", "hidden", "replaces")
+WINDOW_OPS = ("match", "any", "distinct", "sequence")
 KNOWN_KEYS = frozenset(PRIMARY + MODIFIERS + COMMON)
 HEADER_KEYS = ("name", "steam_appid", "aliases", "author", "version", "language", "log", "mod", "description", "url",
-               "snapshot", "log_paths")
+               "snapshot", "log_paths", "timestamp", "timestamp_format")
 
 
 def slug(name):
@@ -46,6 +57,92 @@ def slug(name):
     s = "".join(c for c in s if not unicodedata.combining(c))
     s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
     return s or "achievement"
+
+
+def duration(v):
+    """Durée en secondes (float) d'un `within` : nombre, « 90s », « 5m », « 1h30m », « 1:30 » ; None si invalide."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) if v > 0 else None
+    t = str(v).strip().lower()
+    m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)h)?\s*(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s?)?", t)
+    if m and any(m.groups()) and (any(c in t for c in "hms") or t.replace(".", "", 1).isdigit()):
+        h, mi, sec = (float(x or 0) for x in m.groups())
+        total = h * 3600 + mi * 60 + sec
+        return total if total > 0 else None
+    m = re.fullmatch(r"(\d+):(\d{1,2})", t)
+    if m:
+        total = int(m.group(1)) * 60 + int(m.group(2))
+        return float(total) if total > 0 else None
+    return None
+
+
+class LineClock:
+    """Heure d'une ligne de log, en secondes. Voir l'en-tête du module pour les formats reconnus.
+    L'heure seule (« 21:05:09 ») passe minuit : un retour en arrière compte comme un nouveau jour."""
+    ISO = re.compile(r"(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(?:[.,](\d+))?")
+    TOD = re.compile(r"(?<![\d:])(\d{1,2}):(\d\d):(\d\d)(?:[.,](\d+))?(?![\d:])")
+    EPOCH = re.compile(r"^\W{0,2}(\d{10,13})(?:\.(\d+))?(?!\d)")
+
+    def __init__(self, regex=None, fmt=None):
+        self.rx, self.fmt = None, fmt or None
+        if regex:
+            try:
+                self.rx = re.compile(regex)
+            except re.error:
+                self.rx = None
+        self._day, self._last = 0, None
+
+    @classmethod
+    def from_header(cls, head):
+        return cls((head or {}).get("timestamp"), (head or {}).get("timestamp_format"))
+
+    def _auto(self, text, anchored):
+        if not anchored:                           # texte déjà isolé par `timestamp` : un nombre = des secondes
+            try:
+                v = float(text.strip().replace(",", "."))
+                return v / 1000 if v > 1e11 else v
+            except ValueError:
+                pass
+        m = self.ISO.search(text[:80] if anchored else text)
+        if m:
+            y, mo, d, h, mi, s = (int(x) for x in m.groups()[:6])
+            frac = float("0." + m.group(7)) if m.group(7) else 0.0
+            try:
+                return datetime.datetime(y, mo, d, h, mi, s).timestamp() + frac
+            except ValueError:
+                return None
+        m = self.EPOCH.search(text)
+        if m:
+            v = float(m.group(1) + ("." + m.group(2) if m.group(2) else ""))
+            return v / 1000 if v > 1e11 else v
+        m = self.TOD.search(text[:40] if anchored else text)
+        if m:
+            h, mi, s = (int(x) for x in m.groups()[:3])
+            frac = float("0." + m.group(4)) if m.group(4) else 0.0
+            sec = h * 3600 + mi * 60 + s + frac
+            if self._last is not None and sec + self._day * 86400 < self._last - 43200:
+                self._day += 1                     # minuit passé
+            self._last = sec + self._day * 86400
+            return self._last
+        return None
+
+    def parse(self, line):
+        if self.rx is None and not self.fmt:
+            return self._auto(line, True)
+        text = line
+        if self.rx is not None:
+            m = self.rx.search(line)
+            if not m:
+                return None
+            text = m.group(1) if self.rx.groups else m.group(0)
+        if self.fmt:
+            try:
+                return datetime.datetime.strptime(text.strip(), self.fmt).timestamp()
+            except ValueError:
+                return None
+        return self._auto(text, False)
 
 
 # ---------- lecture / validation ----------
@@ -159,6 +256,15 @@ def compile_def(a, index):
     if isinstance(count, float) and count.is_integer():
         count = int(count)
 
+    within = 0.0
+    if a.get("within") is not None:
+        within = duration(a["within"])
+        if within is None:
+            raise ValueError(f"« {name} » : « within » doit être une durée > 0 (90, « 90s », « 5m », « 1h30m »)")
+        if op not in WINDOW_OPS:
+            raise ValueError(f"« {name} » : « within » ne s'applique pas à « {op} » "
+                             f"(seulement {', '.join(WINDOW_OPS)})")
+    replaces = _strings(a.get("replaces"), name, "replaces", strip=True)
     exclude = [_compile(p, flags, name, "exclude") for p in _strings(a.get("exclude"), name, "exclude")]
     reset = [_compile(p, flags, name, "reset_on") for p in _strings(a.get("reset_on"), name, "reset_on")]
     requires = _strings(a.get("requires"), name, "requires", strip=True)
@@ -168,7 +274,7 @@ def compile_def(a, index):
             "icon": str(a.get("icon") or ""), "hidden": bool(a.get("hidden")),
             "op": op, "patterns": patterns, "regexes": regexes, "target": count,
             "members": members, "group": group, "exclude": exclude, "reset": reset,
-            "requires": requires}
+            "requires": requires, "within": within, "replaces": replaces}
 
 
 def check_graph(defs):
@@ -215,6 +321,9 @@ def lint(data):
         if a.get("name") in names:
             out.append(f"« {label} » : nom en double (n°{names[a['name']] + 1})")
         names.setdefault(a.get("name"), i)
+        if a.get("within") is not None and a.get("sequence") is None and not (isinstance(a.get("count"), int)
+                                                                              and a["count"] >= 2):
+            out.append(f"« {label} » : « within » ne sert qu'avec « count » ≥ 2 (ou « sequence »)")
         for op in LINE_OPS:
             pats = a.get(op)
             for p in ([pats] if isinstance(pats, str) else pats if isinstance(pats, list) else []):
@@ -256,7 +365,8 @@ def parse_header(data):
 # ---------- état et évaluation ----------
 
 def new_state():
-    return {"count": 0, "unlocked_at": 0, "seen": set(), "step": 0, "value": 0.0}
+    return {"count": 0, "unlocked_at": 0, "seen": set(), "step": 0, "value": 0.0,
+            "times": [], "stamps": {}, "t0": 0.0}
 
 
 def load_state(d, row):
@@ -274,10 +384,14 @@ def load_state(d, row):
         extra = {}
     if d["op"] == "distinct":
         st["seen"] = set(extra.get("seen", []))
+        st["stamps"] = {str(k): float(v) for k, v in (extra.get("stamps") or {}).items()}
     elif d["op"] == "sequence":
         st["step"] = int(extra.get("step", st["count"]))
+        st["t0"] = float(extra.get("t0", 0.0))
     elif d["op"] in ("sum", "max"):
         st["value"] = float(extra.get("value", st["count"]))
+    if d["op"] in ("match", "any"):
+        st["times"] = [float(t) for t in extra.get("times", [])]
     return st
 
 
@@ -286,9 +400,14 @@ def dump_state(d, st):
     if d["op"] == "all":
         return ",".join(sorted(st["seen"])), ""
     if d["op"] == "distinct":
-        return "", json.dumps({"seen": sorted(st["seen"])}, ensure_ascii=False)
+        extra = {"seen": sorted(st["seen"])}
+        if d["within"]:
+            extra["stamps"] = st["stamps"]
+        return "", json.dumps(extra, ensure_ascii=False)
     if d["op"] == "sequence":
-        return "", json.dumps({"step": st["step"]})
+        return "", json.dumps({"step": st["step"], "t0": st["t0"]} if d["within"] else {"step": st["step"]})
+    if d["op"] in ("match", "any") and d["within"] and st["times"]:
+        return "", json.dumps({"times": st["times"]})
     if d["op"] in ("sum", "max"):
         return "", json.dumps({"value": st["value"]})
     return "", ""
@@ -310,18 +429,20 @@ def number(text):
 
 
 def _reset(st):
-    st.update(count=0, seen=set(), step=0, value=0.0)
+    st.update(count=0, seen=set(), step=0, value=0.0, times=[], stamps={}, t0=0.0)
 
 
-def feed(d, st, line, unlocked, now):
+def feed(d, st, line, unlocked, now, ts=None):
     """Rejoue une ligne de log sur la définition `d`. `unlocked(id)` dit si un autre succès est acquis.
+
+    `ts` : heure de la ligne (secondes), None si elle n'en a pas — une règle `within` ne compte alors pas la ligne.
 
     Renvoie True si la progression a bougé ; pose `unlocked_at` dès que le seuil est atteint
     (un `requires` doit voir, dans le même scan, ce qui vient d'être débloqué)."""
     if st["unlocked_at"] or d["op"] in META_OPS:
         return False
     if d["reset"] and any(r.search(line) for r in d["reset"]):
-        moved = bool(st["count"] or st["seen"] or st["step"] or st["value"])
+        moved = bool(st["count"] or st["seen"] or st["step"] or st["value"] or st["times"])
         _reset(st)
         return moved
     if d["requires"] and not all(unlocked(i) for i in d["requires"]):
@@ -329,14 +450,17 @@ def feed(d, st, line, unlocked, now):
     if d["exclude"] and any(r.search(line) for r in d["exclude"]):
         return False
     op, rx = d["op"], d["regexes"]
-    if op == "match":
-        if not rx[0].search(line):
+    window = d["within"]
+    if op in ("match", "any"):
+        if not (rx[0].search(line) if op == "match" else any(r.search(line) for r in rx)):
             return False
-        st["count"] += 1
-    elif op == "any":
-        if not any(r.search(line) for r in rx):
-            return False
-        st["count"] += 1
+        if window:
+            if ts is None:
+                return False
+            st["times"] = [t for t in st["times"] if t >= ts - window] + [ts]
+            st["count"] = len(st["times"])
+        else:
+            st["count"] += 1
     elif op == "all":
         new = {str(i) for i, r in enumerate(rx) if r.search(line)} - st["seen"]
         if not new:
@@ -344,8 +468,19 @@ def feed(d, st, line, unlocked, now):
         st["seen"] |= new
         st["count"] = len(st["seen"])
     elif op == "sequence":
+        expired = False
+        if window and st["step"] > 0:
+            if ts is None:
+                return False
+            if ts - st["t0"] > window:                 # trop lent : on repart de la première étape
+                st["step"], st["count"], expired = 0, 0, True
         if st["step"] >= len(rx) or not rx[st["step"]].search(line):
-            return False
+            return expired
+        if window:
+            if ts is None:
+                return False
+            if st["step"] == 0:
+                st["t0"] = ts
         st["step"] += 1
         st["count"] = st["step"]
     else:                                    # distinct / sum / max
@@ -355,7 +490,15 @@ def feed(d, st, line, unlocked, now):
         raw = m.group(d["group"])
         if raw is None:
             return False
-        if op == "distinct":
+        if op == "distinct" and window:
+            if ts is None:
+                return False
+            val = raw.strip()
+            st["stamps"] = {v: t for v, t in st["stamps"].items() if t >= ts - window}
+            st["stamps"][val] = ts
+            st["seen"] = set(st["stamps"])
+            st["count"] = len(st["seen"])
+        elif op == "distinct":
             val = raw.strip()
             if val in st["seen"]:
                 return False
@@ -402,19 +545,22 @@ def resolve_metas(defs, states, now):
                 changed = True
 
 
-def run(defs, states, lines, now):
-    """Rejoue `lines` sur tous les succès (`states` : {id: état}, modifié en place)."""
+def run(defs, states, lines, now, clock=None):
+    """Rejoue `lines` sur tous les succès (`states` : {id: état}, modifié en place).
+    `clock` : `LineClock` qui lit l'heure des lignes (nécessaire aux seules règles `within`)."""
     def unlocked(i):
         return bool(states[i]["unlocked_at"])
 
     active = [d for d in defs if d["op"] not in META_OPS and not states[d["id"]]["unlocked_at"]]
+    needs_clock = any(d["within"] for d in active)
     for line in lines:
         if not active:
             break
         fresh = False
+        ts = clock.parse(line) if clock is not None and needs_clock else None
         for d in active:
             st = states[d["id"]]
-            feed(d, st, line, unlocked, now)
+            feed(d, st, line, unlocked, now, ts)
             fresh = fresh or bool(st["unlocked_at"])
         if fresh:
             active = [d for d in active if not states[d["id"]]["unlocked_at"]]

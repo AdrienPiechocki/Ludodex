@@ -15,11 +15,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk
 
 import picker as P
-from core import community
+from core import authoring, community, rules
+from core import finish as FINISH
 from core import live as LIVE
 from overlay.data import icon_url as ACH_ICON_URL          # URL Steam / GOG, ou badge RetroAchievements
 from overlay.rewind import cached_icon as ACH_ICON_CACHE   # cache d'icônes partagé avec l'overlay
 from i18n import tr
+
+from . import yamleditor as YE
 
 _TROPHY = "🏆"
 
@@ -138,6 +141,7 @@ class AchievementsMixin:
         head_r.append(title_box)
         head_r.append(self.ach_rescan)
         head_r.append(self.ach_gear)
+        head_r.append(self._ach_author_button())
         head_r.append(self.ach_reset)
         # --- barre d'outils : recherche + filtre + tri (appliqués au volet droit) ---
         self.ach_search = Gtk.SearchEntry(hexpand=True,
@@ -185,6 +189,100 @@ class AchievementsMixin:
         return paned
 
     # ---------- actualisation automatique des logs des jeux suivis ----------
+    # -- écrire et tester un fichier de succès
+    def _ach_author_button(self):
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for label, cb in ((tr("Edit the achievements file…"), self._on_ach_edit_yaml),
+                          (tr("Write a file from a log…"), self._on_ach_new_from_log)):
+            b = Gtk.Button(child=Gtk.Label(label=label, xalign=0), css_classes=["flat"])
+            b.connect("clicked", lambda _b, cb=cb: (pop.popdown(), cb()))
+            box.append(b)
+        pop.set_child(box)
+        return Gtk.MenuButton(icon_name="document-edit-symbolic", popover=pop, css_classes=["flat"],
+                              tooltip_text=tr("Write, check and test an achievements file"),
+                              valign=Gtk.Align.CENTER)
+
+    @staticmethod
+    def _my_achievements_dir():
+        from core.platform import data_dir
+        d = data_dir() / "my-achievements"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _write_yaml_atomic(self, path, text):
+        import os
+        tmp = f"{path}.part"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+    def _on_ach_edit_yaml(self):
+        import os
+        import pathlib
+        gid = self.ach_game_id
+        tracks = P.tracker_paths(self.con, gid) if gid is not None else None
+        if tracks is None:
+            self.toasts.add_toast(Adw.Toast.new(tr("This game has no achievements file yet: use “Write a file from a log…”")))
+            return
+        yaml_path, log_path = tracks
+        try:
+            text = open(yaml_path, encoding="utf-8").read()
+        except OSError as e:
+            self.toasts.add_toast(Adw.Toast.new(tr("Cannot read {path}: {e}", path=yaml_path, e=e.strerror or e)))
+            return
+        shared = pathlib.Path(yaml_path).is_relative_to(community.install_dir())
+
+        def save(new_text):
+            target = yaml_path
+            if shared:                    # un fichier communautaire est remplacé à chaque mise à jour : on garde une copie
+                target = str(self._my_achievements_dir() / f"{pathlib.Path(yaml_path).stem}.yaml")
+            try:
+                self._write_yaml_atomic(target, new_text)
+            except OSError as e:
+                self.toasts.add_toast(Adw.Toast.new(tr("Failed: {e}", e=e)))
+                return
+            if target != yaml_path:
+                P.set_tracker(self.con, gid, target, log_path)
+                self.toasts.add_toast(Adw.Toast.new(tr("Saved as your own copy: {path}", path=target)))
+            self._show_ach_game(gid)
+        YE.open_editor(self, tr("Edit the achievements file"), text, "achievements", save,
+                       log_path=log_path if os.path.isfile(log_path) else "", game_name=self._ach_name)
+
+    def _on_ach_new_from_log(self):
+        gid = self.ach_game_id
+        if gid is None:
+            self.toasts.add_toast(Adw.Toast.new(tr("Pick a game first")))
+            return
+        name = self._ach_name
+
+        def chosen(log):
+            def work():
+                lines = authoring.read_lines(log)
+                return authoring.to_yaml(authoring.suggest_achievements(lines), name), len(lines)
+
+            def done(out):
+                if isinstance(out, Exception):
+                    self.toasts.add_toast(Adw.Toast.new(tr("Failed: {e}", e=out)))
+                    return
+
+                def save(text):
+                    target = self._my_achievements_dir() / f"{rules.slug(name)}.yaml"
+                    try:
+                        self._write_yaml_atomic(target, text)
+                    except OSError as e:
+                        self.toasts.add_toast(Adw.Toast.new(tr("Failed: {e}", e=e)))
+                        return
+                    P.set_tracker(self.con, gid, target, log)
+                    self._refresh_achievements()
+                    self._show_ach_game(gid)
+                YE.open_editor(self, tr("New achievements file"), out[0], "achievements", save, log_path=log,
+                               game_name=name)
+                self.toasts.add_toast(Adw.Toast.new(
+                    tr("Draft written from {n} log lines. Names and thresholds are guesses: read them.", n=out[1])))
+            YE._background(work, done)
+        YE.choose_log(self, chosen)
+
     def _start_ach_watcher(self):
         """Démarre le sondage des logs (une seule fois, pour toute la fenêtre).
 
@@ -231,7 +329,40 @@ class AchievementsMixin:
                 touche = True
             if touche:
                 self._on_auto_scan(gid)
+                self._offer_finished(gid)
+        self._offer_finished_periodically()
         return True
+
+    # -- statut « Terminé » proposé (jamais appliqué d'office)
+    def _offer_finished_periodically(self):
+        """Une fois par minute, cherche dans toute la bibliothèque les jeux à proposer comme « Terminé » (un run de
+        speedrun fini ou des succès tous obtenus peuvent venir d'un autre processus que cette fenêtre)."""
+        import time
+        if time.monotonic() - getattr(self, "_finish_checked", 0) < 60:
+            return
+        self._finish_checked = time.monotonic()
+        for s in FINISH.pending(self.con):
+            self._offer_finished(s["id"])
+
+    def _offer_finished(self, gid):
+        """Toast « tout est fait dans … » avec un bouton pour passer le jeu en « Terminé » ; une fois par jeu et
+        par session (sans réponse, la proposition revient au prochain lancement)."""
+        offered = self.__dict__.setdefault("_finish_offered", set())
+        if gid in offered:
+            return
+        s = FINISH.suggestion(self.con, gid)
+        if s is None:
+            return
+        offered.add(gid)
+        toast = Adw.Toast.new(tr("{game}: {why}. Mark it as Finished?", game=s["name"], why=s["text"]))
+        toast.set_button_label(tr("Mark as Finished"))
+        toast.set_timeout(15)
+
+        def accepted(_t):
+            if FINISH.accept(self.con, gid):
+                self.toasts.add_toast(Adw.Toast.new(tr("{game} marked as Finished", game=s["name"])))
+        toast.connect("button-clicked", accepted)
+        self.toasts.add_toast(toast)
 
     def _unlocked_snapshot(self, gid):
         """Ensemble des succès ACQUIS du jeu : log YAML, RetroAchievements, Steam.
@@ -1008,12 +1139,20 @@ class AchievementsMixin:
                     row.set_tooltip_text(e["description"])
                 if e["id"] in have:
                     row.add_prefix(Gtk.Image(icon_name="object-select-symbolic", css_classes=["success"]))
+                    status_of = community.update_status(e, have)
+                    if status_of in ("new", "changed"):
+                        mine = have[e["id"]].get("version") or "?"
+                        row.set_subtitle(GLib.markup_escape_text(
+                            tr("Update available ({old} → {new})", old=mine, new=e.get("version") or "?")
+                            if status_of == "new" else tr("Corrected without a new version number")
+                            ) + " · " + row.get_subtitle())
                 if e.get("extras"):
                     mod = Gtk.Button(label=tr("Mod"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                      tooltip_text=tr("Also download the logger mod"))
                     mod.connect("clicked", lambda _b, e=e: install(e, True))
                     row.add_suffix(mod)
-                use = Gtk.Button(label=tr("Use"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+                use = Gtk.Button(label=tr("Update") if e["id"] in have and community.update_status(e, have) in ("new", "changed")
+                                 else tr("Use"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
                 use.connect("clicked", lambda _b, e=e: install(e, False))
                 row.add_suffix(use)
                 listbox.append(row)
