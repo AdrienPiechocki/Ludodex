@@ -34,3 +34,5 @@ func event(key: String, details: Dictionary = {}) -> void:
 		return
 	_log.store_line(format_line(key, details))
 	_log.flush()   # the auto-splitter reads the file while the game runs
+
+# LUDODEX-EVENTS

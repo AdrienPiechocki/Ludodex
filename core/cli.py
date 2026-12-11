@@ -16,7 +16,7 @@ from .game_collections import find_collection, list_collections, add_collection,
 from .importers import import_all, add_custom
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
-from . import authoring, community, export as retro_export, hltb, livesplit, speedrun, speedrun_com, splits_repo
+from . import authoring, logger_scaffold, community, export as retro_export, hltb, livesplit, speedrun, speedrun_com, splits_repo
 from . import rules as tracker_rules, tracker
 from .tracker import (tracked_games, tracker_paths, set_tracker, clear_tracker, scan, reset,
                       show_hidden)
@@ -51,6 +51,28 @@ def _authoring(args):
             print(out)
     except OSError as e:
         raise SystemExit(f"! {e}")
+
+
+def _logger(args):
+    """`logger engines` · `logger new <moteur> <jeu> -e "BOSS DEFEATED: name" …` : squelette d'un mod de log."""
+    S = logger_scaffold
+    if args.action == "engines":
+        for key, (label, _folder, _files, _log) in S.ENGINES.items():
+            print(f"{key:10} {label}")
+        return
+    if args.action != "new" or len(args.args) != 2:
+        raise SystemExit(tr("usage: logger new <engine> <game> --event \"BOSS DEFEATED: name\" [--event …] [--out folder]"))
+    engine, game = args.args
+    try:
+        events = list(args.event or [])
+        if args.events_file:
+            events += open(args.events_file, encoding="utf-8").read().splitlines()
+        dest = args.out or f"ludodex-logger-{tracker_rules.slug(game)}"
+        for path in S.generate(engine, game, events, dest, force=args.force):
+            print(path)
+    except (S.ScaffoldError, OSError) as e:
+        raise SystemExit(f"! {e}")
+    print(tr("Now call each generated function where the event happens in the game: see README.md"))
 
 
 def _speedrun(con, args):
@@ -229,6 +251,14 @@ def main():
                    help=tr("only games whose main story (HowLongToBeat) can be finished in this many hours"))
     p.add_argument("--chase-achievements", action="store_true",
                    help=tr("only games with few achievements left to get (at least half done, or 3 or fewer left)"))
+    lg_ = sub.add_parser("logger", help=tr("generate the skeleton of a logging mod for a game"))
+    lg_.add_argument("action", choices=["engines", "new"])
+    lg_.add_argument("args", nargs="*", help=tr("new: <engine> <game>"))
+    lg_.add_argument("-e", "--event", action="append", metavar="\"KEY: detail, detail\"",
+                     help=tr("an event to log (repeatable), e.g. \"BOSS DEFEATED: name, hp\""))
+    lg_.add_argument("--events-file", help=tr("a file with one event per line"))
+    lg_.add_argument("--out", help=tr("destination folder (default: ludodex-logger-<game>)"))
+    lg_.add_argument("--force", action="store_true", help=tr("overwrite existing files"))
     f = sub.add_parser("finish", help=tr("games that look finished (all achievements unlocked)"))
     f.add_argument("--accept", action="append", metavar="GAME", help=tr("mark this game as Finished (repeatable)"))
     f.add_argument("--dismiss", action="append", metavar="GAME", help=tr("stop suggesting this game"))
@@ -436,6 +466,8 @@ def main():
             print(path)
     elif args.cmd == "speedrun":
         _speedrun(con, args)
+    elif args.cmd == "logger":
+        _logger(args)
     elif args.cmd == "repo" and args.action in ("dry-run", "scan-log"):
         _authoring(args)
     elif args.cmd == "repo":

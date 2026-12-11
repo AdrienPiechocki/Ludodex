@@ -6,12 +6,13 @@ exposes a single call — *write one line* — and nothing else; you decide whic
 
 | Engine | Folder | Log goes to |
 | --- | --- | --- |
-| Godot 4 (autoload) | [`godot/`](godot/) | `user://ludodex.log` |
-| Unity, BepInEx 5 (Mono) | [`unity-bepinex/`](unity-bepinex/) | `BepInEx/ludodex.log` |
-| Java (Minecraft mods, libGDX, …) | [`java/`](java/) | `ludodex.log` in the game folder |
-| Lua (LÖVE, any embedded Lua) | [`lua/`](lua/) | `ludodex.log` (LÖVE: its save directory) |
-| RPG Maker MV / MZ | [`rpgmaker/`](rpgmaker/) | `ludodex.log` next to `index.html` |
-| Python (Ren'Py, scripts, launch wrappers) | [`python/`](python/) | `ludodex.log` |
+| Godot 4 (autoload) | [`godot/`](../../core/logger_templates/godot/) | `user://ludodex.log` |
+| Unity, BepInEx 5 (Mono) | [`unity-bepinex/`](../../core/logger_templates/unity-bepinex/) | `BepInEx/ludodex.log` |
+| Java (Minecraft mods, libGDX, …) | [`java/`](../../core/logger_templates/java/) | `ludodex.log` in the game folder |
+| Lua (LÖVE, any embedded Lua) | [`lua/`](../../core/logger_templates/lua/) | `ludodex.log` (LÖVE: its save directory) |
+| RPG Maker MV / MZ | [`rpgmaker/`](../../core/logger_templates/rpgmaker/) | `ludodex.log` next to `index.html` |
+| Unreal Engine, UE4SS Lua mod | [`unreal-ue4ss/`](../../core/logger_templates/unreal-ue4ss/) | `ludodex.log` in `<Project>/Binaries/Win64/` |
+| Python (Ren'Py, scripts, launch wrappers) | [`python/`](../../core/logger_templates/python/) | `ludodex.log` |
 
 ## The line format
 
@@ -30,6 +31,19 @@ exposes a single call — *write one line* — and nothing else; you decide whic
   inventory; Ludodex counts lines (`count`), distinct values (`distinct`), numbers (`sum`, `max`).
 - For a speedrun add `NEW GAME` (start/reset), `LOADING START` / `LOADING END` (load removal) and one line per
   milestone; for in-game time, a line like `IGT=83.52` every second or two.
+
+## Generate a mod instead of copying one
+
+You don't have to copy a template by hand. Give an engine and the events you want, and Ludodex writes the mod with
+**one function per event** and a matching achievements file:
+
+- **In the app:** Achievements → ✎ → *New logging mod…*
+- **On the command line:** `python3 picker.py logger new lua "My Game" -e "BOSS DEFEATED: name, hp" -e "GAME SAVED"`
+  (`logger engines` lists the engines)
+- **With an AI assistant:** the project skill [`ludodex-logger`](../../.claude/skills/ludodex-logger/SKILL.md)
+  (Claude Code) does the whole job: finds the engine, scaffolds, hooks the events into the game and tests the log.
+
+What stays to do by hand is calling each function where the event happens in the game.
 
 ## Using it
 

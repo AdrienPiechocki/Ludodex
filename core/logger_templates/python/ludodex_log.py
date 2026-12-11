@@ -30,3 +30,5 @@ def event(key, **details):
 
 
 event("SESSION START", logger=VERSION)
+
+# LUDODEX-EVENTS

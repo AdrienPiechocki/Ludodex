@@ -50,6 +50,8 @@
   window.LudodexLog = { event, format };
   event("SESSION START", "logger=1.0");
 
+  // LUDODEX-EVENTS
+
   const setSwitch = Game_Switches.prototype.setValue;
   Game_Switches.prototype.setValue = function (id, value) {
     const was = this.value(id);

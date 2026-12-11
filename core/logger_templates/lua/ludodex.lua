@@ -26,4 +26,7 @@ function M.event(key, ...)
 end
 
 M.event("SESSION START", "logger=" .. M.version)
+
+-- LUDODEX-EVENTS
+
 return M

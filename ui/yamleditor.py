@@ -8,7 +8,7 @@ import threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from core import authoring
 from i18n import tr
@@ -188,3 +188,72 @@ def open_report(parent, title, lines):
     dlg.present(parent)
     return dlg
 
+
+
+def open_logger_wizard(parent, game_name="", on_done=None):
+    """Assistant « Nouveau mod de log » : moteur + événements → squelette du mod et fichier de succès assorti
+    (`core/logger_scaffold.py`). `on_done(dossier)` est appelé après l'écriture."""
+    import pathlib
+    from core import logger_scaffold as S
+    from core.platform import data_dir
+    from core.rules import slug
+
+    dlg = Adw.Dialog(content_width=620, content_height=640, title=tr("New logging mod"))
+    page = Adw.PreferencesPage()
+    intro = Adw.PreferencesGroup(description=tr(
+        "A logging mod writes one line per game event to a text file that Ludodex reads. This writes the mod's "
+        "skeleton, one function per event, and a matching achievements file. You then call each function where the "
+        "event happens in the game."))
+    page.add(intro)
+    grp = Adw.PreferencesGroup()
+    page.add(grp)
+    name = Adw.EntryRow(title=tr("Game"), text=game_name)
+    engines = list(S.ENGINES)
+    engine = Adw.ComboRow(title=tr("Engine"), model=Gtk.StringList.new([S.ENGINES[k][0] for k in engines]))
+    dest = Adw.EntryRow(title=tr("Destination folder"))
+    for r in (name, engine, dest):
+        grp.add(r)
+    ev_grp = Adw.PreferencesGroup(title=tr("Events"), description=tr(
+        "One per line: KEY: detail, detail — capitals for the key, e.g. BOSS DEFEATED: name, hp"))
+    page.add(ev_grp)
+    events = Gtk.TextView(monospace=True, top_margin=8, bottom_margin=8, left_margin=10, right_margin=10,
+                          wrap_mode=Gtk.WrapMode.NONE)
+    events.get_buffer().set_text("BOSS DEFEATED: name\nLEVEL UP: level\nGAME SAVED")
+    scroll = Gtk.ScrolledWindow(child=events, min_content_height=150, css_classes=["card"])
+    ev_grp.add(scroll)
+    status = Gtk.Label(xalign=0, wrap=True, selectable=True, css_classes=["dim-label"])
+    create = Gtk.Button(label=tr("Create"), css_classes=["suggested-action"], halign=Gtk.Align.END)
+    foot = Adw.PreferencesGroup()
+    foot.add(status)
+    foot.add(create)
+    page.add(foot)
+
+    def default_dest(*_):
+        if not dest.get_text() or dest.get_text().startswith(str(data_dir() / "logger-mods")):
+            dest.set_text(str(data_dir() / "logger-mods" / (slug(name.get_text()) or "my-game")))
+    name.connect("changed", default_dest)
+    default_dest()
+
+    def make(_b):
+        buf = events.get_buffer()
+        text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+        try:
+            files = S.generate(engines[engine.get_selected()], name.get_text(), text, dest.get_text())
+        except (S.ScaffoldError, OSError) as e:
+            status.set_text(str(e))
+            status.add_css_class("error")
+            return
+        folder = pathlib.Path(dest.get_text()).expanduser()
+        status.remove_css_class("error")
+        status.set_text(tr("{n} files written in {folder}", n=len(files), folder=str(folder)))
+        if on_done:
+            on_done(folder)
+        try:
+            Gtk.FileLauncher.new(Gio.File.new_for_path(str(folder))).launch(parent, None, None, None)
+        except Exception:                          # noqa: BLE001 — ouvrir le dossier est un plus
+            pass
+    create.connect("clicked", make)
+    view = Adw.ToolbarView(content=page)
+    view.add_top_bar(Adw.HeaderBar())
+    dlg.set_child(view)
+    dlg.present(parent)

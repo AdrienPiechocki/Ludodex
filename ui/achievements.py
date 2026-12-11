@@ -194,7 +194,8 @@ class AchievementsMixin:
         pop = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for label, cb in ((tr("Edit the achievements file…"), self._on_ach_edit_yaml),
-                          (tr("Write a file from a log…"), self._on_ach_new_from_log)):
+                          (tr("Write a file from a log…"), self._on_ach_new_from_log),
+                          (tr("New logging mod…"), self._on_ach_new_logger)):
             b = Gtk.Button(child=Gtk.Label(label=label, xalign=0), css_classes=["flat"])
             b.connect("clicked", lambda _b, cb=cb: (pop.popdown(), cb()))
             box.append(b)
@@ -248,6 +249,9 @@ class AchievementsMixin:
             self._show_ach_game(gid)
         YE.open_editor(self, tr("Edit the achievements file"), text, "achievements", save,
                        log_path=log_path if os.path.isfile(log_path) else "", game_name=self._ach_name)
+
+    def _on_ach_new_logger(self):
+        YE.open_logger_wizard(self, getattr(self, "_ach_name", "") or "")
 
     def _on_ach_new_from_log(self):
         gid = self.ach_game_id
