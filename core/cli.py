@@ -229,7 +229,7 @@ def main():
                    help=tr("only games whose main story (HowLongToBeat) can be finished in this many hours"))
     p.add_argument("--chase-achievements", action="store_true",
                    help=tr("only games with few achievements left to get (at least half done, or 3 or fewer left)"))
-    f = sub.add_parser("finish", help=tr("games that look finished (all achievements, or a finished speedrun)"))
+    f = sub.add_parser("finish", help=tr("games that look finished (all achievements unlocked)"))
     f.add_argument("--accept", action="append", metavar="GAME", help=tr("mark this game as Finished (repeatable)"))
     f.add_argument("--dismiss", action="append", metavar="GAME", help=tr("stop suggesting this game"))
     f.add_argument("--accept-all", action="store_true", help=tr("mark every suggested game as Finished"))

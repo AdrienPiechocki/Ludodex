@@ -2,7 +2,7 @@
 """finish.py — statut « Terminé » assisté.
 
 Ludodex ne change jamais seul le statut d'un jeu : il PROPOSE « Terminé » quand les données le suggèrent —
-tous les succès suivis sont obtenus, ou un run de speedrun est allé jusqu'au bout. L'utilisateur accepte ou
+tous les succès suivis sont obtenus (un run de speedrun fini n'y suffit pas). L'utilisateur accepte ou
 écarte ; un refus est mémorisé (par jeu, avec la raison) et ne revient que si une raison NOUVELLE apparaît.
 
 Seuls les jeux « À jouer », « En cours » et « En pause » sont proposés : un jeu abandonné ou déjà terminé a
@@ -19,29 +19,22 @@ DISMISS_KEY = "finish_dismissed_"           # + id du jeu ; voir games._REGLAGES
 
 
 def reasons(con, gid, completions=None):
-    """Raisons de proposer « Terminé » : [("achievements", total), ("speedrun", nombre de runs terminés)]."""
+    """Raisons de proposer « Terminé » : [("achievements", total)] quand tous les succès suivis sont obtenus."""
     out = []
     done, total = (completions.get(gid, (0, 0)) if completions is not None else tracker.completion(con, gid))
     if total and done >= total - 1e-9:
         out.append(("achievements", total))
-    n = con.execute("SELECT COUNT(*) FROM speedrun_runs WHERE game_id=? AND total_ms>0", (gid,)).fetchone()[0]
-    if n:
-        out.append(("speedrun", n))
     return out
 
 
 def signature(why):
-    """Ce qui est refusé quand on écarte la proposition : les raisons, sans le nombre de runs (qui grandit)."""
-    return ",".join(sorted(f"{k}:{v}" if k == "achievements" else k for k, v in why))
+    """Ce qui est refusé quand on écarte la proposition : les raisons, avec le nombre de succès."""
+    return ",".join(sorted(f"{k}:{v}" for k, v in why))
 
 
 def describe(why):
     """Phrase qui dit pourquoi, pour la proposition."""
-    parts = []
-    for kind, n in why:
-        parts.append(tr("all {n} achievements are unlocked", n=n) if kind == "achievements"
-                     else tr("you finished a speedrun"))
-    return tr(" and ").join(parts)
+    return tr(" and ").join(tr("all {n} achievements are unlocked", n=n) for _kind, n in why)
 
 
 def suggestion(con, gid, completions=None):

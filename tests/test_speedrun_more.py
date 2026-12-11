@@ -484,7 +484,7 @@ def test_backup_keeps_groups_and_timing(con, tmp_path):
     assert [s["grp"] for s in SR.segments(con, new["id"])] == ["", "Fin"]
 
 
-# ---------- statut « Terminé » assisté, tirage « finir les succès » ----------
+# ---------- statut « Terminé » assisté (succès seulement), tirage « finir les succès » ----------
 def _ach_game(con, tmp_path, lines, status="en_cours", name="Jeu", n=4):
     from core import tracker
     y = tmp_path / "g.yaml"
@@ -519,8 +519,17 @@ def test_finished_dismissal_holds_until_a_new_reason(con, tmp_path):
     assert finish.pending(con) == []
     cid = SR.add_category(con, gid, "Any%")
     SR.add_segment(con, cid, "S")
-    SR.save_run(con, cid, 1, [1000], 1000)                       # un run terminé : raison nouvelle
-    assert [r[0] for r in finish.pending(con)[0]["reasons"]] == ["achievements", "speedrun"]
+    SR.save_run(con, cid, 1, [1000], 1000)
+    assert finish.pending(con) == []                             # un run fini ne ramène pas la proposition
+
+
+def test_a_finished_speedrun_alone_never_suggests_finished(con, tmp_path):
+    from core import finish
+    gid = _ach_game(con, tmp_path, ["A"], name="Run seul")      # 1/4 succès
+    cid = SR.add_category(con, gid, "Any%")
+    SR.add_segment(con, cid, "S")
+    SR.save_run(con, cid, 1, [1000], 1000)
+    assert finish.pending(con) == [] and finish.suggestion(con, gid) is None
 
 
 def test_finished_skips_dropped_and_finished_games(con, tmp_path):

@@ -100,7 +100,7 @@ A small overlay drawn **over the game** when you launch it from Ludodex (Wayland
 Every launch through Ludodex opens a **session**; its duration is recorded when it closes. Closing a session is also the only moment that can move a game to `In progress`, since it is the first time its real length is known — and only if it reached 5 minutes. Steam history (minutes played, last launch) is imported locally with `backfill`, no API needed. Both the interface and the CLI show total play time, the timelines, and rankings.
 
 ### Finished, assisted
-Ludodex never changes a game's status by itself, but it **offers** *Finished* when the data says so: every tracked achievement is unlocked, or a speedrun run reached its last split. A toast with a *Mark as Finished* button appears (once per game and session); `python3 picker.py finish` lists the suggestions, `--accept GAME` / `--accept-all` applies them and `--dismiss GAME` stops suggesting one until there is a new reason. Dropped and already finished games are never proposed.
+Ludodex never changes a game's status by itself, but it **offers** *Finished* when every tracked achievement is unlocked (a finished speedrun run does not count). A toast with a *Mark as Finished* button appears (once per game and session); `python3 picker.py finish` lists the suggestions, `--accept GAME` / `--accept-all` applies them and `--dismiss GAME` stops suggesting one until there is a new reason. Dropped and already finished games are never proposed.
 
 ## Installation
 
