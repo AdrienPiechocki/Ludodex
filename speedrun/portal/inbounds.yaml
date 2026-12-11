@@ -2,10 +2,10 @@ game:
   name: "Portal"
   steam_appid: 400
   version: "1.0"
-  description: "UNTESTED over a full run. No mod: needs the launch options -condebug +developer 2. speedrun.com Inbounds, one split per map, loads removed."
+  description: "UNTESTED over a full run. No mod: needs the launch options -condebug +developer 2 +mat_queue_mode 0 +con_drawnotify 0. speedrun.com Inbounds, one split per map, loads removed."
 
 # Category and timing rules: https://www.speedrun.com/portal
-# Steam launch options: -condebug +developer 2
+# Steam launch options: -condebug +developer 2 +mat_queue_mode 0 +con_drawnotify 0
 #   -condebug writes portal/console.log; developer 2 is what logs the death of GLaDOS.
 # New Game starts the run (and resets the previous one). Loads are removed.
 

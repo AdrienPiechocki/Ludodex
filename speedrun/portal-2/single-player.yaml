@@ -2,10 +2,10 @@ game:
   name: "Portal 2"
   steam_appid: 620
   version: "1.0"
-  description: "UNTESTED. No mod: needs the launch options -condebug +developer 2. speedrun.com Single Player, one split per chapter, loads removed."
+  description: "UNTESTED. No mod: needs the launch options -condebug +developer 2 +mat_queue_mode 0 +con_drawnotify 0. speedrun.com Single Player, one split per chapter, loads removed."
 
 # Category and timing rules: https://www.speedrun.com/portal_2
-# Steam launch options: -condebug +developer 2
+# Steam launch options: -condebug +developer 2 +mat_queue_mode 0 +con_drawnotify 0
 #   -condebug writes portal2/console.log; developer 2 is what logs the last shot.
 # New Game starts the run (and resets the previous one). Loads are removed.
 # Map and entity names come from the game files; the console lines have not been seen yet.
