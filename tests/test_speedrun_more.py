@@ -550,6 +550,12 @@ def test_chase_only_keeps_games_close_to_full_achievements(con, tmp_path):
     assert [g["id"] for g, _w in installed] == [near]
     installed, _owned = pick.pick_pool(con, None, None)
     assert {g["id"] for g, _w in installed} == {near, far}
+    con.execute("UPDATE games SET status='termine' WHERE id=?", (near,))   # histoire finie : toujours éligible
+    con.commit()
+    installed, _owned = pick.pick_pool(con, None, None, chase=True)
+    assert [g["id"] for g, _w in installed] == [near]
+    installed, _owned = pick.pick_pool(con, None, None)
+    assert {g["id"] for g, _w in installed} == {far}
     assert pick.near_completion(3, 4) == 0.75 and pick.near_completion(1, 10) is None
     assert pick.near_completion(7, 10) == 0.7 and pick.near_completion(0, 4) is None and pick.near_completion(4, 4) is None
 

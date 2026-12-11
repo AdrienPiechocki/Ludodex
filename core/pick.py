@@ -61,10 +61,12 @@ def chase_map(con):
 def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None,
            chase=None):
     """`chase` : {id: (obtenus, total)} (voir `chase_map`) ; fourni, ne garde que les jeux dont il manque peu de
-    succès (`near_completion`) et favorise ceux qui en sont le plus proches."""
+    succès (`near_completion`), y compris ceux au statut « terminé », et favorise ceux qui en sont le plus proches."""
     if g["hidden"] or g["removed"] or (not g["installed"] and not include_not_installed):
         return 0
     w = STATUS_WEIGHT.get(g["status"], 0)
+    if w == 0 and chase is not None and g["status"] == "termine":
+        w = STATUS_WEIGHT["backlog"]   # histoire finie, mais il reste des succès : c'est tout l'intérêt de ce mode
     if w == 0:
         return 0
     if minutes is not None and g["session_length"] > minutes:
