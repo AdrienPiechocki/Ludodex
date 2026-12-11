@@ -47,8 +47,8 @@ Read first: `docs/logger-templates/README.md` (line format), `achievements/READM
 
 ## Rules
 
-- **No spoilers.** Event names, achievement names and split names must not reveal story or late-game content that the
-  player has not seen; use neutral names (`Boss 2`, `Area 3`) when in doubt.
+- **Spoilers.** An achievement may spoil (its name or description reveals story or late-game content), but then it
+  **must** carry `hidden: true`. Split names in `speedrun/` files stay neutral (`Boss 2`, `Area 3`).
 - **Say what is untested.** A mod or YAML not run in the real game starts with `UNTESTED` in `description`.
   Never claim a hook works because it compiles.
 - Append to the log, flush every line, write the timestamp first (`[YYYY-MM-DD HH:MM:SS]`).

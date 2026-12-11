@@ -82,4 +82,4 @@ It lists every line that started, split, paused or reset the timer and the split
 In the app: Speedrun → ⋯ → *Test the auto-splitter on a log…* and *Edit as YAML…* (which also drafts from a
 log). Logger templates for common engines: [`docs/logger-templates/`](../docs/logger-templates/).
 
-Keep split names **neutral** (`Mission 3`, `Boss 2`): a file shared here should not spoil the game.
+Keep split names **neutral** (`Mission 3`, `Boss 2`): a file shared here should not spoil the game (achievements may spoil, but must then be `hidden: true`).

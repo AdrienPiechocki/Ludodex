@@ -20,5 +20,5 @@ When asked to make a "logger", "mod de log", or achievements / auto-splitter for
 Line format and templates: [`docs/logger-templates/README.md`](docs/logger-templates/README.md). Rules reference:
 [`achievements/README.md`](achievements/README.md), [`speedrun/README.md`](speedrun/README.md).
 
-Rules: no spoilers in event, achievement or split names (use neutral names such as `Boss 2`); mark anything not run in
-the real game as `UNTESTED`; warn and stop for anti-cheat or online games where mods risk a ban.
+Rules: an achievement that spoils the game (name or description) must have `hidden: true`; speedrun split names stay
+neutral (`Boss 2`); mark anything not run in the real game as `UNTESTED`; warn and stop for anti-cheat or online games where mods risk a ban.
