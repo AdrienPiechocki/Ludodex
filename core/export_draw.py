@@ -9,6 +9,7 @@ Le texte passe par PangoCairo quand PyGObject est là (c'est le cas de l'applica
 CJK, emoji, points de suspension propres) ; sans lui — un script nu, la CI — Cairo « toy text »
 prend le relais : même mise en page, polices plus simples.
 """
+import functools
 import math
 
 import cairo
@@ -231,42 +232,53 @@ def _pie_row(cr, th, d, y):
     return hgt + GAP
 
 
+TOP_ROW_H = 74
+
+
 def b_top(cr, th, d, y):
+    """Titre et camembert du « Quoi » ; les rangs suivent, un bloc chacun (cf. `top_blocks`)."""
     h = _heading(cr, th, tr("What — time breakdown"), y)
-    top = d["top"]["top"]
-    if not top:
+    if not d["top"]["top"]:
         return h + text(cr, tr("Nothing played"), 0, y + h, 14, th["dim"]) + GAP
-    ph = _pie_row(cr, th, d, y + h)
-    h += ph
-    row_h = 74
-    for i, g in enumerate(top):
-        ry = y + h + i * (row_h + 8)
-        rrect(cr, 0, ry, CW, row_h, 12, th["card"])
-        text(cr, str(g["rank"]), 0, ry + 24, 18, th["dim"], bold=True, width=44, align="center")
-        surf = cover_surface(d["covers"][g["name"]], 44, 62) if g["name"] in d["covers"] else None
-        if surf is not None:
-            cr.set_source_surface(surf, 52, ry + 6)
-            cr.paint()
-        else:
-            rrect(cr, 52, ry + 6, 44, 62, 6, th["line"])
-        x = 110
-        rd, cls = rank_delta(g)
-        text(cr, rd, CW - 130, ry + 12, 13, th[{"up": "up", "down": "down"}.get(cls, "dim")],
-             width=118, align="right")
-        text(cr, g["name"], x, ry + 10, 17, th["text"], bold=True, width=CW - x - 150)
-        text(cr, f"{S.fmt_minutes(g['minutes'])} · {g['sessions']} {tr('sessions')} · {g['share']} %",
-             x, ry + 34, 13, th["dim"], width=CW - x - 150)
-        bw = CW - x - 24
-        rrect(cr, x, ry + 58, bw, 6, 3, th["line"])
-        rrect(cr, x, ry + 58, max(8, bw * g["share"] / 100), 6, 3, PIE_COLORS[i % len(PIE_COLORS)])
-    n = len(top)
+    return h + _pie_row(cr, th, d, y + h)
+
+
+def _top_row(i, cr, th, d, y):
+    g, row_h, ry = d["top"]["top"][i], TOP_ROW_H, y
+    rrect(cr, 0, ry, CW, row_h, 12, th["card"])
+    text(cr, str(g["rank"]), 0, ry + 24, 18, th["dim"], bold=True, width=44, align="center")
+    surf = cover_surface(d["covers"][g["name"]], 44, 62) if g["name"] in d["covers"] else None
+    if surf is not None:
+        cr.set_source_surface(surf, 52, ry + 6)
+        cr.paint()
+    else:
+        rrect(cr, 52, ry + 6, 44, 62, 6, th["line"])
+    x = 110
+    rd, cls = rank_delta(g)
+    text(cr, rd, CW - 130, ry + 12, 13, th[{"up": "up", "down": "down"}.get(cls, "dim")],
+         width=118, align="right")
+    text(cr, g["name"], x, ry + 10, 17, th["text"], bold=True, width=CW - x - 150)
+    text(cr, f"{S.fmt_minutes(g['minutes'])} · {g['sessions']} {tr('sessions')} · {g['share']} %",
+         x, ry + 34, 13, th["dim"], width=CW - x - 150)
+    bw = CW - x - 24
+    rrect(cr, x, ry + 58, bw, 6, 3, th["line"])
+    rrect(cr, x, ry + 58, max(8, bw * g["share"] / 100), 6, 3, PIE_COLORS[i % len(PIE_COLORS)])
+    return row_h + 8
+
+
+def _top_end(cr, th, d, y):
     o = d["top"]["others"]
-    extra = 0
-    if o["games"]:
-        text(cr, f"{tr('Other ({n} games)', n=o['games'])} · {S.fmt_minutes(o['minutes'])}",
-             0, y + h + n * (row_h + 8) + 2, 13, th["dim"])
-        extra = 24
-    return h + n * (row_h + 8) + extra + GAP
+    if not o["games"]:
+        return GAP
+    text(cr, f"{tr('Other ({n} games)', n=o['games'])} · {S.fmt_minutes(o['minutes'])}",
+         0, y + 2, 13, th["dim"])
+    return 24 + GAP
+
+
+def top_blocks(d):
+    """Un bloc par rang : un long top se répartit sur plusieurs pages du PDF sans être coupé."""
+    n = len(d["top"]["top"])
+    return [b_top, *(functools.partial(_top_row, i) for i in range(n)), *([_top_end] if n else [])]
 
 
 def _bar_chart(cr, th, x, y, w, data, labels, title, every):
@@ -409,7 +421,7 @@ def b_footer(cr, th, d, y):
 
 
 def blocks_for(d):
-    return [b_header, b_summary, b_top, b_when, b_regularity, *timeline_blocks(d), b_footer]
+    return [b_header, b_summary, *top_blocks(d), b_when, b_regularity, *timeline_blocks(d), b_footer]
 
 
 def _measure(blocks, th, d):

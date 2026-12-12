@@ -146,6 +146,13 @@ class SettingsMixin:
 
         rscale.connect("value-changed", _on_scale)
         retro_group.add(rrow)
+        top_spin = Adw.SpinRow.new_with_range(P.RETRO_TOP_MIN, P.RETRO_TOP_MAX, 1)
+        top_spin.set_title(tr("Games in the top"))
+        top_spin.set_subtitle(tr("In “What — time breakdown”"))
+        top_spin.set_value(P.retro_top(self.con))
+        top_spin.connect("notify::value", self._on_retro_top)   # connecté après la valeur initiale
+        retro_group.add(top_spin)
+        self._retro_top_spin = top_spin   # référence pour les tests
         page.add(retro_group)
         self._hide_short_scale = rscale  # références pour les tests
         self._hide_short_row = rrow
@@ -402,6 +409,10 @@ class SettingsMixin:
         setattr(self, attr, sw.get_active())
         P.set_setting(self.con, key, "1" if sw.get_active() else "0")
         self._build_lib()
+
+    def _on_retro_top(self, spin, _p):
+        P.set_setting(self.con, "retro_top", str(int(spin.get_value())))
+        self._refresh_retro()
 
     def _on_retro_enable(self, sw, _p, kind):
         P.set_setting(self.con, f"retro_enable_{kind}", "1" if sw.get_active() else "0")

@@ -92,7 +92,7 @@ def _columns(kind, tl):
     return out
 
 
-def collect(con, kind, now=None, game=None, top=7):
+def collect(con, kind, now=None, game=None, top=None):
     """Toutes les données d'une rétrospective (week | month | year) en un dictionnaire."""
     if kind not in KINDS:
         raise ValueError(f"kind: {KINDS}")
@@ -103,7 +103,7 @@ def collect(con, kind, now=None, game=None, top=7):
     tl = _TIMELINES[kind](con, now=now, game=game)
     start, end = S.period_bounds(kind, now)
     head, _unit = S._timeline_text[kind]
-    top_data = S.top_games(con, kind, now, limit=top, game=game)
+    top_data = S.top_games(con, kind, now, limit=top or S.retro_top(con), game=game)
     covers = {}
     for t in top_data["top"]:
         row = con.execute("SELECT * FROM games WHERE name=? ORDER BY id LIMIT 1", (t["name"],)).fetchone()

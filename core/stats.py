@@ -319,7 +319,7 @@ def top_games(con, kind, now=None, limit=5, game=None):
         prev_minutes[e["name"]] = prev_minutes.get(e["name"], 0) + e["minutes"]
     prev_rank = {name: i + 1 for i, name in enumerate(
         sorted(prev_minutes, key=lambda n: -prev_minutes[n]))}
-    affiches = limit + 1 if len(ranked) == limit + 1 else limit   # le 6ᵉ seul est un rang
+    affiches = limit + 1 if len(ranked) == limit + 1 else limit   # un seul jeu après le top : c'est un rang
     top = []
     for i, a in enumerate(ranked[:affiches]):
         a["rank"] = i + 1
@@ -447,6 +447,18 @@ def heatmap(con, kind, now=None, game=None):
                                 for n, m in sorted(per_game.items(), key=lambda kv: -kv[1])]})
         d += datetime.timedelta(days=1)
     return cells
+
+
+RETRO_TOP_MIN, RETRO_TOP_MAX, RETRO_TOP_DEFAULT = 3, 20, 5
+
+
+def retro_top(con):
+    """Nombre de jeux nommés dans le « Quoi » de la rétrospective (app et exports)."""
+    try:
+        n = int(get_setting(con, "retro_top"))
+    except ValueError:
+        return RETRO_TOP_DEFAULT
+    return max(RETRO_TOP_MIN, min(RETRO_TOP_MAX, n))
 
 
 def retro_enabled(con, kind):

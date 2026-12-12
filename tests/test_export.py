@@ -172,3 +172,14 @@ def test_year_timeline_includes_whole_december():
     assert tl["months"][11]["entries"][0]["name"] == "Hades"
     d = export.collect(c, "year", now=now)
     assert sum(col["total"] for col in d["columns"]) == d["summary"]["total_minutes"] == 60
+
+
+def test_retro_top_setting(con, tmp_path):
+    import picker as P
+    assert len(export.collect(con, "year", now=NOW)["top"]["top"]) == 5   # défaut
+    con.execute("INSERT INTO settings (key, value) VALUES ('retro_top', '8')")
+    assert len(export.collect(con, "year", now=NOW)["top"]["top"]) == 8
+    export.export(con, "year", "png", tmp_path / "r.png", now=NOW)
+    export.export(con, "year", "pdf", tmp_path / "r.pdf", now=NOW)
+    con.execute("UPDATE settings SET value='999' WHERE key='retro_top'")
+    assert P.retro_top(con) == P.RETRO_TOP_MAX

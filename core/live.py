@@ -180,7 +180,7 @@ _ACH_KEYS = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_enabled", "steam_e
              "ach_show_hidden")
 _LIB_KEYS = ("import_off",)
 _WISH_KEYS = ("wishlist_synced", "wishlist_itch_collection", "wishlist_country")
-_RETRO_KEYS = ("retro_hide_min", "retro_hide_short", "retro_enable_")
+_RETRO_KEYS = ("retro_hide_min", "retro_hide_short", "retro_enable_", "retro_top")
 
 
 def setting_changed(con, key):

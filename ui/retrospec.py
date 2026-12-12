@@ -13,8 +13,8 @@ from core import export as E
 from core import live as LIVE
 from i18n import available, get_lang, tr
 
-# Camembert : palette fixe par rang (6 max), gris pour « Autres ».
-PIE_COLORS = ("#614d8f", "#4f9e6e", "#c9a227", "#c96a3d", "#4f7fc9", "#c264a1")
+# Camembert : palette par rang (celle des exports, reprise en boucle), gris pour « Autres ».
+PIE_COLORS = E.PIE_COLORS
 OTHER_COLOR = "#55555f"
 
 
@@ -22,8 +22,8 @@ def dot_class(color):
     """Classe CSS de la pastille d'une part du camembert, déduite de SA COULEUR.
 
     La couleur décide de la classe — jamais l'index de la ligne : la part « Autres »
-    (grise) tombe en 6ᵉ position à la suite des 5 rangs nommés et ne doit surtout pas
-    hériter de la pastille rose du rang 6."""
+    (grise) vient à la suite des rangs nommés et ne doit surtout pas
+    hériter de la pastille du rang suivant."""
     return f"retro-dot-{PIE_COLORS.index(color)}" if color in PIE_COLORS else "retro-dot-other"
 
 
@@ -391,7 +391,8 @@ class RetroMixin:
     def _refresh_retro_quoi(self, kind):
         box = self._retro_section_boxes["quoi"]
         self._clear(box)
-        top = P.top_games(self.con, kind, now=self._retro_nowts(kind), limit=5, game=self._retro_game or None)
+        limit = P.retro_top(self.con)
+        top = P.top_games(self.con, kind, now=self._retro_nowts(kind), limit=limit, game=self._retro_game or None)
         vs = self._vs_label(kind)
         self._game_rows = {}
         slices = []
@@ -407,7 +408,7 @@ class RetroMixin:
                            "minutes": others["minutes"], "sessions": others["sessions"],
                            "share": round(others["minutes"] * 100 / top["total_minutes"]),
                            "color": OTHER_COLOR, "delta_text": "—", "delta_css": ["dim-label"],
-                           "delta_plain": tr("outside top 5")})
+                           "delta_plain": tr("outside top {n}", n=limit)})
         self._pie_slices, self._pie_total, self._pie_hover = slices, top["total_minutes"], None
         self._top_rows = []
 
