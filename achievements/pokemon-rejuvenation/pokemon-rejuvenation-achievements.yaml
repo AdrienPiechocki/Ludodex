@@ -1,0 +1,684 @@
+game:
+  name: "Pokémon Rejuvenation"
+  aliases: ["Pokemon Rejuvenation", "Rejuvenation"]
+  version: "1.0"
+  description: "UNTESTED: written for v14 from the game's scripts, never played with. The game's own achievements (every tier), badges, Pokédex, chapters, side quests, bosses and Rift Dex."
+  language: en
+  author: AdrienPiechocki
+  mod: "ludodex_rejuvenation.rb"
+  log: "ludodex.log in the save folder (written by the mod in patch/Mods)"
+  log_paths:
+    - "~/.local/share/Pokemon Rejuvenation/ludodex.log"
+    - "{game}/Save Data/ludodex.log"
+    - "{prefix}/drive_c/users/*/AppData/Roaming/Pokemon Rejuvenation/ludodex.log"
+
+# Pokémon Rejuvenation achievements for Ludodex.
+#
+# ⚠️ UNTESTED. Written from the v14.0.32 scripts; the mod has not run in the real game.
+# Copy ludodex_rejuvenation.rb into <game folder>/patch/Mods/. It writes:
+#   SESSION START | logger=1.0          GAME LOADED | version=14.0.32
+#   ACH | id=steps | progress=1234      the game's own counters (Pokégear achievements)
+#   BADGES | count=3    DEX | owned=42    MONEY | value=5000    PARTY | max_level=37
+#   QUEST DONE | id=Chapter1 | kind=main
+#   BOSS DEFEATED | id=...              a boss Pokémon beaten or caught
+#   RIFTDEX | count=1 | total=16
+# Everything but the bosses is read from the save, so earlier progress counts.
+
+achievements:
+
+  - name: "Tired Feet I"
+    id: steps-1
+    description: "Walk 1,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 1000
+
+  - name: "Tired Feet II"
+    id: steps-2
+    description: "Walk 5,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 5000
+
+  - name: "Tired Feet III"
+    id: steps-3
+    description: "Walk 10,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 10000
+
+  - name: "Tired Feet IV"
+    id: steps-4
+    description: "Walk 50,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 50000
+
+  - name: "Tired Feet V"
+    id: steps-5
+    description: "Walk 100,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 100000
+
+  - name: "Tired Feet VI"
+    id: steps-6
+    description: "Walk 150,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 150000
+
+  - name: "Tired Feet VII"
+    id: steps-7
+    description: "Walk 200,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 200000
+
+  - name: "Tired Feet VIII"
+    id: steps-8
+    description: "Walk 250,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 250000
+
+  - name: "Tired Feet IX"
+    id: steps-9
+    description: "Walk 350,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 350000
+
+  - name: "Tired Feet X"
+    id: steps-10
+    description: "Walk 500,000 steps."
+    icon: '👟'
+    max: 'ACH \| id=steps \| progress=(\d+)'
+    count: 500000
+
+  - name: "Gotta Catch 'Em All I"
+    id: pokemon-caught-1
+    description: "Catch 100 Pokémon."
+    icon: '🔴'
+    max: 'ACH \| id=pokemonCaught \| progress=(\d+)'
+    count: 100
+
+  - name: "Gotta Catch 'Em All II"
+    id: pokemon-caught-2
+    description: "Catch 250 Pokémon."
+    icon: '🔴'
+    max: 'ACH \| id=pokemonCaught \| progress=(\d+)'
+    count: 250
+
+  - name: "Gotta Catch 'Em All III"
+    id: pokemon-caught-3
+    description: "Catch 500 Pokémon."
+    icon: '🔴'
+    max: 'ACH \| id=pokemonCaught \| progress=(\d+)'
+    count: 500
+
+  - name: "Running in the Tall Grass I"
+    id: encounters-1
+    description: "Encounter 75 wild Pokémon."
+    icon: '🌿'
+    max: 'ACH \| id=encounters \| progress=(\d+)'
+    count: 75
+
+  - name: "Running in the Tall Grass II"
+    id: encounters-2
+    description: "Encounter 150 wild Pokémon."
+    icon: '🌿'
+    max: 'ACH \| id=encounters \| progress=(\d+)'
+    count: 150
+
+  - name: "Running in the Tall Grass III"
+    id: encounters-3
+    description: "Encounter 225 wild Pokémon."
+    icon: '🌿'
+    max: 'ACH \| id=encounters \| progress=(\d+)'
+    count: 225
+
+  - name: "Battlin' Every Day I"
+    id: trainer-battles-1
+    description: "Fight 50 trainer battles."
+    icon: '⚔️'
+    max: 'ACH \| id=trainerBattles \| progress=(\d+)'
+    count: 50
+
+  - name: "Battlin' Every Day II"
+    id: trainer-battles-2
+    description: "Fight 100 trainer battles."
+    icon: '⚔️'
+    max: 'ACH \| id=trainerBattles \| progress=(\d+)'
+    count: 100
+
+  - name: "Battlin' Every Day III"
+    id: trainer-battles-3
+    description: "Fight 150 trainer battles."
+    icon: '⚔️'
+    max: 'ACH \| id=trainerBattles \| progress=(\d+)'
+    count: 150
+
+  - name: "Items Are Handy I"
+    id: items-used-1
+    description: "Use 50 items."
+    icon: '🧪'
+    max: 'ACH \| id=itemsUsed \| progress=(\d+)'
+    count: 50
+
+  - name: "Items Are Handy II"
+    id: items-used-2
+    description: "Use 100 items."
+    icon: '🧪'
+    max: 'ACH \| id=itemsUsed \| progress=(\d+)'
+    count: 100
+
+  - name: "Items Are Handy III"
+    id: items-used-3
+    description: "Use 150 items."
+    icon: '🧪'
+    max: 'ACH \| id=itemsUsed \| progress=(\d+)'
+    count: 150
+
+  - name: "Buying Supplies I"
+    id: items-bought-1
+    description: "Buy 250 items."
+    icon: '🛒'
+    max: 'ACH \| id=itemsBought \| progress=(\d+)'
+    count: 250
+
+  - name: "Buying Supplies II"
+    id: items-bought-2
+    description: "Buy 500 items."
+    icon: '🛒'
+    max: 'ACH \| id=itemsBought \| progress=(\d+)'
+    count: 500
+
+  - name: "Buying Supplies III"
+    id: items-bought-3
+    description: "Buy 1,000 items."
+    icon: '🛒'
+    max: 'ACH \| id=itemsBought \| progress=(\d+)'
+    count: 1000
+
+  - name: "Seller I"
+    id: items-sold-1
+    description: "Sell 50 items."
+    icon: '💱'
+    max: 'ACH \| id=itemsSold \| progress=(\d+)'
+    count: 50
+
+  - name: "Seller II"
+    id: items-sold-2
+    description: "Sell 100 items."
+    icon: '💱'
+    max: 'ACH \| id=itemsSold \| progress=(\d+)'
+    count: 100
+
+  - name: "Seller III"
+    id: items-sold-3
+    description: "Sell 150 items."
+    icon: '💱'
+    max: 'ACH \| id=itemsSold \| progress=(\d+)'
+    count: 150
+
+  - name: "Finding Treasure I"
+    id: items-found-1
+    description: "Find 75 items in item balls."
+    icon: '🎁'
+    max: 'ACH \| id=itemsFound \| progress=(\d+)'
+    count: 75
+
+  - name: "Finding Treasure II"
+    id: items-found-2
+    description: "Find 150 items in item balls."
+    icon: '🎁'
+    max: 'ACH \| id=itemsFound \| progress=(\d+)'
+    count: 150
+
+  - name: "Finding Treasure III"
+    id: items-found-3
+    description: "Find 225 items in item balls."
+    icon: '🎁'
+    max: 'ACH \| id=itemsFound \| progress=(\d+)'
+    count: 225
+
+  - name: "Ferocious Fighting I"
+    id: moves-used-1
+    description: "Use 200 moves in battle."
+    icon: '💥'
+    max: 'ACH \| id=movesUsed \| progress=(\d+)'
+    count: 200
+
+  - name: "Ferocious Fighting II"
+    id: moves-used-2
+    description: "Use 500 moves in battle."
+    icon: '💥'
+    max: 'ACH \| id=movesUsed \| progress=(\d+)'
+    count: 500
+
+  - name: "Ferocious Fighting III"
+    id: moves-used-3
+    description: "Use 800 moves in battle."
+    icon: '💥'
+    max: 'ACH \| id=movesUsed \| progress=(\d+)'
+    count: 800
+
+  - name: "Mid-Battle Maintenance I"
+    id: items-used-battle-1
+    description: "Use 50 items in battle."
+    icon: '🩹'
+    max: 'ACH \| id=itemsUsedBattle \| progress=(\d+)'
+    count: 50
+
+  - name: "Mid-Battle Maintenance II"
+    id: items-used-battle-2
+    description: "Use 100 items in battle."
+    icon: '🩹'
+    max: 'ACH \| id=itemsUsedBattle \| progress=(\d+)'
+    count: 100
+
+  - name: "Mid-Battle Maintenance III"
+    id: items-used-battle-3
+    description: "Use 150 items in battle."
+    icon: '🩹'
+    max: 'ACH \| id=itemsUsedBattle \| progress=(\d+)'
+    count: 150
+
+  - name: "A Drive to Hunt I"
+    id: shinies-caught-1
+    description: "Catch a shiny Pokémon."
+    icon: '✨'
+    max: 'ACH \| id=shiniesCaught \| progress=(\d+)'
+    count: 1
+
+  - name: "A Drive to Hunt II"
+    id: shinies-caught-2
+    description: "Catch 10 shiny Pokémon."
+    icon: '✨'
+    max: 'ACH \| id=shiniesCaught \| progress=(\d+)'
+    count: 10
+
+  - name: "A Drive to Hunt III"
+    id: shinies-caught-3
+    description: "Catch 30 shiny Pokémon."
+    icon: '✨'
+    max: 'ACH \| id=shiniesCaught \| progress=(\d+)'
+    count: 30
+
+  - name: "Baby Boomer I"
+    id: eggs-hatched-1
+    description: "Hatch 5 eggs."
+    icon: '🥚'
+    max: 'ACH \| id=eggsHatched \| progress=(\d+)'
+    count: 5
+
+  - name: "Baby Boomer II"
+    id: eggs-hatched-2
+    description: "Hatch 50 eggs."
+    icon: '🥚'
+    max: 'ACH \| id=eggsHatched \| progress=(\d+)'
+    count: 50
+
+  - name: "Baby Boomer III"
+    id: eggs-hatched-3
+    description: "Hatch 100 eggs."
+    icon: '🥚'
+    max: 'ACH \| id=eggsHatched \| progress=(\d+)'
+    count: 100
+
+  - name: "Fruitful Efforts I"
+    id: pokemon-evolved-1
+    description: "Evolve Pokémon 15 times."
+    icon: '🧬'
+    max: 'ACH \| id=pokemonEvolved \| progress=(\d+)'
+    count: 15
+
+  - name: "Fruitful Efforts II"
+    id: pokemon-evolved-2
+    description: "Evolve Pokémon 60 times."
+    icon: '🧬'
+    max: 'ACH \| id=pokemonEvolved \| progress=(\d+)'
+    count: 60
+
+  - name: "Fruitful Efforts III"
+    id: pokemon-evolved-3
+    description: "Evolve Pokémon 120 times."
+    icon: '🧬'
+    max: 'ACH \| id=pokemonEvolved \| progress=(\d+)'
+    count: 120
+
+  - name: "That's a stone, Luigi I"
+    id: pokemon-evolved-stone-1
+    description: "Evolve Pokémon with a stone 5 times."
+    icon: '💎'
+    max: 'ACH \| id=pokemonEvolvedStone \| progress=(\d+)'
+    count: 5
+
+  - name: "That's a stone, Luigi II"
+    id: pokemon-evolved-stone-2
+    description: "Evolve Pokémon with a stone 10 times."
+    icon: '💎'
+    max: 'ACH \| id=pokemonEvolvedStone \| progress=(\d+)'
+    count: 10
+
+  - name: "That's a stone, Luigi III"
+    id: pokemon-evolved-stone-3
+    description: "Evolve Pokémon with a stone 20 times."
+    icon: '💎'
+    max: 'ACH \| id=pokemonEvolvedStone \| progress=(\d+)'
+    count: 20
+
+  - name: "Trashman I"
+    id: items-pickup-1
+    description: "Gather 10 items through Pickup."
+    icon: '🧺'
+    max: 'ACH \| id=itemsPickup \| progress=(\d+)'
+    count: 10
+
+  - name: "Trashman II"
+    id: items-pickup-2
+    description: "Gather 50 items through Pickup."
+    icon: '🧺'
+    max: 'ACH \| id=itemsPickup \| progress=(\d+)'
+    count: 50
+
+  - name: "Trashman III"
+    id: items-pickup-3
+    description: "Gather 100 items through Pickup."
+    icon: '🧺'
+    max: 'ACH \| id=itemsPickup \| progress=(\d+)'
+    count: 100
+
+  - name: "Friendship is Magic I"
+    id: max-friendship-1
+    description: "Reach maximum friendship with a Pokémon."
+    icon: '💖'
+    max: 'ACH \| id=maxFriendship \| progress=(\d+)'
+    count: 1
+
+  - name: "Friendship is Magic II"
+    id: max-friendship-2
+    description: "Reach maximum friendship with 5 Pokémon."
+    icon: '💖'
+    max: 'ACH \| id=maxFriendship \| progress=(\d+)'
+    count: 5
+
+  - name: "Friendship is Magic III"
+    id: max-friendship-3
+    description: "Reach maximum friendship with 15 Pokémon."
+    icon: '💖'
+    max: 'ACH \| id=maxFriendship \| progress=(\d+)'
+    count: 15
+
+  - name: "1 badge"
+    id: badges-1
+    description: "Own 1 gym badge."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 1
+
+  - name: "4 badges"
+    id: badges-4
+    description: "Own 4 gym badges."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 4
+
+  - name: "8 badges"
+    id: badges-8
+    description: "Own 8 gym badges."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 8
+
+  - name: "12 badges"
+    id: badges-12
+    description: "Own 12 gym badges."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 12
+
+  - name: "16 badges"
+    id: badges-16
+    description: "Own 16 gym badges."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 16
+    hidden: true
+
+  - name: "18 badges"
+    id: badges-18
+    description: "Own 18 gym badges."
+    icon: '🏅'
+    max: 'BADGES \| count=(\d+)'
+    count: 18
+    hidden: true
+
+  - name: "Budding collector"
+    description: "Own 10 species in the Pokédex."
+    icon: '📕'
+    max: 'DEX \| owned=(\d+)'
+    count: 10
+
+  - name: "Field researcher"
+    description: "Own 50 species in the Pokédex."
+    icon: '📕'
+    max: 'DEX \| owned=(\d+)'
+    count: 50
+
+  - name: "Hundred club"
+    description: "Own 100 species in the Pokédex."
+    icon: '📕'
+    max: 'DEX \| owned=(\d+)'
+    count: 100
+
+  - name: "Living encyclopedia"
+    description: "Own 250 species in the Pokédex."
+    icon: '📕'
+    max: 'DEX \| owned=(\d+)'
+    count: 250
+
+  - name: "Professor material"
+    description: "Own 500 species in the Pokédex."
+    icon: '📕'
+    max: 'DEX \| owned=(\d+)'
+    count: 500
+
+  - name: "Comfortable"
+    description: "Hold 100,000 money at once."
+    icon: '💰'
+    max: 'MONEY \| value=(\d+)'
+    count: 100000
+
+  - name: "Millionaire"
+    description: "Hold 1,000,000 money at once."
+    icon: '🏦'
+    max: 'MONEY \| value=(\d+)'
+    count: 1000000
+
+  - name: "Halfway there"
+    description: "Have a level 50 Pokémon in the party."
+    icon: '📈'
+    max: 'PARTY \| max_level=(\d+)'
+    count: 50
+
+  - name: "Maxed out"
+    description: "Have a level 100 Pokémon in the party."
+    icon: '👑'
+    max: 'PARTY \| max_level=(\d+)'
+    count: 100
+
+  - name: "Chapter 1"
+    id: chapter-1
+    description: "Complete chapter 1 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter1 '
+
+  - name: "Chapter 2"
+    id: chapter-2
+    description: "Complete chapter 2 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter2 '
+    hidden: true
+
+  - name: "Chapter 3"
+    id: chapter-3
+    description: "Complete chapter 3 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter3 '
+    hidden: true
+
+  - name: "Chapter 4"
+    id: chapter-4
+    description: "Complete chapter 4 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter4 '
+    hidden: true
+
+  - name: "Chapter 5"
+    id: chapter-5
+    description: "Complete chapter 5 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter5 '
+    hidden: true
+
+  - name: "Chapter 6"
+    id: chapter-6
+    description: "Complete chapter 6 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter6 '
+    hidden: true
+
+  - name: "Chapter 7"
+    id: chapter-7
+    description: "Complete chapter 7 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter7 '
+    hidden: true
+
+  - name: "Chapter 8"
+    id: chapter-8
+    description: "Complete chapter 8 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter8 '
+    hidden: true
+
+  - name: "Chapter 9"
+    id: chapter-9
+    description: "Complete chapter 9 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter9 '
+    hidden: true
+
+  - name: "Chapter 10"
+    id: chapter-10
+    description: "Complete chapter 10 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter10 '
+    hidden: true
+
+  - name: "Chapter 11"
+    id: chapter-11
+    description: "Complete chapter 11 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter11 '
+    hidden: true
+
+  - name: "Chapter 12"
+    id: chapter-12
+    description: "Complete chapter 12 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter12 '
+    hidden: true
+
+  - name: "Chapter 13"
+    id: chapter-13
+    description: "Complete chapter 13 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter13 '
+    hidden: true
+
+  - name: "Chapter 14"
+    id: chapter-14
+    description: "Complete chapter 14 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter14 '
+    hidden: true
+
+  - name: "Chapter 15"
+    id: chapter-15
+    description: "Complete chapter 15 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter15(?:Path[12])? '
+    hidden: true
+
+  - name: "Chapter 16"
+    id: chapter-16
+    description: "Complete chapter 16 of the story."
+    icon: '📖'
+    match: 'QUEST DONE \| id=Chapter16(?:Rene)?Part2 '
+    hidden: true
+
+  - name: "Good neighbour"
+    description: "Complete 1 side quest."
+    icon: '📜'
+    distinct: 'QUEST DONE \| id=(?P<v>\w+) \| kind=side'
+    count: 1
+
+  - name: "Helping hand"
+    description: "Complete 10 side quests."
+    icon: '📜'
+    distinct: 'QUEST DONE \| id=(?P<v>\w+) \| kind=side'
+    count: 10
+
+  - name: "Problem solver"
+    description: "Complete 25 side quests."
+    icon: '📜'
+    distinct: 'QUEST DONE \| id=(?P<v>\w+) \| kind=side'
+    count: 25
+
+  - name: "Everyone's hero"
+    description: "Complete 50 side quests."
+    icon: '📜'
+    distinct: 'QUEST DONE \| id=(?P<v>\w+) \| kind=side'
+    count: 50
+
+  - name: "Boss down"
+    description: "Defeat or catch a boss Pokémon."
+    icon: '🐲'
+    distinct: 'BOSS DEFEATED \| id=(?P<v>\w+)'
+    count: 1
+
+  - name: "Giant slayer"
+    description: "Defeat or catch 10 different boss Pokémon."
+    icon: '🐲'
+    distinct: 'BOSS DEFEATED \| id=(?P<v>\w+)'
+    count: 10
+
+  - name: "Raid veteran"
+    description: "Defeat or catch 25 different boss Pokémon."
+    icon: '🐲'
+    distinct: 'BOSS DEFEATED \| id=(?P<v>\w+)'
+    count: 25
+
+  - name: "First file"
+    description: "Get a first entry in the Rift Dex."
+    icon: '🌀'
+    max: 'RIFTDEX \| count=(\d+)'
+    count: 1
+    hidden: true
+
+  - name: "Half the files"
+    description: "Get 8 entries in the Rift Dex."
+    icon: '🌀'
+    max: 'RIFTDEX \| count=(\d+)'
+    count: 8
+    hidden: true
+
+  - name: "Every file"
+    description: "Fill all 16 entries of the Rift Dex."
+    icon: '🌀'
+    max: 'RIFTDEX \| count=(\d+)'
+    count: 16
+    hidden: true

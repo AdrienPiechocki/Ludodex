@@ -263,6 +263,31 @@
   },
   {
    "aliases": [
+    "Pokemon Rejuvenation",
+    "Rejuvenation"
+   ],
+   "author": "AdrienPiechocki",
+   "count": 96,
+   "description": "UNTESTED: written for v14 from the game's scripts, never played with. The game's own achievements (every tier), badges, Pokédex, chapters, side quests, bosses and Rift Dex.",
+   "extras": [
+    {
+     "path": "pokemon-rejuvenation/ludodex_rejuvenation.rb",
+     "sha256": "ba6e8d040315bc40befa517dcb1dfba7fbe7a4204f30bacf8a61b6d7662735e8"
+    }
+   ],
+   "hidden": 20,
+   "id": "pokemon-rejuvenation",
+   "language": "en",
+   "log": "ludodex.log in the save folder (written by the mod in patch/Mods)",
+   "mod": "ludodex_rejuvenation.rb",
+   "name": "Pokémon Rejuvenation",
+   "sha256": "6d617d0c634e3fc50685f4ae9f1de40591184eb8a7c81309ad5a90066b322fc3",
+   "url": "",
+   "version": "1.0",
+   "yaml": "pokemon-rejuvenation/pokemon-rejuvenation-achievements.yaml"
+  },
+  {
+   "aliases": [
     "Zomboid",
     "PZ"
    ],
