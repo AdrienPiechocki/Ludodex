@@ -182,7 +182,8 @@ class PickViewMixin:
         # Temps pour finir : les jeux dont la durée HLTB restante est la plus proche du choix
         self.finish_row = Adw.ComboRow(
             title=tr("Time to finish the story"), subtitle=tr("Closest games, according to HowLongToBeat"),
-            model=Gtk.StringList.new([tr("Any")] + [f"{m // 60} h" for m in FINIR_EN[1:]]))
+            model=Gtk.StringList.new([tr("Any")] + [f"{m // 60} h" + ("+" if m >= P.FINISH_LONG else "")
+                                                   for m in FINIR_EN[1:]]))
         saved = P.get_setting(self.con, "pick_finish_in")
         self.finish_row.set_selected(next((i for i, m in enumerate(FINIR_EN) if str(m) == saved), 0))
         self.finish_row.connect("notify::selected", self._on_finish_changed)

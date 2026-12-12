@@ -61,6 +61,9 @@ def chase_map(con):
 FINISH_TOLERANCE = 0.2   # « 20 h » : de 16 à 24 h d'histoire restante
 
 
+FINISH_LONG = 50 * 60    # à partir de ce choix : « 50 h et plus »
+
+
 def story_left(g, played=None):
     """Minutes d'histoire restantes (HowLongToBeat moins le temps joué) ; 0 si inconnues ou dépassées.
     `played` : {id: minutes jouées} (voir `stats.playtimes`), pour compter aussi les sessions Ludodex."""
@@ -71,7 +74,12 @@ def story_left(g, played=None):
 
 def closest_duration(pool, target, played=None):
     """Du bassin [(jeu, poids)], les jeux dont l'histoire restante est proche de `target` minutes (à 20 % près).
-    S'il n'y en a aucun, ceux qui s'en approchent le plus."""
+    S'il n'y en a aucun, ceux qui s'en approchent le plus. À partir de `FINISH_LONG`, `target` est un
+    minimum : tous les jeux au moins aussi longs."""
+    if target >= FINISH_LONG:
+        longs = [p for p in pool if story_left(p[0], played) >= target]
+        if longs:
+            return longs
     if not pool:
         return pool
     gaps = [abs(story_left(g, played) - target) for g, _ in pool]

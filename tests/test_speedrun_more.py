@@ -641,3 +641,9 @@ def test_finish_in_counts_ludodex_sessions(con):
     _story(con, "neuf", 30)
     con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 37000, 600)", (gid,))
     assert _finish_in(con, 20) == ["entamé"]
+
+
+def test_finish_in_fifty_hours_and_more(con):
+    for name, hours in (("45h", 45), ("55h", 55), ("200h", 200)):
+        _story(con, name, hours)
+    assert _finish_in(con, 50) == ["200h", "55h"]

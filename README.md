@@ -23,7 +23,7 @@ Selects a game to play right now, weighted by:
 - **status** (`In progress` is strongly favored, `To play` comes next);
 - **moods**: each mood is a tag (`-m calm -m short`);
 - **time available** (`-t 20` for 20 minutes), compared to each game's useful session length;
-- **time to finish the story** (`-f 20` for 20 hours, or the list in the Pick page): games whose remaining HowLongToBeat main story is within 20% of your choice (16–24 h for 20 h); if there is none, the closest ones. Games without a duration, or already past it, are left out;
+- **time to finish the story** (`-f 20` for 20 hours, or the list in the Pick page): games whose remaining HowLongToBeat main story is within 20% of your choice (16–24 h for 20 h); if there is none, the closest ones. **50 h+** (`-f 50` or more) keeps every game at least that long. Games without a duration, or already past it, are left out;
 - **achievements left** (`--chase-achievements`, or the switch in the Pick page): only games with at least half of their tracked achievements done, or three or fewer left — the ones you can finish;
 - **excluded tags** (hard filter, reversible);
 - **freshness**: a recently played game keeps its momentum, a neglected backlog slowly rises.
