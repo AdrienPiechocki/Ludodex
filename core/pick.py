@@ -8,7 +8,7 @@ from .gog import gog_product_id
 from .db import get_setting, set_setting
 from .sources import source_cond
 from .launch import launch
-from .stats import status_label
+from .stats import status_label, playtimes
 from .game_collections import collection_game_ids
 
 STATUS_WEIGHT = {"en_cours": 3.0, "backlog": 1.0, "pause": 0.5, "abandonne": 0, "termine": 0}
@@ -59,9 +59,10 @@ def chase_map(con):
 
 
 def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None,
-           chase=None):
+           chase=None, played=None):
     """`chase` : {id: (obtenus, total)} (voir `chase_map`) ; fourni, ne garde que les jeux dont il manque peu de
-    succès (`near_completion`), y compris ceux au statut « terminé », et favorise ceux qui en sont le plus proches."""
+    succès (`near_completion`), y compris ceux au statut « terminé », et favorise ceux qui en sont le plus proches.
+    `played` : {id: minutes jouées} (voir `stats.playtimes`), pour compter aussi les sessions Ludodex."""
     if g["hidden"] or g["removed"] or (not g["installed"] and not include_not_installed):
         return 0
     w = STATUS_WEIGHT.get(g["status"], 0)
@@ -73,7 +74,8 @@ def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, 
         return 0
     if finish_in is not None:  # « finissable en N min » : durée HLTB de l'histoire connue, reste ≤ N
         main = g["hltb_main"]
-        if not main or max(0, main - g["playtime_min"]) > finish_in:
+        done = g["playtime_min"] if played is None else played.get(g["id"], 0)
+        if not main or max(0, main - done) > finish_in:
             return 0
     bonus = 1.0
     if chase is not None:
@@ -135,6 +137,7 @@ def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None
     l'histoire principale (HowLongToBeat) se termine en ce temps, au vu du temps déjà joué. `chase` : ne garde
     que les jeux dont il manque peu de succès."""
     chase_data = chase_map(con) if chase else None
+    played = playtimes(con) if finish_in is not None else None
     if collection is None:
         allowed = None
     elif isinstance(collection, (set, list, tuple)):  # plusieurs collections : union de leurs jeux
@@ -150,7 +153,7 @@ def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None
 
     def build(include_not_installed):
         pool = [(g, weight(g, minutes, mood, time.time(), mood_mode, include_not_installed, exclude, finish_in,
-                           chase_data))
+                           chase_data, played))
                 for g in con.execute(sql)]
         return [(g, w) for g, w in pool if w > 0 and (allowed is None or g["id"] in allowed)]
 

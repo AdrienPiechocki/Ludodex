@@ -610,3 +610,14 @@ def test_repo_indexes_are_up_to_date():
     from core import community, splits_repo
     assert splits_repo.build_index(ROOT / "speedrun") == __import__("json").loads((ROOT / "speedrun" / "index.json").read_text())
     assert community.build_index(ROOT / "achievements")[0] == __import__("json").loads((ROOT / "achievements" / "index.json").read_text())
+
+
+def test_finish_in_counts_ludodex_sessions(con):
+    """Jeu sans temps fourni par sa plateforme : les sessions Ludodex réduisent la durée HLTB restante."""
+    from core import pick
+    gid = con.execute("INSERT INTO games (source, ext_id, name, installed, hltb_main) "
+                      "VALUES ('custom', 'x', 'Long', 1, 600)").lastrowid
+    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 31000, 500)", (gid,))
+    con.commit()
+    installed, _owned = pick.pick_pool(con, None, None, finish_in=120)
+    assert gid in [g["id"] for g, _w in installed]

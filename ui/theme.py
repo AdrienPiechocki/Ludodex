@@ -14,6 +14,7 @@ from i18n import available, get_lang, tr
 
 STATUTS = list(P.STATUS_WEIGHT)  # en_cours, backlog, pause, abandonne, termine
 DUREES = [None, 15, 30, 60, 120]
+FINIR_EN = [None, 120, 300, 600, 1200, 2400]  # minutes d'histoire restantes
 TILE_W, TILE_H = 150, 225  # pochette 2:3 de la grille de la bibliothèque
 COVER_PX = 320             # hauteur (px) des textures de couverture gardées en mémoire
 

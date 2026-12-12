@@ -11,7 +11,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk
 
 import picker as P
 from i18n import available, get_lang, tr
-from .theme import DUREES
+from .theme import DUREES, FINIR_EN
 
 # Carrousel de tirage : 45 jaquettes de 170×260 px espacées de 12 px. Dimensions
 # FIXES : le défilement se positionne case par case, et une jaquette de largeur
@@ -179,6 +179,14 @@ class PickViewMixin:
         self.time_row = Adw.ComboRow(title=tr("Time available"),
                                  model=Gtk.StringList.new([tr("Any"), "15 min", "30 min", "1 h", "2 h"]))
         group.add(self.time_row)
+        # « Finir l'histoire en » : durée HLTB restante, au vu du temps déjà joué
+        self.finish_row = Adw.ComboRow(
+            title=tr("Story finishable in"), subtitle=tr("Time left according to HowLongToBeat"),
+            model=Gtk.StringList.new([tr("Any")] + [f"{m // 60} h" for m in FINIR_EN[1:]]))
+        saved = P.get_setting(self.con, "pick_finish_in")
+        self.finish_row.set_selected(next((i for i, m in enumerate(FINIR_EN) if str(m) == saved), 0))
+        self.finish_row.connect("notify::selected", self._on_finish_changed)
+        group.add(self.finish_row)
         filters.append(group)
 
         # Les tags sont TOUJOURS dépliés : le dépliant imposait un clic juste pour
@@ -406,6 +414,11 @@ class PickViewMixin:
     def _on_time_changed(self, *_):
         self._reset_pick()
 
+    def _on_finish_changed(self, row, _pspec):
+        minutes = FINIR_EN[row.get_selected()]
+        P.set_setting(self.con, "pick_finish_in", str(minutes) if minutes else "")
+        self._reset_pick()
+
     def _update_mood_mode(self):
         """Le mode OU/ET n'a de sens qu'avec au moins un tag inclus — sinon il n'y
         a rien à combiner."""
@@ -473,7 +486,10 @@ class PickViewMixin:
         if sc:
             sql += " AND " + sc
         chase = P.chase_map(self.con) if self.pick_chase_row.get_active() else None
-        pool = [(g, P.weight(g, minutes, mood, now, self.mood_mode, include_not_installed, exclude, None, chase))
+        finish_in = FINIR_EN[self.finish_row.get_selected()]
+        played = P.playtimes(self.con) if finish_in else None
+        pool = [(g, P.weight(g, minutes, mood, now, self.mood_mode, include_not_installed, exclude, finish_in,
+                             chase, played))
                 for g in self.con.execute(sql)]
         pool = [(g, w) for g, w in pool if allowed is None or g["id"] in allowed]
         return [(g, w) for g, w in pool if w > 0]
