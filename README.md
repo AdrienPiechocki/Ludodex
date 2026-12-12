@@ -72,7 +72,8 @@ Launch the picked game directly, or launch from the library.
 ### Saves
 Versions of your game saves, through [Ludusavi](https://github.com/mtkennerly/ludusavi) (optional: install it from your distribution or Flathub). **RetroArch games don't need it**: Ludodex copies their files itself.
 - a copy **after each session** of a game launched from Ludodex (switch in Settings), or on demand with **Back up now** on the game page; an unchanged save adds no version;
-- **10 versions** per game, in `~/.local/share/ludodex/saves`, listed on the game page with date and size;
+- **10 versions** per game by default (2 to 100, in Settings), in `~/.local/share/ludodex/saves`, listed on the game page with date and size; a lower number applies at each game's next backup;
+- **export / import** every kept version as one `.zip` (Settings, or `picker.py saves export|import <file.zip>`): importing adds the missing versions and overwrites nothing. A game that then holds more versions than the limit is trimmed, oldest first, at its next backup. Restoring writes to the paths recorded in the version: only import your own archives;
 - **restore** backs up the current save first, and is refused while the game is running; files created since the restored version are left in place;
 - a **warning** when the save disappears or shrinks to less than half its previous size;
 - a game Ludusavi doesn't find can be named by hand (**Name in Ludusavi**), including a custom game added in Ludusavi itself.;

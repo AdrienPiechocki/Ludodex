@@ -3,7 +3,8 @@
 pour les jeux RetroArch.
 
 Ludusavi sait où chaque jeu range ses sauvegardes ; Ludodex ne fait que l'appeler. Les copies vont dans
-`<données de Ludodex>/saves` (à part des sauvegardes que Ludusavi ferait de lui-même), `KEEP` versions par jeu.
+`<données de Ludodex>/saves` (à part des sauvegardes que Ludusavi ferait de lui-même), `kept_limit` versions
+par jeu.
 La configuration de Ludusavi (dossiers des lanceurs, jeux ajoutés à la main) reste celle de l'utilisateur.
 """
 import datetime, json, subprocess, threading, zipfile
@@ -14,7 +15,8 @@ from . import launch, platform, retro_saves
 from .db import get_setting, set_setting
 from .gog import gog_product_id
 
-KEEP = 10
+KEEP = 10                  # versions gardées par jeu, par défaut (réglage `saves_keep`)
+KEEP_MIN, KEEP_MAX = 2, 100    # à 1, Ludusavi range la version autrement (« . »)
 FLATPAK_APP = "com.github.mtkennerly.ludusavi"
 TIMEOUT_SEC = 600          # premier appel : téléchargement de la liste des jeux ; grosses sauvegardes
 SHRINK_RATIO = 0.5         # sous la moitié de la taille précédente : on prévient
@@ -69,6 +71,15 @@ def is_retro(g):
 def available(g):
     """Vrai si les sauvegardes de CE jeu peuvent être copiées."""
     return is_retro(g) or command() is not None
+
+
+def kept_limit(con):
+    """Nombre de versions gardées par jeu."""
+    try:
+        n = int(get_setting(con, "saves_keep") or KEEP)
+    except ValueError:
+        return KEEP
+    return min(max(n, KEEP_MIN), KEEP_MAX)
 
 
 # ---------- nom du jeu ----------
@@ -168,9 +179,9 @@ def backup(con, g):
     (aucune trouvée) ou « unknown » (jeu inconnu de Ludusavi)."""
     with _lock:
         if is_retro(g):
-            return _retro_backup(con, g, KEEP)
+            return _retro_backup(con, g, kept_limit(con))
         name = game_name(con, g)
-        return _backup(con, g, name, KEEP) if name else "unknown"
+        return _backup(con, g, name, kept_limit(con)) if name else "unknown"
 
 
 def is_running(con, g):
@@ -195,7 +206,7 @@ def restore(con, g, version):
         if version not in [v["id"] for v in kept]:
             raise SaveError(tr("This version no longer exists"))
         # une place de plus : la copie de sécurité ne doit pas chasser la version qu'on restaure
-        keep = min(max(KEEP, len(kept)) + 1, 255)
+        keep = min(max(kept_limit(con), len(kept)) + 1, 255)
         if is_retro(g):
             _retro_backup(con, g, keep)
             try:

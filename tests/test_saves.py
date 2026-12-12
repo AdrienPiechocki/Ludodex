@@ -1,10 +1,13 @@
 """Sauvegardes de parties : la logique autour de Ludusavi (simulé ici)."""
 import json
+import zipfile
 
 import pytest
+import yaml
 
 import picker as P
 from core import saves
+from core import saves_archive as archive_mod
 
 
 class Fake:
@@ -140,3 +143,61 @@ def test_retroarch_writes_through_the_host_in_flatpak(tmp_path, monkeypatch):
     (tmp_path / "fichier").write_text("")
     with pytest.raises(OSError):
         retro._write(tmp_path / "fichier/jeu.srm", b"x")   # l'échec de l'hôte remonte
+
+
+def test_kept_limit_setting(env):
+    con, g, fake = env
+    assert saves.kept_limit(con) == saves.KEEP
+    for value, expected in (("3", 3), ("1", 2), ("500", 100), ("x", saves.KEEP)):
+        P.set_setting(con, "saves_keep", value)
+        assert saves.kept_limit(con) == expected
+    P.set_setting(con, "saves_keep", "3")
+    for size in (100, 101, 102, 103):
+        fake.size = size
+        saves.backup(con, g)
+    assert len(fake.kept) == 3
+
+
+def _ludusavi_game(root, names):
+    folder = root / "Jeu"
+    for n in names:
+        (folder / n).mkdir(parents=True)
+        (folder / n / "slot.sav").write_text(n)
+    (folder / "mapping.yaml").write_text(yaml.safe_dump(
+        {"name": "Jeu", "drives": {"drive-0": ""}, "backups": [{"name": n, "when": n} for n in names]}))
+
+
+def test_export_then_import_merges_without_overwriting(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    monkeypatch.setattr(saves.platform, "data_dir", lambda: data)
+    archive = tmp_path / "s.zip"
+    assert archive_mod.export(archive) == (0, 0) and not archive.exists()
+    root = saves.backup_dir()
+    _ludusavi_game(root, ["backup-1", "backup-2"])
+    retro = root / "retroarch/Rom@core/backup-20260101T000000000000Z.zip"
+    retro.parent.mkdir(parents=True)
+    retro.write_bytes(b"zip")
+    assert archive_mod.export(archive) == (2, 3)
+
+    data = tmp_path / "ailleurs"                                    # autre machine, vide
+    assert archive_mod.restore_archive(archive) == {"added": 3, "present": 0, "ignored": 0, "games": 2}
+    assert archive_mod.restore_archive(archive) == {"added": 0, "present": 3, "ignored": 0, "games": 0}
+
+    data = tmp_path / "troisieme"                                   # le jeu y a déjà une autre version
+    _ludusavi_game(saves.backup_dir(), ["backup-3"])
+    assert archive_mod.restore_archive(archive)["added"] == 3
+    merged = yaml.safe_load((saves.backup_dir() / "Jeu/mapping.yaml").read_text())
+    assert [b["name"] for b in merged["backups"]] == ["backup-1", "backup-2", "backup-3"]
+    assert (saves.backup_dir() / "Jeu/backup-3/slot.sav").read_text() == "backup-3"
+
+
+def test_import_refuses_foreign_or_escaping_archives(tmp_path, monkeypatch):
+    monkeypatch.setattr(saves.platform, "data_dir", lambda: tmp_path / "data")
+    for names in (["saves/Jeu/x"], [archive_mod.MARKER, "saves/../../dehors"]):
+        archive = tmp_path / "s.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            for n in names:
+                z.writestr(n, "x")
+        with pytest.raises(ValueError):
+            archive_mod.restore_archive(archive)
+    assert not (tmp_path / "data").exists() and not (tmp_path / "dehors").exists()

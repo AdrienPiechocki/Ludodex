@@ -5,10 +5,11 @@ import threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 import picker as P
 from core import saves as S
+from core import saves_archive as A
 from i18n import tr
 
 
@@ -50,6 +51,54 @@ class SavesMixin:
                 if result in ("new", "shrunk", "missing"):
                     self._saves_toast(f"{g['name']}: {S.message(result)}", sticky=result != "new")
         self._saves_job(lambda con: S.after_session(con, sid), done)
+
+    # ---------- archive .zip (réglages) ----------
+
+    def _on_saves_export(self, *_):
+        dlg = Gtk.FileDialog(title=tr("Export saves (.zip)"),
+                             initial_name=f"{tr('Saves').lower()}-{datetime.date.today().isoformat()}.zip")
+
+        def chosen(d, res):
+            try:
+                path = d.save_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+
+            def done(result, error):
+                if error:
+                    self._toast_settings(tr("Failed: {e}", e=error))
+                elif not result[1]:
+                    self._toast_settings(tr("No saves to export"))
+                else:
+                    self._toast_settings(tr("Exported {versions} version(s) from {games} game(s)",
+                                            games=result[0], versions=result[1]))
+            self._saves_job(lambda _con: A.export(path), done)
+        dlg.save(self, None, chosen)
+
+    def _on_saves_import(self, *_):
+        zips = Gtk.FileFilter(name="ZIP")
+        zips.add_pattern("*.zip")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(zips)
+        dlg = Gtk.FileDialog(title=tr("Import saves (.zip)"), filters=filters)
+
+        def chosen(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+            except GLib.Error:
+                return                                   # annulé
+
+            def done(r, error):
+                if error:
+                    return self._toast_settings(tr("Failed: {e}", e=error))
+                msg = tr("Imported {added} version(s) for {games} game(s)", added=r["added"], games=r["games"])
+                if r["present"]:
+                    msg += ", " + tr("{n} already present", n=r["present"])
+                if r["ignored"]:
+                    msg += ", " + tr("{n} ignored", n=r["ignored"])
+                self._toast_settings(msg)
+            self._saves_job(lambda _con: A.restore_archive(path), done)
+        dlg.open(self, None, chosen)
 
     def _saves_group(self, gid):
         """Groupe « Sauvegardes » de la fiche ; None sans moyen de copier celles de ce jeu."""

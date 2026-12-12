@@ -1110,5 +1110,17 @@
   "back up and restore game saves (Ludusavi, or RetroArch files)": "sauvegarder et restaurer les parties (Ludusavi, ou fichiers RetroArch)",
   "Backup failed: {e}": "La copie a échoué : {e}",
   "version to restore (see list)": "version à restaurer (voir list)",
-  "usage: saves restore <game> <version>": "usage : saves restore <jeu> <version>"
+  "usage: saves restore <game> <version>": "usage : saves restore <jeu> <version>",
+  "Versions kept per game": "Versions gardées par jeu",
+  "Older ones are removed at the game's next backup": "Les plus anciennes sont retirées à la prochaine copie du jeu",
+  "All saved versions (.zip)": "Toutes les versions gardées (.zip)",
+  "Importing adds versions, nothing is overwritten": "L'import ajoute des versions, rien n'est écrasé",
+  "Import": "Importer",
+  "Export saves (.zip)": "Exporter les sauvegardes (.zip)",
+  "Import saves (.zip)": "Importer des sauvegardes (.zip)",
+  "No saves to export": "Aucune sauvegarde à exporter",
+  "Exported {versions} version(s) from {games} game(s)": "{versions} version(s) de {games} jeu(x) exportée(s)",
+  "Imported {added} version(s) for {games} game(s)": "{added} version(s) importée(s) pour {games} jeu(x)",
+  "{n} ignored": "{n} écartée(s)",
+  "game name (export, import: .zip file)": "nom du jeu (export, import : fichier .zip)"
 }

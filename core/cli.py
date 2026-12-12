@@ -17,7 +17,7 @@ from .importers import import_all, add_custom
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
 from . import authoring, logger_scaffold, community, export as retro_export, hltb, livesplit, speedrun, speedrun_com, splits_repo
-from . import saves
+from . import saves, saves_archive
 from . import rules as tracker_rules, tracker
 from .tracker import (tracked_games, tracker_paths, set_tracker, clear_tracker, scan, reset,
                       show_hidden)
@@ -78,6 +78,18 @@ def _logger(args):
 
 def _saves(con, args):
     """`saves …` : versions des sauvegardes d'un jeu (Ludusavi)."""
+    if args.action in ("export", "import"):
+        try:
+            if args.action == "export":
+                games, n = saves_archive.export(args.game)
+                print(tr("Exported {versions} version(s) from {games} game(s)", games=games, versions=n) if n
+                      else tr("No saves to export"))
+            else:
+                r = saves_archive.restore_archive(args.game)
+                print(tr("Imported {added} version(s) for {games} game(s)", added=r["added"], games=r["games"]))
+        except (ValueError, OSError) as e:
+            raise SystemExit(tr("Failed: {e}", e=e))
+        return
     g = find(con, args.game)
     try:
         if args.action == "backup":
@@ -347,8 +359,8 @@ def main():
     sr.add_argument("--category", help=tr("category name (default: the current one)"))
     sr.add_argument("--period", choices=["day", "week", "month"], default="week")
     sv = sub.add_parser("saves", help=tr("back up and restore game saves (Ludusavi, or RetroArch files)"))
-    sv.add_argument("action", choices=["backup", "list", "restore"])
-    sv.add_argument("game", help=tr("game name"))
+    sv.add_argument("action", choices=["backup", "list", "restore", "export", "import"])
+    sv.add_argument("game", help=tr("game name (export, import: .zip file)"))
     sv.add_argument("version", nargs="?", help=tr("version to restore (see list)"))
     hl = sub.add_parser("hltb")  # durées HowLongToBeat (jamais récupérées sans cette commande ou le bouton des réglages)
     hl.add_argument("action", choices=["fetch", "show", "link", "set"])

@@ -120,12 +120,24 @@ class SettingsMixin:
 
         saves_group = Adw.PreferencesGroup(title=tr("Saves"))
         sw = Adw.SwitchRow(title=tr("Back up saves after each session"),
-                           subtitle=tr("Needs Ludusavi, except for RetroArch games") if S.command() is None
-                           else tr("{n} versions kept per game", n=S.KEEP),
+                           subtitle=tr("Needs Ludusavi, except for RetroArch games") if S.command() is None else "",
                            active=S.auto_enabled(self.con))
         sw.connect("notify::active",
                    lambda r, _p: P.set_setting(self.con, "saves_auto", "1" if r.get_active() else "0"))
         saves_group.add(sw)
+        kept = Adw.SpinRow.new_with_range(S.KEEP_MIN, S.KEEP_MAX, 1)
+        kept.set_title(tr("Versions kept per game"))
+        kept.set_subtitle(tr("Older ones are removed at the game's next backup"))
+        kept.set_value(S.kept_limit(self.con))
+        kept.connect("notify::value", lambda r, _p: P.set_setting(self.con, "saves_keep", str(int(r.get_value()))))
+        saves_group.add(kept)
+        archive = Adw.ActionRow(title=tr("All saved versions (.zip)"),
+                                subtitle=tr("Importing adds versions, nothing is overwritten"))
+        for label, action in ((tr("Export"), self._on_saves_export), (tr("Import"), self._on_saves_import)):
+            btn = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+            btn.connect("clicked", action)
+            archive.add_suffix(btn)
+        saves_group.add(archive)
         page.add(saves_group)
 
         self._auto_group = auto_group = Adw.PreferencesGroup(title=tr("Collections"))
