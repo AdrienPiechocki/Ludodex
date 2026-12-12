@@ -1,0 +1,137 @@
+"""saves.py — sauvegardes de parties : groupe de la fiche du jeu et copie en fin de session."""
+import datetime
+import threading
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk
+
+import picker as P
+from core import saves as S
+from i18n import tr
+
+
+def _size_text(n):
+    return GLib.format_size(n)
+
+
+class SavesMixin:
+
+    def _saves_toast(self, text, sticky=False):
+        toast = Adw.Toast.new(GLib.markup_escape_text(text))
+        if sticky:
+            toast.set_timeout(0)    # une sauvegarde en danger ne doit pas passer inaperçue
+        self.toasts.add_toast(toast)
+        return False
+
+    def _saves_job(self, work, done):
+        """`work(con)` hors du fil principal, puis `done(résultat, erreur)` sur celui-ci. Le fil n'est pas
+        « daemon » : fermer Ludodex laisse finir la copie en cours."""
+        def run():
+            result = error = None
+            try:
+                con = P.db()
+                try:
+                    result = work(con)
+                finally:
+                    con.close()
+            except Exception as e:
+                error = str(e)
+            GLib.idle_add(lambda: done(result, error) and False)
+        threading.Thread(target=run, daemon=False).start()
+
+    def _backup_after_session(self, sid):
+        def done(res, error):
+            if error:
+                self._saves_toast(error)
+            elif res:
+                g, result = res
+                if result in ("new", "shrunk", "missing"):
+                    self._saves_toast(f"{g['name']}: {S.message(result)}", sticky=result != "new")
+        self._saves_job(lambda con: S.after_session(con, sid), done)
+
+    def _saves_group(self, gid):
+        """Groupe « Sauvegardes » de la fiche ; None sans Ludusavi."""
+        if S.command() is None:
+            return None
+        group = Adw.PreferencesGroup(title=tr("Saves"), margin_top=6)
+        now_row = Adw.ActionRow(title=tr("Back up now"), subtitle_lines=3)
+        now_btn = Gtk.Button(icon_name="document-save-symbolic", valign=Gtk.Align.CENTER,
+                             css_classes=["flat"], tooltip_text=tr("Back up now"))
+        now_row.add_suffix(now_btn)
+        group.add(now_row)
+        listing = Adw.ExpanderRow(title=tr("Versions"), subtitle=tr("Loading…"))
+        group.add(listing)
+        name = Adw.EntryRow(title=tr("Name in Ludusavi (empty: automatic)"),
+                            text=S.custom_name(self.con, gid), show_apply_button=True)
+        group.add(name)
+        rows = []
+
+        def game(con):
+            return con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+
+        def fill(res, error):
+            for row in rows:
+                listing.remove(row)
+            rows.clear()
+            if error:
+                listing.set_subtitle(GLib.markup_escape_text(error))
+                return
+            known, versions = res
+            listing.set_subtitle(tr("Unknown to Ludusavi") if not known
+                                 else tr("{n} version(s)", n=len(versions)))
+            for v in versions:
+                when = datetime.datetime.fromtimestamp(v["when"]).strftime("%Y-%m-%d %H:%M")
+                row = Adw.ActionRow(title=when, subtitle=_size_text(v["size"]))
+                btn = Gtk.Button(label=tr("Restore"), valign=Gtk.Align.CENTER, css_classes=["flat"])
+                btn.connect("clicked", confirm, v["id"], when)
+                row.add_suffix(btn)
+                listing.add_row(row)
+                rows.append(row)
+
+        def load():
+            def work(con):
+                g = game(con)
+                return S.game_name(con, g) is not None, S.versions(con, g)
+            self._saves_job(work, fill)
+
+        def on_backup(_b):
+            now_btn.set_sensitive(False)
+            now_row.set_subtitle(tr("Backing up…"))
+
+            def done(result, error):
+                now_btn.set_sensitive(True)
+                now_row.set_subtitle(GLib.markup_escape_text(error or S.message(result)))
+                load()
+            self._saves_job(lambda con: S.backup(con, game(con)), done)
+
+        def confirm(btn, version, when):
+            dlg = Adw.AlertDialog(heading=tr("Restore the save of {when}?", when=when),
+                                  body=tr("The current save is backed up first. "
+                                          "Files created since that version are left in place."))
+            dlg.add_response("cancel", tr("Cancel"))
+            dlg.add_response("restore", tr("Restore"))
+            dlg.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)
+            dlg.set_default_response("cancel")
+            dlg.set_close_response("cancel")
+
+            def on_resp(_d, resp):
+                if resp != "restore":
+                    return
+
+                def done(_r, error):
+                    self._saves_toast(error or tr("Save restored"))
+                    load()
+                self._saves_job(lambda con: S.restore(con, game(con), version), done)
+            dlg.connect("response", on_resp)
+            dlg.present(btn)
+
+        def on_name(row):
+            S.set_custom_name(self.con, gid, row.get_text())
+            load()
+
+        now_btn.connect("clicked", on_backup)
+        name.connect("apply", on_name)
+        load()
+        return group

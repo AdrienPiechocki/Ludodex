@@ -69,6 +69,17 @@ Launch the picked game directly, or launch from the library.
 - **Steam on/off**: the same *Use Steam achievements* switch hides Steam achievements everywhere, makes Steam-only games leave the game list and stops every API call — while YAML-tracked achievements and RetroAchievements keep working as usual;
 - **secret achievements** are masked by default (name, description and icon replaced by a generic label until unlocked); the flag comes from the log (YAML) or from Steam's own `hidden` field, so a secret Steam achievement is masked too, and reveals itself as soon as it is earned. The global setting *Reveal hidden achievements* (Settings → Achievements) reveals them everywhere, including in `ludodex tracker status`. The search bar can **not** find a masked achievement by its real name or description — otherwise typing a guess and seeing a row appear would give the spoiler away.
 
+### Saves
+Versions of your game saves, through [Ludusavi](https://github.com/mtkennerly/ludusavi) (optional: install it from your distribution or Flathub).
+- a copy **after each session** of a game launched from Ludodex (switch in Settings), or on demand with **Back up now** on the game page; an unchanged save adds no version;
+- **10 versions** per game, in `~/.local/share/ludodex/saves`, listed on the game page with date and size;
+- **restore** backs up the current save first, and is refused while the game is running; files created since the restored version are left in place;
+- a **warning** when the save disappears or shrinks to less than half its previous size;
+- a game Ludusavi doesn't find can be named by hand (**Name in Ludusavi**), including a custom game added in Ludusavi itself. RetroArch games are not looked up automatically;
+- command line: `picker.py saves backup|list|restore <game> [version]`.
+
+Ludusavi downloads its list of games from the network (at first use, then checks for updates). A game launched outside Ludodex, or still running when Ludodex is closed, is not backed up automatically.
+
 ### Speedrun
 - **Categories and splits** per game (Any%, 100%…), edited on the Speedrun page; the game's page in the library links to it.
 - **Timer in the overlay** (*Speedrun* widget): splits with the difference to your personal best (green ahead, red behind, gold for a best segment), pause, undo, skip, reset. Buttons when the overlay is open, global shortcuts *Shift+F9* (start / split), *Shift+F8* (pause) and *Shift+F10* (reset) — change them in Settings → Overlay → Overlay shortcuts — or `ludodex-overlay --split | --run-pause | --run-reset | --run-undo | --run-skip` bound to compositor keys.
@@ -192,6 +203,7 @@ python3 picker.py <command> [options]
 | `hltb` | HowLongToBeat durations (optional, explicit): `fetch` (`-n`, `--retry`), `show`, `set <game> --main/--extra/--complete <h>`, `link <game> <id>` |
 | `igdb` | IGDB cover fallback (optional): `login <client_id> <client_secret>`, `status`, `test`, `clear` |
 | `repo` | Community achievements: `list`, `search`, `info`, `install <id> [--game <game> --log <file>] [--mod]`, `installed`, `update`, `uninstall`, `validate <file.yaml>`; `LUDODEX_REPO` overrides the source |
+| `saves` | Game saves (needs Ludusavi): `backup`, `list`, `restore <game> <version>` |
 | `ra` | RetroAchievements: `login <user> <api_key>`, `status`, `sync`, `show <game>`, `link <game> --game <id>` |
 
 Examples:

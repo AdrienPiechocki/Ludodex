@@ -17,6 +17,7 @@ from .importers import import_all, add_custom
 from .pick import excluded_tags, pick, STATUS_WEIGHT
 from .sources import source_cond
 from . import authoring, logger_scaffold, community, export as retro_export, hltb, livesplit, speedrun, speedrun_com, splits_repo
+from . import saves
 from . import rules as tracker_rules, tracker
 from .tracker import (tracked_games, tracker_paths, set_tracker, clear_tracker, scan, reset,
                       show_hidden)
@@ -73,6 +74,25 @@ def _logger(args):
     except (S.ScaffoldError, OSError) as e:
         raise SystemExit(f"! {e}")
     print(tr("Now call each generated function where the event happens in the game: see README.md"))
+
+
+def _saves(con, args):
+    """`saves …` : versions des sauvegardes d'un jeu (Ludusavi)."""
+    g = find(con, args.game)
+    try:
+        if args.action == "backup":
+            print(saves.message(saves.backup(con, g)))
+        elif args.action == "list":
+            for v in saves.versions(con, g):
+                when = datetime.datetime.fromtimestamp(v["when"]).strftime("%Y-%m-%d %H:%M")
+                print(f"{v['id']}  {when}  {v['size'] / 1e6:.1f} MB")
+        else:
+            if not args.version:
+                raise SystemExit(tr("usage: saves restore <game> <version>"))
+            saves.restore(con, g, args.version)
+            print(tr("Save restored"))
+    except saves.SaveError as e:
+        raise SystemExit(str(e))
 
 
 def _speedrun(con, args):
@@ -326,6 +346,10 @@ def main():
     sr.add_argument("file", nargs="?", help=tr("LiveSplit file (.lss)"))
     sr.add_argument("--category", help=tr("category name (default: the current one)"))
     sr.add_argument("--period", choices=["day", "week", "month"], default="week")
+    sv = sub.add_parser("saves", help=tr("back up and restore game saves (needs Ludusavi)"))
+    sv.add_argument("action", choices=["backup", "list", "restore"])
+    sv.add_argument("game", help=tr("game name"))
+    sv.add_argument("version", nargs="?", help=tr("version to restore (see list)"))
     hl = sub.add_parser("hltb")  # durées HowLongToBeat (jamais récupérées sans cette commande ou le bouton des réglages)
     hl.add_argument("action", choices=["fetch", "show", "link", "set"])
     hl.add_argument("name", nargs="?", help=tr("game name"))
@@ -464,6 +488,8 @@ def main():
         for path in retro_export.export(con, args.kind, args.format, out, now=now, game=args.game,
                                         inline=args.inline, theme=args.theme):
             print(path)
+    elif args.cmd == "saves":
+        _saves(con, args)
     elif args.cmd == "speedrun":
         _speedrun(con, args)
     elif args.cmd == "logger":

@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""saves.py — versions des sauvegardes de parties, par Ludusavi (dépendance optionnelle).
+
+Ludusavi sait où chaque jeu range ses sauvegardes ; Ludodex ne fait que l'appeler. Les copies vont dans
+`<données de Ludodex>/saves` (à part des sauvegardes que Ludusavi ferait de lui-même), `KEEP` versions par jeu.
+La configuration de Ludusavi (dossiers des lanceurs, jeux ajoutés à la main) reste celle de l'utilisateur.
+"""
+import datetime, json, subprocess, threading
+
+from i18n import tr
+
+from . import launch, platform
+from .db import get_setting, set_setting
+from .gog import gog_product_id
+
+KEEP = 10
+FLATPAK_APP = "com.github.mtkennerly.ludusavi"
+TIMEOUT_SEC = 600          # premier appel : téléchargement de la liste des jeux ; grosses sauvegardes
+SHRINK_RATIO = 0.5         # sous la moitié de la taille précédente : on prévient
+
+_lock = threading.Lock()   # une seule copie ou restauration à la fois
+
+
+class SaveError(Exception):
+    pass
+
+
+def backup_dir():
+    return platform.data_dir() / "saves"
+
+
+def command():
+    """La commande Ludusavi de l'hôte (native, sinon Flatpak) ; None si elle n'est pas installée."""
+    if launch.which_bin("ludusavi"):
+        return ["ludusavi"]
+    if launch.which_bin("flatpak"):
+        try:
+            if subprocess.run(platform.host_argv(["flatpak", "info", FLATPAK_APP]), stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=15).returncode == 0:
+                return ["flatpak", "run", FLATPAK_APP]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return None
+
+
+def _run(args):
+    """Appelle Ludusavi et rend `(code, réponse JSON)`. L'entrée standard est fermée : sans nom de jeu,
+    Ludusavi les y attend et ne rendrait jamais la main."""
+    cmd = command()
+    if cmd is None:
+        raise SaveError(tr("Ludusavi is not installed"))
+    try:
+        r = subprocess.run(platform.host_argv([*cmd, "--try-manifest-update", *args]), stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=TIMEOUT_SEC)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise SaveError(tr("Ludusavi failed: {e}", e=e)) from e
+    try:
+        return r.returncode, json.loads(r.stdout)
+    except ValueError:
+        err = r.stderr.decode("utf-8", "replace").strip()[-300:]
+        raise SaveError(tr("Ludusavi failed: {e}", e=err or r.returncode)) from None
+
+
+# ---------- nom du jeu ----------
+
+def custom_name(con, gid):
+    return get_setting(con, f"saves_name_{gid}")
+
+
+def set_custom_name(con, gid, name):
+    set_setting(con, f"saves_name_{gid}", name.strip())
+
+
+def game_name(con, g):
+    """Nom du jeu chez Ludusavi : celui saisi à la main, sinon cherché par identifiant de boutique puis par
+    titre. None si Ludusavi ne le connaît pas (les jeux RetroArch ne sont pas cherchés : un titre de ROM
+    désignerait le jeu PC du même nom)."""
+    name = custom_name(con, g["id"])
+    if name:
+        return name
+    if g["source"] == "retroarch":
+        return None
+    args = ["find", "--api", "--normalized"]
+    if g["source"] == "steam" and str(g["ext_id"]).isdigit():
+        args += ["--steam-id", str(g["ext_id"])]
+    elif gog_product_id(g):
+        args += ["--gog-id", gog_product_id(g)]
+    code, data = _run([*args, "--", g["name"]])
+    games = data.get("games") or {}
+    return next(iter(games), None) if code == 0 else None
+
+
+# ---------- versions ----------
+
+def _size(path):
+    try:
+        if path.is_dir():
+            return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _versions(name):
+    code, data = _run(["backups", "--api", "--path", str(backup_dir()), "--", name])
+    if code != 0:
+        return []
+    entry = (data.get("games") or {}).get(name) or {}
+    folder = entry.get("backupPath", "")
+    out = []
+    for b in entry.get("backups", []):
+        # Ludusavi écrit des nanosecondes : seules les secondes servent
+        when = datetime.datetime.strptime(b["when"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+        size = _size(platform.clean_path(folder) / b["name"]) if folder else 0
+        out.append({"id": b["name"], "when": int(when.timestamp()), "size": size})
+    return sorted(out, key=lambda v: v["when"], reverse=True)
+
+
+def versions(con, g):
+    """Versions gardées, la plus récente d'abord : [{id, when (epoch), size (octets)}]."""
+    name = game_name(con, g)
+    return _versions(name) if name else []
+
+
+def _backup(con, g, name, keep):
+    code, data = _run(["backup", "--api", "--force", "--no-cloud-sync", "--path", str(backup_dir()),
+                       "--full-limit", str(keep), "--differential-limit", "0", "--", name])
+    errors = data.get("errors") or {}
+    if errors.get("unknownGames"):
+        return "unknown"
+    if code != 0 or errors:
+        raise SaveError(tr("Ludusavi failed: {e}", e=", ".join(errors) or code))
+    overall = data.get("overall") or {}
+    if not overall.get("totalGames"):          # aucun fichier trouvé
+        return "missing" if _versions(name) else "none"
+    size = overall.get("totalBytes", 0)
+    before = int(get_setting(con, f"saves_size_{g['id']}") or 0)
+    set_setting(con, f"saves_size_{g['id']}", str(size))
+    if size < before * SHRINK_RATIO:
+        return "shrunk"
+    changed = overall.get("changedGames") or {}
+    return "new" if changed.get("new") or changed.get("different") else "same"
+
+
+def backup(con, g):
+    """Copie les sauvegardes du jeu. Rend « new » (nouvelle version), « same » (rien n'a changé), « shrunk »
+    (copiées, mais bien plus petites qu'avant), « missing » (disparues, les versions restent), « none »
+    (aucune trouvée) ou « unknown » (jeu inconnu de Ludusavi)."""
+    with _lock:
+        name = game_name(con, g)
+        return _backup(con, g, name, KEEP) if name else "unknown"
+
+
+def is_running(con, g):
+    """Une session ouverte, ou un processus du dossier du jeu."""
+    if con.execute("SELECT 1 FROM sessions WHERE game_id=? AND ended=0", (g["id"],)).fetchone():
+        return True
+    try:
+        motifs = launch.motifs_jeu(g)
+    except (OSError, ValueError):
+        return False
+    return bool(motifs and launch._pids_sous(motifs))
+
+
+def restore(con, g, version):
+    """Remet la version `version` en place, après avoir copié l'état actuel. Les fichiers créés depuis
+    cette version restent sur le disque."""
+    if is_running(con, g):
+        raise SaveError(tr("The game is running (or its session is still open): close it first"))
+    with _lock:
+        name = game_name(con, g)
+        kept = _versions(name) if name else []
+        if version not in [v["id"] for v in kept]:
+            raise SaveError(tr("This version no longer exists"))
+        # une place de plus : la copie de sécurité ne doit pas chasser la version qu'on restaure
+        if _backup(con, g, name, min(max(KEEP, len(kept)) + 1, 255)) == "unknown":
+            raise SaveError(tr("Unknown to Ludusavi"))
+        code, data = _run(["restore", "--api", "--force", "--no-cloud-sync", "--path", str(backup_dir()),
+                           "--backup", version, "--", name])
+        overall = data.get("overall") or {}
+        if code != 0 or data.get("errors") or not overall.get("totalGames"):
+            raise SaveError(tr("Restore failed"))
+        set_setting(con, f"saves_size_{g['id']}", str(overall.get("totalBytes", 0)))
+
+
+# ---------- fin de session ----------
+
+def auto_enabled(con):
+    return get_setting(con, "saves_auto") != "0"
+
+
+def after_session(con, sid):
+    """Copie à la fin d'une session. Rend `(jeu, résultat)`, ou None si rien n'était à faire."""
+    g = con.execute("SELECT g.* FROM games g JOIN sessions s ON s.game_id=g.id WHERE s.id=?", (sid,)).fetchone()
+    if not g or not auto_enabled(con) or command() is None:
+        return None
+    return g, backup(con, g)
+
+
+def message(result):
+    """Le résultat d'une copie, en une phrase."""
+    return {"new": tr("Save backed up"),
+            "same": tr("Save unchanged since the last version"),
+            "shrunk": tr("Warning: the save is much smaller than before. Older versions are kept."),
+            "missing": tr("Warning: the save files have disappeared. Older versions are kept."),
+            "none": tr("No save files found"),
+            "unknown": tr("Unknown to Ludusavi")}[result]

@@ -19,12 +19,13 @@ from .wishlist import WishlistMixin
 from .speedrun import ICON as SPEEDRUN_ICON, SpeedrunMixin
 from .settingsui import SettingsMixin
 from .libshare import LibShareMixin
+from .saves import SavesMixin
 
 MODULES = ("pick", "retro", "notes", "achievements", "speedrun", "wishlist")  # ordre CANONIQUE de la barre de navigation
 
 
 class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin, WishlistMixin, SpeedrunMixin,
-          SettingsMixin, LibShareMixin,
+          SettingsMixin, LibShareMixin, SavesMixin,
           Adw.ApplicationWindow):
 
     def __init__(self, app, do_import=True):
@@ -160,6 +161,7 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
         def cloture():
             P.close_session(self.con, sid)
             self._maj_session_bar()  # « Jeu en cours » disparaît avec la session
+            self._backup_after_session(sid)
             return False
         GLib.idle_add(cloture)
 

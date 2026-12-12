@@ -1625,7 +1625,8 @@ class LibraryMixin:
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                       margin_top=6, margin_bottom=24, margin_start=18, margin_end=18)
-        for w in (cover, title, subtitle, play, edit, actions, hl_group, col_group):
+        sv_group = self._saves_group(gid)
+        for w in (cover, title, subtitle, play, edit, actions, hl_group, sv_group, col_group):
             if w is not None:
                 box.append(w)
         body = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=480, child=box), vexpand=True,
@@ -1719,6 +1720,7 @@ class LibraryMixin:
         la sortie du jeu si elle était observable (jeu web chez itch, par ex.)."""
         if self.session_sid is not None:
             P.close_session(self.con, self.session_sid)
+            self._backup_after_session(self.session_sid)
         self._maj_session_bar()
         self.toasts.add_toast(Adw.Toast.new(tr("Session ended")))
 

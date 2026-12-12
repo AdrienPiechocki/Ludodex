@@ -9,6 +9,7 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 import picker as P
+from core import saves as S
 from core import hltb as H
 from core import live as LIVE
 from core.owner import MAX_LEN, owner, set_owner
@@ -116,6 +117,16 @@ class SettingsMixin:
             lib_group.add(sw)
             setattr(self, f"_{attr}_sw", sw)  # références pour les tests
         page.add(lib_group)
+
+        saves_group = Adw.PreferencesGroup(title=tr("Saves"))
+        sw = Adw.SwitchRow(title=tr("Back up saves after each session"),
+                           subtitle=tr("Needs Ludusavi") if S.command() is None
+                           else tr("{n} versions kept per game", n=S.KEEP),
+                           active=S.auto_enabled(self.con))
+        sw.connect("notify::active",
+                   lambda r, _p: P.set_setting(self.con, "saves_auto", "1" if r.get_active() else "0"))
+        saves_group.add(sw)
+        page.add(saves_group)
 
         self._auto_group = auto_group = Adw.PreferencesGroup(title=tr("Collections"))
         self._auto_rows = {}

@@ -11,7 +11,8 @@ _TABLES_DU_JEU = ("sessions", "collection_games", "game_notes", "game_notes_lega
                   "speedrun_categories", "speedrun_practice")
 # Réglages au nom suffixé de l'id du jeu (suivi YAML, RetroAchievements, succès absents).
 _REGLAGES_DU_JEU = ("tracker_yaml_", "tracker_log_", "ra_game_", "ra_title_", "gog_noach_", "steam_noach_",
-                    "speedrun_cat_", "finish_dismissed_")
+                    "speedrun_cat_", "finish_dismissed_",
+                    "saves_name_", "saves_size_")
 
 
 def delete_game(con, gid):
