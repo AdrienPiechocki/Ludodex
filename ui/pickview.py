@@ -179,9 +179,9 @@ class PickViewMixin:
         self.time_row = Adw.ComboRow(title=tr("Time available"),
                                  model=Gtk.StringList.new([tr("Any"), "15 min", "30 min", "1 h", "2 h"]))
         group.add(self.time_row)
-        # « Finir l'histoire en » : durée HLTB restante, au vu du temps déjà joué
+        # Temps pour finir : les jeux dont la durée HLTB restante est la plus proche du choix
         self.finish_row = Adw.ComboRow(
-            title=tr("Story finishable in"), subtitle=tr("Time left according to HowLongToBeat"),
+            title=tr("Time to finish the story"), subtitle=tr("Closest games, according to HowLongToBeat"),
             model=Gtk.StringList.new([tr("Any")] + [f"{m // 60} h" for m in FINIR_EN[1:]]))
         saved = P.get_setting(self.con, "pick_finish_in")
         self.finish_row.set_selected(next((i for i, m in enumerate(FINIR_EN) if str(m) == saved), 0))
@@ -492,7 +492,8 @@ class PickViewMixin:
                              chase, played))
                 for g in self.con.execute(sql)]
         pool = [(g, w) for g, w in pool if allowed is None or g["id"] in allowed]
-        return [(g, w) for g, w in pool if w > 0]
+        pool = [(g, w) for g, w in pool if w > 0]
+        return P.closest_duration(pool, finish_in, played) if finish_in else pool
 
     def _on_choose(self, *_):
         # UN SEUL bassin : l'option « prendre en compte les jeux non installés »

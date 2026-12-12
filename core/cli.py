@@ -268,7 +268,7 @@ def main():
     p.add_argument("-x", "--exclude", action="append",
                    help=tr("tag(s) to exclude from the draw (repeatable, or comma-separated)"))
     p.add_argument("-f", "--finish-in", type=float, metavar="HOURS",
-                   help=tr("only games whose main story (HowLongToBeat) can be finished in this many hours"))
+                   help=tr("only games whose remaining main story (HowLongToBeat) is closest to this many hours"))
     p.add_argument("--chase-achievements", action="store_true",
                    help=tr("only games with few achievements left to get (at least half done, or 3 or fewer left)"))
     lg_ = sub.add_parser("logger", help=tr("generate the skeleton of a logging mod for a game"))

@@ -612,12 +612,32 @@ def test_repo_indexes_are_up_to_date():
     assert community.build_index(ROOT / "achievements")[0] == __import__("json").loads((ROOT / "achievements" / "index.json").read_text())
 
 
+def _story(con, name, hours):
+    return con.execute("INSERT INTO games (source, ext_id, name, installed, hltb_main) "
+                       "VALUES ('custom', ?, ?, 1, ?)", (name, name, hours * 60)).lastrowid
+
+
+def _finish_in(con, hours):
+    from core import pick
+    con.commit()
+    return sorted(g["name"] for g, _w in pick.pick_pool(con, None, None, finish_in=hours * 60)[0])
+
+
+def test_finish_in_keeps_games_close_to_the_choice(con):
+    for name, hours in (("2h", 2), ("10h", 10), ("18h", 18), ("23h", 23), ("40h", 40), ("inconnu", 0)):
+        _story(con, name, hours)
+    assert _finish_in(con, 20) == ["18h", "23h"]
+
+
+def test_finish_in_falls_back_to_the_closest(con):
+    for name, hours in (("2h", 2), ("9h", 9), ("10h", 10), ("60h", 60)):
+        _story(con, name, hours)
+    assert _finish_in(con, 20) == ["10h", "9h"]
+
+
 def test_finish_in_counts_ludodex_sessions(con):
     """Jeu sans temps fourni par sa plateforme : les sessions Ludodex réduisent la durée HLTB restante."""
-    from core import pick
-    gid = con.execute("INSERT INTO games (source, ext_id, name, installed, hltb_main) "
-                      "VALUES ('custom', 'x', 'Long', 1, 600)").lastrowid
-    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 31000, 500)", (gid,))
-    con.commit()
-    installed, _owned = pick.pick_pool(con, None, None, finish_in=120)
-    assert gid in [g["id"] for g, _w in installed]
+    gid = _story(con, "entamé", 30)
+    _story(con, "neuf", 30)
+    con.execute("INSERT INTO sessions (game_id, started, ended, minutes) VALUES (?, 1000, 37000, 600)", (gid,))
+    assert _finish_in(con, 20) == ["entamé"]

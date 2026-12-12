@@ -58,11 +58,34 @@ def chase_map(con):
     return tracker.completions(con)
 
 
+FINISH_TOLERANCE = 0.2   # « 20 h » : de 16 à 24 h d'histoire restante
+
+
+def story_left(g, played=None):
+    """Minutes d'histoire restantes (HowLongToBeat moins le temps joué) ; 0 si inconnues ou dépassées.
+    `played` : {id: minutes jouées} (voir `stats.playtimes`), pour compter aussi les sessions Ludodex."""
+    main = g["hltb_main"]
+    done = g["playtime_min"] if played is None else played.get(g["id"], 0)
+    return max(0, main - done) if main else 0
+
+
+def closest_duration(pool, target, played=None):
+    """Du bassin [(jeu, poids)], les jeux dont l'histoire restante est proche de `target` minutes (à 20 % près).
+    S'il n'y en a aucun, ceux qui s'en approchent le plus."""
+    if not pool:
+        return pool
+    gaps = [abs(story_left(g, played) - target) for g, _ in pool]
+    tolerance = target * FINISH_TOLERANCE
+    limit = max(tolerance, min(gaps) + tolerance / 2)
+    return [p for p, gap in zip(pool, gaps) if gap <= limit]
+
+
 def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, exclude=None, finish_in=None,
            chase=None, played=None):
     """`chase` : {id: (obtenus, total)} (voir `chase_map`) ; fourni, ne garde que les jeux dont il manque peu de
     succès (`near_completion`), y compris ceux au statut « terminé », et favorise ceux qui en sont le plus proches.
-    `played` : {id: minutes jouées} (voir `stats.playtimes`), pour compter aussi les sessions Ludodex."""
+    `finish_in` : écarte les jeux sans histoire restante connue ; le choix des plus proches se fait ensuite sur
+    le bassin entier (`closest_duration`)."""
     if g["hidden"] or g["removed"] or (not g["installed"] and not include_not_installed):
         return 0
     w = STATUS_WEIGHT.get(g["status"], 0)
@@ -72,11 +95,8 @@ def weight(g, minutes, mood, now, mood_mode="any", include_not_installed=False, 
         return 0
     if minutes is not None and g["session_length"] > minutes:
         return 0
-    if finish_in is not None:  # « finissable en N min » : durée HLTB de l'histoire connue, reste ≤ N
-        main = g["hltb_main"]
-        done = g["playtime_min"] if played is None else played.get(g["id"], 0)
-        if not main or max(0, main - done) > finish_in:
-            return 0
+    if finish_in is not None and not story_left(g, played):
+        return 0
     bonus = 1.0
     if chase is not None:
         ratio = near_completion(*chase.get(g["id"], (0, 0)))
@@ -134,7 +154,7 @@ def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None
     """Bassin de jeux éligibles : (installés, possédés non installés).
     Exclut les plateformes d'import désactivées (données conservées)
     et tout jeu portant un tag de `exclude`. `finish_in` (minutes) ne garde que les jeux dont
-    l'histoire principale (HowLongToBeat) se termine en ce temps, au vu du temps déjà joué. `chase` : ne garde
+    l'histoire restante (HowLongToBeat) est la plus proche de ce temps. `chase` : ne garde
     que les jeux dont il manque peu de succès."""
     chase_data = chase_map(con) if chase else None
     played = playtimes(con) if finish_in is not None else None
@@ -155,7 +175,8 @@ def pick_pool(con, minutes, mood, collection=None, mood_mode="any", exclude=None
         pool = [(g, weight(g, minutes, mood, time.time(), mood_mode, include_not_installed, exclude, finish_in,
                            chase_data, played))
                 for g in con.execute(sql)]
-        return [(g, w) for g, w in pool if w > 0 and (allowed is None or g["id"] in allowed)]
+        pool = [(g, w) for g, w in pool if w > 0 and (allowed is None or g["id"] in allowed)]
+        return pool if finish_in is None else closest_duration(pool, finish_in, played)
 
     installed = build(False)
     owned = [(g, w) for g, w in build(True) if not g["installed"]]
