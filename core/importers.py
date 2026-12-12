@@ -149,9 +149,11 @@ def runtime_path_for(ext_id):
     `ext_id` est le JSON posé par `import_retroarch` : playlist, core, contenu."""
     try:
         ext = json.loads(ext_id or "")
-        base = pathlib.Path(ext["f"]).parent.parent   # <base>/playlists/<x>.lpl
-        content = ext["content"]
+        flat, content = ext["f"], ext["content"]      # `f` : 0 natif, 1 Flatpak
     except (ValueError, KeyError, TypeError):
+        return None
+    base = next((b for f, b in RETRO_DIRS if f == flat), None)
+    if base is None:
         return None
     paths = runtime_paths(base, content)
     return str(paths[0]) if paths else None
