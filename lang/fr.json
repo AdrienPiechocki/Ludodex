@@ -1125,9 +1125,9 @@
   "game name (export, import: .zip file)": "nom du jeu (export, import : fichier .zip)",
   "Folder not found: {path}": "Dossier introuvable : {path}",
   "This folder is too wide: choose the one that holds the saves only": "Ce dossier est trop large : choisissez celui qui ne contient que les sauvegardes",
-  "Save folder (empty: automatic)": "Dossier de sauvegarde (vide : automatique)",
+  "Save folder (empty: automatic)": "Dossier des sauvegardes (vide : automatique)",
   "Choose a folder…": "Choisir un dossier…",
-  "Save folder": "Dossier de sauvegarde",
+  "Save folder": "Dossier des sauvegardes",
   "restore: version (see list); folder: save folder": "restore : version (voir list) ; folder : dossier de sauvegarde",
   "automatic": "automatique"
 }

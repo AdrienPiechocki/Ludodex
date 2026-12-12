@@ -114,6 +114,7 @@ class SavesMixin:
         group.add(listing)
         name = Adw.EntryRow(title=tr("Name in Ludusavi (empty: automatic)"),
                             text=S.custom_name(self.con, gid), show_apply_button=True)
+        name.set_visible(False)          # montré par `fill`, seulement s'il sert
         if not retro:
             group.add(name)
         where = Adw.EntryRow(title=tr("Save folder (empty: automatic)"),
@@ -122,7 +123,6 @@ class SavesMixin:
                             css_classes=["flat"], tooltip_text=tr("Choose a folder…"))
         where.add_suffix(browse)
         group.add(where)
-        name.set_visible(not S.custom_dir(self.con, gid))
         rows = []
 
         def game(con):
@@ -136,6 +136,9 @@ class SavesMixin:
                 listing.set_subtitle(GLib.markup_escape_text(error))
                 return
             known, versions = res
+            # utile quand Ludusavi ne connaît pas le jeu ; gardé si un nom est saisi, pour pouvoir le retirer
+            name.set_visible(not S.custom_dir(self.con, gid)
+                             and (not known or bool(S.custom_name(self.con, gid))))
             listing.set_subtitle(tr("Unknown to Ludusavi") if not known
                                  else tr("{n} version(s)", n=len(versions)))
             for v in versions:
@@ -199,7 +202,7 @@ class SavesMixin:
                 return
             row.set_text(S.custom_dir(self.con, gid))
             now_row.set_subtitle("")
-            name.set_visible(not S.custom_dir(self.con, gid))
+            name.set_visible(False)
             load()
 
         def on_browse(_b):
