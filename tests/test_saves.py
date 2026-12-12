@@ -1,4 +1,6 @@
 """Sauvegardes de parties : la logique autour de Ludusavi (simulé ici)."""
+import json
+
 import pytest
 
 import picker as P
@@ -79,11 +81,9 @@ def test_restore_refused_while_a_session_is_open(env):
     assert not any(c[0] == "restore" for c in fake.calls)
 
 
-def test_unknown_game_and_retroarch_are_not_backed_up(env):
+def test_unknown_game_is_not_backed_up(env):
     con, g, fake = env
-    for source, name in (("custom", "Autre"), ("retroarch", "Jeu")):
-        row = dict(g, source=source, name=name)
-        assert saves.backup(con, row) == "unknown"
+    assert saves.backup(con, dict(g, name="Autre")) == "unknown"
     assert not any(c[0] == "backup" for c in fake.calls)
 
 
@@ -92,3 +92,35 @@ def test_custom_name_wins(env):
     saves.set_custom_name(con, g["id"], " Autre Nom ")
     assert saves.game_name(con, g) == "Autre Nom"
     assert not fake.calls
+
+
+def test_retroarch_saves_and_states(env, tmp_path, monkeypatch):
+    con, g, fake = env
+    base = tmp_path / "retroarch"
+    saves_dir, states = base / "saves/mGBA", base / "states/mGBA"
+    for d in (saves_dir, states, base / "cores"):
+        d.mkdir(parents=True)
+    (base / "retroarch.cfg").write_text(f'savefile_directory = "{base}/saves"\n'
+                                        f'savestate_directory = "{base}/states"\n'
+                                        'sort_savefiles_enable = "true"\n')
+    (base / "cores/mgba_libretro.info").write_text('corename = "mGBA"\n')
+    monkeypatch.setattr(saves.retro_saves.platform, "retro_dirs", lambda: [(0, base)])
+    monkeypatch.setattr(saves.platform, "data_dir", lambda: tmp_path / "data")
+    stem = "Jeu [!]-3.2"
+    ext = json.dumps({"f": 0, "core": "/x/mgba_libretro.so", "content": f"/roms/{stem}.gba"})
+    row = dict(g, source="retroarch", ext_id=ext)
+    assert saves.backup(con, row) == "none"
+    srm, state, auto = saves_dir / f"{stem}.srm", states / f"{stem}.state1", states / f"{stem}.state.auto"
+    other = saves_dir / f"{stem}.3.srm"                       # sauvegarde d'une autre ROM
+    srm.write_bytes(b"a" * 100), state.write_bytes(b"s"), other.write_bytes(b"autre")
+    assert saves.backup(con, row) == "new"
+    assert saves.backup(con, row) == "same"
+    first = saves.versions(con, row)[0]["id"]
+    srm.write_bytes(b"b" * 120), auto.write_bytes(b"auto"), other.write_bytes(b"neuf")
+    saves.restore(con, row, first)
+    assert srm.read_bytes() == b"a" * 100 and state.read_bytes() == b"s"
+    assert not auto.exists() and other.read_bytes() == b"neuf"
+    assert len(saves.versions(con, row)) == 2                 # la copie de sécurité
+    srm.unlink(), state.unlink()
+    assert saves.backup(con, row) == "missing"
+    assert not fake.calls                                     # Ludusavi n'intervient pas

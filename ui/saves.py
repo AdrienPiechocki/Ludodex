@@ -52,9 +52,11 @@ class SavesMixin:
         self._saves_job(lambda con: S.after_session(con, sid), done)
 
     def _saves_group(self, gid):
-        """Groupe « Sauvegardes » de la fiche ; None sans Ludusavi."""
-        if S.command() is None:
+        """Groupe « Sauvegardes » de la fiche ; None sans moyen de copier celles de ce jeu."""
+        current = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+        if not S.available(current):
             return None
+        retro = S.is_retro(current)
         group = Adw.PreferencesGroup(title=tr("Saves"), margin_top=6)
         now_row = Adw.ActionRow(title=tr("Back up now"), subtitle_lines=3)
         now_btn = Gtk.Button(icon_name="document-save-symbolic", valign=Gtk.Align.CENTER,
@@ -65,7 +67,8 @@ class SavesMixin:
         group.add(listing)
         name = Adw.EntryRow(title=tr("Name in Ludusavi (empty: automatic)"),
                             text=S.custom_name(self.con, gid), show_apply_button=True)
-        group.add(name)
+        if not retro:
+            group.add(name)
         rows = []
 
         def game(con):
@@ -93,7 +96,7 @@ class SavesMixin:
         def load():
             def work(con):
                 g = game(con)
-                return S.game_name(con, g) is not None, S.versions(con, g)
+                return retro or S.game_name(con, g) is not None, S.versions(con, g)
             self._saves_job(work, fill)
 
         def on_backup(_b):

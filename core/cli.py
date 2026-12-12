@@ -346,7 +346,7 @@ def main():
     sr.add_argument("file", nargs="?", help=tr("LiveSplit file (.lss)"))
     sr.add_argument("--category", help=tr("category name (default: the current one)"))
     sr.add_argument("--period", choices=["day", "week", "month"], default="week")
-    sv = sub.add_parser("saves", help=tr("back up and restore game saves (needs Ludusavi)"))
+    sv = sub.add_parser("saves", help=tr("back up and restore game saves (Ludusavi, or RetroArch files)"))
     sv.add_argument("action", choices=["backup", "list", "restore"])
     sv.add_argument("game", help=tr("game name"))
     sv.add_argument("version", nargs="?", help=tr("version to restore (see list)"))

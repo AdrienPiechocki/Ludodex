@@ -120,7 +120,7 @@ class SettingsMixin:
 
         saves_group = Adw.PreferencesGroup(title=tr("Saves"))
         sw = Adw.SwitchRow(title=tr("Back up saves after each session"),
-                           subtitle=tr("Needs Ludusavi") if S.command() is None
+                           subtitle=tr("Needs Ludusavi, except for RetroArch games") if S.command() is None
                            else tr("{n} versions kept per game", n=S.KEEP),
                            active=S.auto_enabled(self.con))
         sw.connect("notify::active",

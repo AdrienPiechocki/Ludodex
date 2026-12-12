@@ -1104,9 +1104,10 @@
   "The current save is backed up first. Files created since that version are left in place.": "La sauvegarde actuelle est d'abord copiée. Les fichiers créés depuis cette version restent en place.",
   "Save restored": "Sauvegarde restaurée",
   "Back up saves after each session": "Copier les sauvegardes après chaque session",
-  "Needs Ludusavi": "Nécessite Ludusavi",
+  "Needs Ludusavi, except for RetroArch games": "Nécessite Ludusavi, sauf pour les jeux RetroArch",
   "{n} versions kept per game": "{n} versions gardées par jeu",
-  "back up and restore game saves (needs Ludusavi)": "sauvegarder et restaurer les parties (nécessite Ludusavi)",
+  "back up and restore game saves (Ludusavi, or RetroArch files)": "sauvegarder et restaurer les parties (Ludusavi, ou fichiers RetroArch)",
+  "Backup failed: {e}": "La copie a échoué : {e}",
   "version to restore (see list)": "version à restaurer (voir list)",
   "usage: saves restore <game> <version>": "usage : saves restore <jeu> <version>"
 }
