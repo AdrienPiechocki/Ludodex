@@ -128,6 +128,13 @@ flatpak install --user ./ludodex.flatpak      # the GNOME runtime is fetched fro
 flatpak run io.github.AdrienPiechocki.Ludodex
 ```
 
+**Updates.** The bundle knows Ludodex's Flatpak repository (published on GitHub Pages), so new versions show up in `flatpak update` and in software managers: no need to download it again. The repository can also be added by hand: `flatpak remote-add --user ludodex https://adrienpiechocki.github.io/Ludodex/ludodex.flatpakrepo`. If you installed an older bundle, which had no repository, reinstall once (your data in `~/.local/share/ludodex` is kept):
+
+```sh
+flatpak uninstall io.github.AdrienPiechocki.Ludodex   # without --delete-data
+flatpak install --user ./ludodex.flatpak
+```
+
 The command line is bundled too: `flatpak run --command=ludodex-cli io.github.AdrienPiechocki.Ludodex <command>`
 (every `python3 picker.py <command>` below becomes that). Community achievements, covers,
 HowLongToBeat and exports all work from the package; nothing else needs installing.
@@ -162,7 +169,22 @@ flatpak-builder --force-clean --user --install --repo=build/repo build/flatpak i
 flatpak build-bundle build/repo build/ludodex.flatpak io.github.AdrienPiechocki.Ludodex
 ```
 
-`ludodex.flatpak` is attached to each GitHub release **automatically**: pushing a tag (`X.Y.Z` or `vX.Y.Z`) runs `.github/workflows/release.yml`, which builds the bundle and publishes it. To build it yourself (replace the last command's output path with `build/ludodex.flatpak`), install it with:
+#### Publishing releases
+
+Pushing a tag (`X.Y.Z` or `vX.Y.Z`) runs `.github/workflows/release.yml`, which builds the bundle, attaches it to the GitHub release and publishes the Flatpak repository on GitHub Pages (`tools/flatpak_publish.sh`). Set up once:
+
+1. **Signing key** (without passphrase; keep a backup, as installed copies only accept updates signed with it):
+
+   ```sh
+   gpg --batch --passphrase '' --quick-generate-key "Ludodex Flatpak" ed25519 sign never
+   gpg --armor --export-secret-keys "Ludodex Flatpak"
+   ```
+
+   Paste the whole output in **Settings → Secrets and variables → Actions → New repository secret**, named `FLATPAK_GPG_KEY`.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. **Settings → Environments → github-pages → Deployment branches and tags → Add rule**: a *tag* rule `*` (by default only the main branch may deploy, and releases run on tags).
+
+Without the secret, the release still gets an unsigned bundle, with no updates. To build the bundle yourself (replace the last command's output path with `build/ludodex.flatpak`), install it with:
 
 ```sh
 flatpak install --user ./ludodex.flatpak

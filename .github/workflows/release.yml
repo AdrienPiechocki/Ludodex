@@ -1,8 +1,12 @@
 name: Release
 
-# Pousser un tag (« 1.5.1 » ou « v1.5.1 ») construit ludodex.flatpak et l'attache à la release GitHub :
-# l'utilisateur n'a rien à cloner ni à compiler. « Run workflow » (manuel) produit seulement
-# l'artefact, pour tester le paquet sans publier.
+# Pousser un tag (« 1.5.1 » ou « v1.5.1 ») construit ludodex.flatpak, l'attache à la release GitHub et publie
+# le dépôt Flatpak sur GitHub Pages : les installations y trouvent les mises à jour. « Run workflow » (manuel)
+# produit seulement l'artefact, pour tester le paquet sans publier.
+#
+# Réglages à faire une fois (voir « Publishing releases » dans le README) : le secret FLATPAK_GPG_KEY, Pages
+# avec la source « GitHub Actions », et les tags autorisés dans l'environnement « github-pages ».
+# Sans le secret, la release sort comme avant : un .flatpak non signé, sans mises à jour.
 on:
   push:
     tags: ["v[0-9]*", "[0-9]*"]
@@ -10,10 +14,18 @@ on:
 
 permissions:
   contents: write   # attacher le fichier à la release
+  pages: write      # publier le dépôt Flatpak
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   flatpak:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.key.outputs.id != '' && startsWith(github.ref, 'refs/tags/') }}
     steps:
       - uses: actions/checkout@v4
       - name: Install flatpak-builder and the GNOME runtime
@@ -22,11 +34,33 @@ jobs:
           sudo apt-get install -y flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//51 org.gnome.Sdk//51
+      - name: Import the signing key
+        id: key
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          if [ -z "$FLATPAK_GPG_KEY" ]; then
+            echo "::warning::Secret FLATPAK_GPG_KEY missing: unsigned bundle, no update repository."
+            exit 0
+          fi
+          printf '%s\n' "$FLATPAK_GPG_KEY" | gpg --batch --import
+          id=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       - name: Build
         run: |
           flatpak-builder --force-clean --user --disable-rofiles-fuse \
             --repo=build/repo build/flatpak io.github.AdrienPiechocki.Ludodex.yml
-          flatpak build-bundle build/repo ludodex.flatpak io.github.AdrienPiechocki.Ludodex
+      - name: Bundle and update repository
+        env:
+          GPG_ID: ${{ steps.key.outputs.id }}
+        run: |
+          if [ -n "$GPG_ID" ]; then
+            owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+            tools/flatpak_publish.sh build/repo build/site ludodex.flatpak \
+              "https://$owner.github.io/${GITHUB_REPOSITORY#*/}" "$GPG_ID"
+          else
+            flatpak build-bundle build/repo ludodex.flatpak io.github.AdrienPiechocki.Ludodex
+          fi
       - name: Smoke test (the bundle installs and the CLI starts)
         run: |
           flatpak install --user -y --bundle ./ludodex.flatpak
@@ -35,8 +69,24 @@ jobs:
         with:
           name: ludodex.flatpak
           path: ludodex.flatpak
+      - name: Pack the update repository
+        if: steps.key.outputs.id != '' && startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
       - name: Attach to the GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" ludodex.flatpak --generate-notes || gh release upload "$GITHUB_REF_NAME" ludodex.flatpak --clobber
+
+  pages:
+    needs: flatpak
+    if: needs.flatpak.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
