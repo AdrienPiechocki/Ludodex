@@ -65,11 +65,15 @@ FINISH_LONG = 50 * 60    # à partir de ce choix : « 50 h et plus »
 
 
 def story_left(g, played=None):
-    """Minutes d'histoire restantes (HowLongToBeat moins le temps joué) ; 0 si inconnues ou dépassées.
+    """Minutes d'histoire restantes (HowLongToBeat moins le temps joué) ; 0 si la durée est inconnue. Durée
+    dépassée sans que le jeu soit terminé (autres personnages, exploration, mods) : le temps joué ne dit plus où
+    en est l'histoire, elle compte en entier.
     `played` : {id: minutes jouées} (voir `stats.playtimes`), pour compter aussi les sessions Ludodex."""
     main = g["hltb_main"]
     done = g["playtime_min"] if played is None else played.get(g["id"], 0)
-    return max(0, main - done) if main else 0
+    if not main:
+        return 0
+    return main - done if done < main else main
 
 
 def closest_duration(pool, target, played=None):

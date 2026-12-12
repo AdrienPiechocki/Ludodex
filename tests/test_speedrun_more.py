@@ -647,3 +647,10 @@ def test_finish_in_fifty_hours_and_more(con):
     for name, hours in (("45h", 45), ("55h", 55), ("200h", 200)):
         _story(con, name, hours)
     assert _finish_in(con, 50) == ["200h", "55h"]
+
+
+def test_finish_in_game_played_past_its_story_counts_in_full(con):
+    """679 h sur un jeu de 43 h toujours « en cours » : il reste proposé pour 40 h."""
+    gid = _story(con, "Morrowind", 43)
+    con.execute("UPDATE games SET playtime_min=?, status='en_cours' WHERE id=?", (679 * 60, gid))
+    assert _finish_in(con, 40) == ["Morrowind"]
