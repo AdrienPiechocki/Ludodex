@@ -201,7 +201,7 @@ def restore(con, g, version):
             try:
                 size = retro_saves.restore(backup_dir(), g, version)
             except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
-                raise SaveError(tr("Restore failed")) from e
+                raise SaveError(tr("Restore failed: {e}", e=e)) from e
             set_setting(con, f"saves_size_{g['id']}", str(size))
             return
         if _backup(con, g, name, keep) == "unknown":

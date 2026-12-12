@@ -5,7 +5,7 @@ RetroArch nomme ses fichiers d'après la ROM (`<rom>.srm`, `.rtc`, `.state1`…)
 `retroarch.cfg`, avec au besoin un sous-dossier par core. Une version est un `.zip` de ces fichiers, avec un
 `manifest.json` : `{files: [{kind: save|state, rel, sha1}]}`, `rel` relatif au dossier configuré.
 """
-import datetime, hashlib, json, os, pathlib, re, zipfile
+import datetime, hashlib, json, os, pathlib, re, subprocess, zipfile
 
 from . import platform
 from .notes_backup import safe_name
@@ -182,6 +182,36 @@ def backup(store, g, keep):
     return "new", size
 
 
+# Dans le Flatpak, le dossier de RetroArch est monté en LECTURE SEULE (voir le manifeste) : on écrit par l'hôte,
+# comme pour les playlists.
+_HOST_WRITE = ('mkdir -p -- "$(dirname -- "$1")" && cat > "$1.ludodex-part" && '
+               'mv -f -- "$1.ludodex-part" "$1"')
+
+
+def _host(argv, blob=None):
+    try:
+        r = subprocess.run(platform.host_argv(argv), input=blob, capture_output=True, timeout=60)
+    except subprocess.SubprocessError as e:
+        raise OSError(e) from e
+    if r.returncode != 0:
+        raise OSError(r.stderr.decode("utf-8", "replace").strip()[-300:] or f"code {r.returncode}")
+
+
+def _write(target, blob):
+    if platform.in_flatpak():
+        return _host(["sh", "-c", _HOST_WRITE, "sh", str(target)], blob)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(target.name + ".ludodex-part")
+    partial.write_bytes(blob)
+    os.replace(partial, target)
+
+
+def _remove(path):
+    if platform.in_flatpak():
+        return _host(["rm", "-f", "--", str(path)])
+    path.unlink()
+
+
 def restore(store, g, version):
     """Remet les fichiers de `version` ; rend le nombre d'octets écrits. Tout est lu et vérifié avant la
     première écriture. Un état automatique absent de la version est retiré : RetroArch le chargerait par-dessus
@@ -203,11 +233,7 @@ def restore(store, g, version):
     wanted = {(kind, rel) for kind, rel, _ in todo}
     for key, path in current_files(g).items():
         if key not in wanted and _AUTO.search(path.name):
-            path.unlink()
+            _remove(path)
     for kind, rel, blob in todo:
-        target = _root(cfg, base, content, kind) / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(target.name + ".ludodex-part")
-        partial.write_bytes(blob)
-        os.replace(partial, target)
+        _write(_root(cfg, base, content, kind) / rel, blob)
     return size

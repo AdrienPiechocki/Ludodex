@@ -124,3 +124,19 @@ def test_retroarch_saves_and_states(env, tmp_path, monkeypatch):
     srm.unlink(), state.unlink()
     assert saves.backup(con, row) == "missing"
     assert not fake.calls                                     # Ludusavi n'intervient pas
+
+
+def test_retroarch_writes_through_the_host_in_flatpak(tmp_path, monkeypatch):
+    """Le bac à sable voit RetroArch en lecture seule : l'écriture passe par une commande de l'hôte (jouée ici
+    sans `flatpak-spawn`)."""
+    retro = saves.retro_saves
+    monkeypatch.setattr(retro.platform, "in_flatpak", lambda: True)
+    monkeypatch.setattr(retro.platform, "host_argv", lambda argv: argv)
+    target = tmp_path / "saves/melonDS DS/Jeu [!] (En,Fr).srm"
+    retro._write(target, b"\x00\xffdata")
+    assert target.read_bytes() == b"\x00\xffdata" and list(target.parent.iterdir()) == [target]
+    retro._remove(target)
+    assert not target.exists()
+    (tmp_path / "fichier").write_text("")
+    with pytest.raises(OSError):
+        retro._write(tmp_path / "fichier/jeu.srm", b"x")   # l'échec de l'hôte remonte

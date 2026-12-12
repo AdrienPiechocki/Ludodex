@@ -1088,6 +1088,7 @@
   "This version no longer exists": "Cette version n'existe plus",
   "Unknown to Ludusavi": "Inconnu de Ludusavi",
   "Restore failed": "La restauration a échoué",
+  "Restore failed: {e}": "La restauration a échoué : {e}",
   "Save backed up": "Sauvegarde copiée",
   "Save unchanged since the last version": "Sauvegarde inchangée depuis la dernière version",
   "Warning: the save is much smaller than before. Older versions are kept.": "Attention : la sauvegarde est bien plus petite qu'avant. Les versions précédentes sont gardées.",

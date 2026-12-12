@@ -124,6 +124,8 @@ class SavesMixin:
                     return
 
                 def done(_r, error):
+                    # dans la fiche aussi : une notification passerait derrière elle
+                    now_row.set_subtitle(GLib.markup_escape_text(error or tr("Save restored")))
                     self._saves_toast(error or tr("Save restored"))
                     load()
                 self._saves_job(lambda con: S.restore(con, game(con), version), done)
