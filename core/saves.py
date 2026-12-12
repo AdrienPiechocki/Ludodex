@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""saves.py — versions des sauvegardes de parties : Ludusavi (dépendance optionnelle), ou `retro_saves`
-pour les jeux RetroArch.
+"""saves.py — versions des sauvegardes de parties : Ludusavi (dépendance optionnelle), ou `file_saves` pour
+les jeux RetroArch et ceux dont le dossier de sauvegarde est indiqué à la main.
 
 Ludusavi sait où chaque jeu range ses sauvegardes ; Ludodex ne fait que l'appeler. Les copies vont dans
 `<données de Ludodex>/saves` (à part des sauvegardes que Ludusavi ferait de lui-même), `kept_limit` versions
 par jeu.
 La configuration de Ludusavi (dossiers des lanceurs, jeux ajoutés à la main) reste celle de l'utilisateur.
 """
-import datetime, json, subprocess, threading, zipfile
+import datetime, json, pathlib, subprocess, threading, zipfile
 
 from i18n import tr
 
-from . import launch, platform, retro_saves
+from . import file_saves, launch, platform, retro_saves
 from .db import get_setting, set_setting
 from .gog import gog_product_id
 
@@ -64,13 +64,41 @@ def _run(args):
         raise SaveError(tr("Ludusavi failed: {e}", e=err or r.returncode)) from None
 
 
+def custom_dir(con, gid):
+    return get_setting(con, f"saves_dir_{gid}")
+
+
+def set_custom_dir(con, gid, path):
+    """Dossier de sauvegarde indiqué à la main ('' : automatique). Refuse le dossier personnel, ses parents et
+    tout dossier qui contient les copies de Ludodex."""
+    path = path.strip()
+    if path:
+        p = pathlib.Path(path).expanduser()
+        if not p.is_dir():
+            raise SaveError(tr("Folder not found: {path}", path=p))
+        real = p.resolve()
+        if pathlib.Path.home().resolve().is_relative_to(real) or backup_dir().resolve().is_relative_to(real):
+            raise SaveError(tr("This folder is too wide: choose the one that holds the saves only"))
+        path = str(p.absolute())
+    set_setting(con, f"saves_dir_{gid}", path)
+    set_setting(con, f"saves_size_{gid}", "0")     # une autre origine : les tailles ne se comparent pas
+
+
 def is_retro(g):
     return g["source"] == "retroarch"
 
 
-def available(g):
+def _source(con, g):
+    """La source de fichiers du jeu (`file_saves`), ou None : c'est alors l'affaire de Ludusavi."""
+    path = custom_dir(con, g["id"])
+    if path:
+        return file_saves.FolderSource(g, path)
+    return retro_saves.source(g) if is_retro(g) else None
+
+
+def available(con, g):
     """Vrai si les sauvegardes de CE jeu peuvent être copiées."""
-    return is_retro(g) or command() is not None
+    return bool(custom_dir(con, g["id"])) or is_retro(g) or command() is not None
 
 
 def kept_limit(con):
@@ -136,8 +164,11 @@ def _versions(name):
 
 def versions(con, g):
     """Versions gardées, la plus récente d'abord : [{id, when (epoch), size (octets)}]."""
-    if is_retro(g):
-        return retro_saves.versions(backup_dir(), g)
+    src = _source(con, g)
+    if src:
+        return file_saves.versions(backup_dir(), src)
+    if is_retro(g):                     # `ext_id` illisible
+        return []
     name = game_name(con, g)
     return _versions(name) if name else []
 
@@ -165,9 +196,9 @@ def _check_size(con, g, result, size):
     return "shrunk" if size < before * SHRINK_RATIO else result
 
 
-def _retro_backup(con, g, keep):
+def _file_backup(con, g, src, keep):
     try:
-        result, size = retro_saves.backup(backup_dir(), g, keep)
+        result, size = file_saves.backup(backup_dir(), src, keep)
     except OSError as e:
         raise SaveError(tr("Backup failed: {e}", e=e)) from e
     return _check_size(con, g, result, size) if result in ("new", "same") else result
@@ -178,9 +209,10 @@ def backup(con, g):
     (copiées, mais bien plus petites qu'avant), « missing » (disparues, les versions restent), « none »
     (aucune trouvée) ou « unknown » (jeu inconnu de Ludusavi)."""
     with _lock:
-        if is_retro(g):
-            return _retro_backup(con, g, kept_limit(con))
-        name = game_name(con, g)
+        src = _source(con, g)
+        if src:
+            return _file_backup(con, g, src, kept_limit(con))
+        name = None if is_retro(g) else game_name(con, g)
         return _backup(con, g, name, kept_limit(con)) if name else "unknown"
 
 
@@ -201,16 +233,17 @@ def restore(con, g, version):
     if is_running(con, g):
         raise SaveError(tr("The game is running (or its session is still open): close it first"))
     with _lock:
-        name = None if is_retro(g) else game_name(con, g)
-        kept = versions(con, g) if is_retro(g) else _versions(name) if name else []
+        src = _source(con, g)
+        name = None if src or is_retro(g) else game_name(con, g)
+        kept = file_saves.versions(backup_dir(), src) if src else _versions(name) if name else []
         if version not in [v["id"] for v in kept]:
             raise SaveError(tr("This version no longer exists"))
         # une place de plus : la copie de sécurité ne doit pas chasser la version qu'on restaure
         keep = min(max(kept_limit(con), len(kept)) + 1, 255)
-        if is_retro(g):
-            _retro_backup(con, g, keep)
+        if src:
+            _file_backup(con, g, src, keep)
             try:
-                size = retro_saves.restore(backup_dir(), g, version)
+                size = file_saves.restore(backup_dir(), src, version)
             except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
                 raise SaveError(tr("Restore failed: {e}", e=e)) from e
             set_setting(con, f"saves_size_{g['id']}", str(size))
@@ -234,7 +267,7 @@ def auto_enabled(con):
 def after_session(con, sid):
     """Copie à la fin d'une session. Rend `(jeu, résultat)`, ou None si rien n'était à faire."""
     g = con.execute("SELECT g.* FROM games g JOIN sessions s ON s.game_id=g.id WHERE s.id=?", (sid,)).fetchone()
-    if not g or not auto_enabled(con) or not available(g):
+    if not g or not auto_enabled(con) or not available(con, g):
         return None
     return g, backup(con, g)
 

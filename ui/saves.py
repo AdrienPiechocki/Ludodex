@@ -101,10 +101,8 @@ class SavesMixin:
         dlg.open(self, None, chosen)
 
     def _saves_group(self, gid):
-        """Groupe « Sauvegardes » de la fiche ; None sans moyen de copier celles de ce jeu."""
+        """Groupe « Sauvegardes » de la fiche."""
         current = self.con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
-        if not S.available(current):
-            return None
         retro = S.is_retro(current)
         group = Adw.PreferencesGroup(title=tr("Saves"), margin_top=6)
         now_row = Adw.ActionRow(title=tr("Back up now"), subtitle_lines=3)
@@ -118,6 +116,13 @@ class SavesMixin:
                             text=S.custom_name(self.con, gid), show_apply_button=True)
         if not retro:
             group.add(name)
+        where = Adw.EntryRow(title=tr("Save folder (empty: automatic)"),
+                             text=S.custom_dir(self.con, gid), show_apply_button=True)
+        browse = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER,
+                            css_classes=["flat"], tooltip_text=tr("Choose a folder…"))
+        where.add_suffix(browse)
+        group.add(where)
+        name.set_visible(not S.custom_dir(self.con, gid))
         rows = []
 
         def game(con):
@@ -145,7 +150,8 @@ class SavesMixin:
         def load():
             def work(con):
                 g = game(con)
-                return retro or S.game_name(con, g) is not None, S.versions(con, g)
+                by_files = retro or bool(S.custom_dir(con, gid))
+                return by_files or S.game_name(con, g) is not None, S.versions(con, g)
             self._saves_job(work, fill)
 
         def on_backup(_b):
@@ -185,6 +191,31 @@ class SavesMixin:
             S.set_custom_name(self.con, gid, row.get_text())
             load()
 
+        def on_folder(row):
+            try:
+                S.set_custom_dir(self.con, gid, row.get_text())
+            except S.SaveError as e:
+                now_row.set_subtitle(GLib.markup_escape_text(str(e)))
+                return
+            row.set_text(S.custom_dir(self.con, gid))
+            now_row.set_subtitle("")
+            name.set_visible(not S.custom_dir(self.con, gid))
+            load()
+
+        def on_browse(_b):
+            dlg = Gtk.FileDialog(title=tr("Save folder"))
+
+            def chosen(d, res):
+                try:
+                    path = d.select_folder_finish(res).get_path()
+                except GLib.Error:
+                    return                               # annulé
+                where.set_text(path)
+                on_folder(where)
+            dlg.select_folder(self, None, chosen)
+
+        where.connect("apply", on_folder)
+        browse.connect("clicked", on_browse)
         now_btn.connect("clicked", on_backup)
         name.connect("apply", on_name)
         load()

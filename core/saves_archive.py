@@ -2,7 +2,7 @@
 """saves_archive.py — export et import de toutes les versions de sauvegardes en un `.zip`.
 
 L'archive reprend le dossier `saves/` (voir `saves.backup_dir`) : `saves/<jeu>/mapping.yaml` et ses versions
-(Ludusavi), `saves/retroarch/<jeu>/backup-*.zip` (RetroArch). L'import AJOUTE les versions absentes ; il
+(Ludusavi), `saves/{retroarch,folders}/<jeu>/backup-*.zip` (copies de Ludodex). L'import AJOUTE les versions absentes ; il
 n'écrase ni ne supprime rien.
 """
 import json, pathlib, re, shutil, zipfile
@@ -12,7 +12,8 @@ import yaml
 from . import saves
 
 MARKER = "ludodex-saves.json"
-_RETRO = re.compile(r"backup-\d{8}T\d{12}Z\.zip")
+_VERSION = re.compile(r"backup-\d{8}T\d{12}Z\.zip")
+_FILES = ("retroarch", "folders")     # copies faites par Ludodex (`file_saves`)
 
 
 def export(path):
@@ -20,8 +21,8 @@ def export(path):
     root, path = saves.backup_dir(), pathlib.Path(path)
     with saves._lock:
         files, games, versions = [], 0, 0
-        for folder in sorted(root.glob("retroarch/*")):
-            kept = [f for f in sorted(folder.iterdir()) if _RETRO.fullmatch(f.name)]
+        for folder in sorted(f for kind in _FILES for f in root.glob(f"{kind}/*")):
+            kept = [f for f in sorted(folder.iterdir()) if _VERSION.fullmatch(f.name)]
             files += kept
             games, versions = games + bool(kept), versions + len(kept)
         for mapping in sorted(root.glob("*/mapping.yaml")):
@@ -86,10 +87,10 @@ def restore_archive(path):
             members = _members(z)
             # tous les mapping.yaml sont lus avant la première écriture : une archive abîmée ne laisse rien
             mappings = {key[0]: _mapping(z.read(info).decode("utf-8")) for key, info in members.items()
-                        if len(key) == 2 and key[1] == "mapping.yaml" and key[0] != "retroarch"}
+                        if len(key) == 2 and key[1] == "mapping.yaml" and key[0] not in _FILES}
             touched = set()
             for key, info in members.items():
-                if len(key) != 3 or key[0] != "retroarch" or not _RETRO.fullmatch(key[2]):
+                if len(key) != 3 or key[0] not in _FILES or not _VERSION.fullmatch(key[2]):
                     continue
                 target = root.joinpath(*key)
                 if target.exists():

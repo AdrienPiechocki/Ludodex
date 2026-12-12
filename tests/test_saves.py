@@ -1,5 +1,6 @@
 """Sauvegardes de parties : la logique autour de Ludusavi (simulé ici)."""
 import json
+import pathlib
 import zipfile
 
 import pytest
@@ -132,7 +133,7 @@ def test_retroarch_saves_and_states(env, tmp_path, monkeypatch):
 def test_retroarch_writes_through_the_host_in_flatpak(tmp_path, monkeypatch):
     """Le bac à sable voit RetroArch en lecture seule : l'écriture passe par une commande de l'hôte (jouée ici
     sans `flatpak-spawn`)."""
-    retro = saves.retro_saves
+    retro = saves.file_saves
     monkeypatch.setattr(retro.platform, "in_flatpak", lambda: True)
     monkeypatch.setattr(retro.platform, "host_argv", lambda argv: argv)
     target = tmp_path / "saves/melonDS DS/Jeu [!] (En,Fr).srm"
@@ -201,3 +202,28 @@ def test_import_refuses_foreign_or_escaping_archives(tmp_path, monkeypatch):
         with pytest.raises(ValueError):
             archive_mod.restore_archive(archive)
     assert not (tmp_path / "data").exists() and not (tmp_path / "dehors").exists()
+
+
+def test_custom_folder_replaces_ludusavi(env, tmp_path, monkeypatch):
+    con, g, fake = env
+    monkeypatch.setattr(saves.platform, "data_dir", lambda: tmp_path / "data")
+    folder = tmp_path / "openmw/saves"
+    (folder / "Héros").mkdir(parents=True)
+    save = folder / "Héros/Quicksave - 1.omwsave"
+    save.write_bytes(b"a" * 100)
+    for wide in (tmp_path, pathlib.Path.home(), tmp_path / "absent"):
+        with pytest.raises(saves.SaveError):                 # contient les copies, trop large ou introuvable
+            saves.set_custom_dir(con, g["id"], str(wide))
+    saves.set_custom_dir(con, g["id"], str(folder))
+    assert saves.backup(con, g) == "new" and saves.backup(con, g) == "same"
+    first = saves.versions(con, g)[0]["id"]
+    save.write_bytes(b"b" * 120)
+    (folder / "Héros/nouveau.omwsave").write_bytes(b"n")
+    saves.restore(con, g, first)
+    assert save.read_bytes() == b"a" * 100 and (folder / "Héros/nouveau.omwsave").exists()
+    assert len(saves.versions(con, g)) == 2
+    archive = tmp_path / "s.zip"
+    assert archive_mod.export(archive) == (1, 2)
+    monkeypatch.setattr(saves.platform, "data_dir", lambda: tmp_path / "ailleurs")
+    assert archive_mod.restore_archive(archive)["added"] == 2
+    assert not fake.calls                                    # Ludusavi n'intervient pas

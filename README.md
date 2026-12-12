@@ -77,6 +77,7 @@ Versions of your game saves, through [Ludusavi](https://github.com/mtkennerly/lu
 - **restore** backs up the current save first, and is refused while the game is running; files created since the restored version are left in place;
 - a **warning** when the save disappears or shrinks to less than half its previous size;
 - a game Ludusavi doesn't find can be named by hand (**Name in Ludusavi**), including a custom game added in Ludusavi itself.;
+- **your own folder**: set **Save folder** on the game page (or `picker.py saves folder <game> <path>`) for saves Ludusavi can't find, e.g. Morrowind played with OpenMW (`~/.local/share/openmw/saves`). Ludodex then copies the whole folder itself, without Ludusavi; each version is a full compressed copy, so mind the disk space for large folders. From the Flatpak, folders inside another application's `~/.var/app` are not visible;
 - **RetroArch**: the saves (`.srm`, `.rtc`, memory cards…) and save states named after the ROM, in the folders set in `retroarch.cfg` (per core and per content folder included; per-core configuration overrides are not read). On restore, an automatic state missing from that version is removed, as RetroArch would load it over the restored save (it is in the safety backup);
 - command line: `picker.py saves backup|list|restore <game> [version]`.
 

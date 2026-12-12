@@ -92,7 +92,11 @@ def _saves(con, args):
         return
     g = find(con, args.game)
     try:
-        if args.action == "backup":
+        if args.action == "folder":
+            if args.version is not None:          # "" : retour à l'automatique
+                saves.set_custom_dir(con, g["id"], args.version)
+            print(saves.custom_dir(con, g["id"]) or tr("automatic"))
+        elif args.action == "backup":
             print(saves.message(saves.backup(con, g)))
         elif args.action == "list":
             for v in saves.versions(con, g):
@@ -359,9 +363,9 @@ def main():
     sr.add_argument("--category", help=tr("category name (default: the current one)"))
     sr.add_argument("--period", choices=["day", "week", "month"], default="week")
     sv = sub.add_parser("saves", help=tr("back up and restore game saves (Ludusavi, or RetroArch files)"))
-    sv.add_argument("action", choices=["backup", "list", "restore", "export", "import"])
+    sv.add_argument("action", choices=["backup", "list", "restore", "folder", "export", "import"])
     sv.add_argument("game", help=tr("game name (export, import: .zip file)"))
-    sv.add_argument("version", nargs="?", help=tr("version to restore (see list)"))
+    sv.add_argument("version", nargs="?", help=tr("restore: version (see list); folder: save folder"))
     hl = sub.add_parser("hltb")  # durées HowLongToBeat (jamais récupérées sans cette commande ou le bouton des réglages)
     hl.add_argument("action", choices=["fetch", "show", "link", "set"])
     hl.add_argument("name", nargs="?", help=tr("game name"))
