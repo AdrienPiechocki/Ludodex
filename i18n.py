@@ -61,7 +61,7 @@ def get_lang():
     return LANG
 
 
-def tr(text, **fields):
+def tr(text, /, **fields):
     out = _load(LANG).get(text)
     if not isinstance(out, str):
         out = text
