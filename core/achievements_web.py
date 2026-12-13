@@ -133,6 +133,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
+  body { height: 100dvh; }   /* téléphone : la barre d'adresse ne cache pas le pied de page */
   body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg);
          display: flex; flex-direction: column; }
   header { padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -140,7 +141,8 @@ _TEMPLATE = r"""<!DOCTYPE html>
   h1 { margin: 0; font-size: 1.5em; }
   .stats { color: var(--dim); font-size: .9em; }
   body.loading main, body.loading nav, body.loading .wrap { visibility: hidden; }
-  .wrap { flex: 1; display: grid; grid-template-columns: minmax(240px, 340px) 1fr; min-height: 0; }
+  .wrap { flex: 1; display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr); min-height: 0; }
   aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .tools { display: flex; gap: 6px; padding: 10px; flex-wrap: wrap; }
   input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
@@ -168,7 +170,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   .a .ic { width: 40px; height: 40px; flex: none; border-radius: 6px; display: flex; align-items: center;
            justify-content: center; font-size: 22px; background: var(--line); object-fit: cover; }
   .a.locked .ic { filter: grayscale(1); opacity: .55; }
-  .a .body { flex: 1; min-width: 0; }
+  .a .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .a .t { font-weight: 600; }
   .a.locked .t { color: var(--dim); }
   .a .d { color: var(--dim); font-size: .85em; }
@@ -179,11 +181,17 @@ _TEMPLATE = r"""<!DOCTYPE html>
   .empty { color: var(--dim); padding: 40px 0; text-align: center; }
   footer { color: var(--dim); font-size: .75em; text-align: center; padding: 6px; border-top: 1px solid var(--line); }
   @media (max-width: 700px) {
-    .wrap { grid-template-columns: 1fr; }
+    .wrap { grid-template-columns: minmax(0, 1fr); }
     aside { border-right: 0; }
     body.detail aside { display: none; }
     body:not(.detail) section { display: none; }
     #back { display: inline-block; }
+    header { padding: 10px 12px; }
+    section { padding: 12px 12px 20px; }
+    input, select { font-size: 16px; }   /* en dessous, iOS zoome à la saisie */
+    .a { flex-wrap: wrap; row-gap: 2px; }
+    .a .r { width: 100%; padding-left: 52px; text-align: left; }
+    .a .r:empty { display: none; }
   }
 </style>
 </head>

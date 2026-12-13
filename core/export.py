@@ -193,8 +193,8 @@ border-radius:12px;padding:14px 18px}
 .legend li{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;font-size:.9rem}
 .legend i{width:12px;height:12px;border-radius:50%}.legend span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legend em{color:var(--dim);font-style:normal}
-.top{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.top li{display:grid;grid-template-columns:2rem 44px 1fr auto;gap:12px;align-items:center;background:var(--card);
+.top{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.top li{display:grid;grid-template-columns:2rem 44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);
 border-radius:12px;padding:8px 12px}
 .top .rank{color:var(--dim);font-weight:700;text-align:center}
 .top img,.top .nocover{width:44px;height:62px;border-radius:6px;object-fit:cover;background:var(--line)}
@@ -203,7 +203,8 @@ border-radius:12px;padding:8px 12px}
 .top .bar{height:6px;border-radius:3px;margin-top:6px;background:var(--line);overflow:hidden}
 .top .bar i{display:block;height:100%}
 .top .rd{font-size:.85rem;white-space:nowrap}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px}
+.chart,.col{min-width:0}
 .chart{background:var(--card);border-radius:12px;padding:12px 14px}
 .chart h3{margin:0 0 .6rem;font-size:.95rem}
 .bars{display:flex;align-items:flex-end;gap:3px;height:120px}
@@ -223,7 +224,7 @@ border-radius:12px;padding:8px 12px}
 .heat .fut{background:transparent;outline:1px dashed var(--line);outline-offset:-1px}
 .heat span{color:var(--dim);font-size:.75rem;line-height:1.2;white-space:nowrap;align-self:start}
 .heat span.wd{text-align:center}
-.timeline{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.timeline{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:10px}
 .col{background:var(--card);border-radius:12px;padding:10px 12px}
 .col.today{outline:2px solid var(--accent)}
 .col h4{margin:0 0 .4rem;display:flex;justify-content:space-between;font-size:.9rem}
@@ -253,6 +254,11 @@ background:var(--card);border-radius:12px;border:1px solid var(--line)}
 .now .kick{color:var(--dim);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase}
 .now .since{color:var(--dim);font-size:.85rem}
 @keyframes pulse{50%{opacity:.35}}
+@media screen and (max-width:600px){.retro{padding:20px 12px 32px}.now{margin:12px 12px 0}h1{font-size:1.6rem}
+.tabs label{padding:6px 11px}.pnav button,.pnav input{font-size:16px;padding:5px 10px}.pie{padding:14px 12px}
+.pie .ring{margin:0 auto}.legend{min-width:0;flex-basis:100%}.legend span,.top .name{white-space:normal;overflow-wrap:anywhere}
+.top li{grid-template-columns:1.4rem 36px minmax(0,1fr) auto;gap:8px;padding:8px}
+.top img,.top .nocover{width:36px;height:50px}}
 @media print{:root{--bg:#fff;--card:#f1f1f5;--line:#dcdce4;--text:#1c1c22;--dim:#6a6a78;--up:#1f8f4d;--down:#c0392b;
 --accent:#614d8f;--h0:#ececf2;--h1:#d9d0ee;--h2:#bba9e0;--h3:#8e73c4;--h4:#614d8f}
 .retro{padding:0}.card,.top li,.chart,.col,.pie{break-inside:avoid}
