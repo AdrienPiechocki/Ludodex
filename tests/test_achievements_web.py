@@ -63,3 +63,17 @@ def test_sources_listed_for_the_filter():
     assert [k for k, _l in data["sources"]] == ["ra", "steam"]             # ordre du filtre de l'appli
     srcs = {g["name"]: {a["src"] for a in g["achs"]} for g in data["games"]}
     assert srcs["Retro"] == {"ra"} and srcs[EVIL] == {"steam"}
+
+
+def test_live_data_sends_only_covers_the_page_lacks(monkeypatch, tmp_path):
+    for name in ("old.jpg", "new.jpg"):
+        (tmp_path / name).write_bytes(name.encode())
+    c = make_con()
+    monkeypatch.setattr(A, "cover_file", lambda g: tmp_path / g["cover_path"] if g["cover_path"] else None)
+    monkeypatch.setattr(A, "_thumb_jpeg", lambda p, *a: p.read_bytes())
+    c.execute("UPDATE games SET cover_path='old.jpg' WHERE id=1")
+    assert not any(g["cover"] for g in A.live_data(c)["games"])       # aucune page exportée
+    A.achievements_html(c, live_url="https://w.example")
+    c.execute("UPDATE games SET cover_path='new.jpg' WHERE id=2")
+    games = {g["id"]: g for g in A.live_data(c)["games"]}
+    assert not games[1]["cover"] and games[2]["cover"].startswith("data:image/jpeg;base64,")

@@ -79,3 +79,17 @@ def test_web_page_playtime_falls_back_on_sessions():
                                 LS.library_html(c, now=10_000, covers=False), re.S)[1])
     pt = {g["name"]: g["playtime"] for g in data["games"]}
     assert pt == {"Steam game": 120, "Local game": 45}                    # magasin, sinon sessions de Ludodex
+
+
+def test_live_data_sends_only_covers_the_page_lacks(monkeypatch, tmp_path):
+    for name in ("old.jpg", "new.jpg"):
+        (tmp_path / name).write_bytes(name.encode())
+    c = make_con("Old")
+    monkeypatch.setattr(LS, "cover_file", lambda g: tmp_path / g["cover_path"] if g["cover_path"] else None)
+    monkeypatch.setattr(LS, "_thumb_jpeg", lambda p, *a: p.read_bytes())
+    c.execute("UPDATE games SET cover_path='old.jpg'")
+    assert not any(g["cover"] for g in LS.live_data(c)["games"])       # aucune page exportée
+    LS.library_html(c, live_url="https://w.example")
+    c.execute("INSERT INTO games (source, ext_id, name, cover_path) VALUES ('steam', 'n', 'New', 'new.jpg')")
+    games = {g["name"]: g for g in LS.live_data(c)["games"]}
+    assert not games["Old"]["cover"] and games["New"]["cover"].startswith("data:image/jpeg;base64,")

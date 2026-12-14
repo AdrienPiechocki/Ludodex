@@ -7,7 +7,7 @@ import time
 import pytest
 
 import picker as P
-from core import community, live, speedrun_backup, speedrun_web, splits_repo
+from core import achievements_web, community, live, speedrun_backup, speedrun_web, splits_repo
 from core import speedrun as SR
 from overlay import config, runvideo
 
@@ -454,3 +454,19 @@ def test_live_channel(con, monkeypatch):
     assert '"url": "https://w.example/speedrun"' in page
     assert "<script" not in speedrun_web.speedrun_html(con, covers=False)
     assert '"/speedrun"' in live.worker_template().read_text(encoding="utf-8")
+
+
+def test_live_data_sends_only_covers_the_page_lacks(con, monkeypatch, tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"a")
+    monkeypatch.setattr(achievements_web, "cover_file",
+                        lambda g: tmp_path / g["cover_path"] if g["cover_path"] else None)
+    monkeypatch.setattr(achievements_web, "_thumb_jpeg", lambda p, *a: p.read_bytes())
+    con.execute("DELETE FROM settings WHERE key=?", (speedrun_web.EXPORTED_KEY,))
+    _two_runs(con)
+    speedrun_web.speedrun_html(con, live_url="https://w.example")          # exportée sans jaquette
+    assert "<img" not in speedrun_web.live_data(con)["html"]
+    con.execute("UPDATE games SET cover_path='a.jpg'")
+    data = speedrun_web.live_data(con)
+    assert data["html"].count("<img") == 1 and "games" not in data
+    speedrun_web.speedrun_html(con, live_url="https://w.example")          # réexportée : elle l'a
+    assert "<img" not in speedrun_web.live_data(con)["html"]

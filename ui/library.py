@@ -613,6 +613,8 @@ class LibraryMixin:
         self._apply_filter()
         self._refresh_collections()
         LIVE.notify(self.con, "library")     # page Web « en direct » : import, installation, masquage… (sans effet si rien n'a changé)
+        for canal in ("achievements", "speedrun", "live"):  # idem : une jaquette a pu arriver ou changer
+            LIVE.notify(self.con, canal)
         self._load_covers(self._lib_gen)
 
         def restore():

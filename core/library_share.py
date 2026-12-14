@@ -18,6 +18,7 @@ from i18n import get_lang, tr
 from .covers import cover_file
 from .db import AUTO_SOURCES
 from .export import _thumb_jpeg
+from .live import add_missing_covers, record_page_covers
 from .owner import owned, owner
 from .stats import fmt_minutes, playtimes, status_label
 from .wishlist import norm_name
@@ -27,6 +28,7 @@ HASH_BYTES = 4
 MAX_GAMES = 100_000
 THUMB = (120, 168)                 # vignette de la page Web (affichée en 120×168 au plus)
 SOURCE_LABELS = dict(AUTO_SOURCES)
+EXPORTED_KEY = "library_page_covers"   # jaquettes de la dernière page « en direct » exportée
 
 
 class CodeError(ValueError):
@@ -111,6 +113,19 @@ def shared_collections(con, games):
     return cols, of_game
 
 
+def _rows_by_id(con):
+    return {g["id"]: g for g in library_games(con)}
+
+
+def live_data(con, now=None):
+    """Contenu publié sur le Worker : les données de la page, plus les jaquettes qu'elle n'a pas."""
+    d = page_data(con, now, covers=False)
+    out = {"updated": d["exported"], "collections": d["collections"], "games": d["games"]}
+    rows = _rows_by_id(con)
+    return add_missing_covers(con, out, EXPORTED_KEY, lambda gid: cover_file(rows[gid]),
+                              lambda gid: _cover_uri(rows[gid]))
+
+
 def page_data(con, now=None, covers=True):
     rows = library_games(con)
     cols, of_game = shared_collections(con, rows)
@@ -150,6 +165,8 @@ def library_html(con, now=None, covers=True, live_url=""):
     data = page_data(con, now, covers)
     if live_url:
         data["live"] = live_url.rstrip("/") + "/library"
+        rows = _rows_by_id(con)
+        record_page_covers(con, EXPORTED_KEY, data["games"], lambda gid: cover_file(rows[gid]))
     return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", html.escape(data["labels"]["Library"]))
             .replace("__DATA__", _json_for_script(data)))
 
@@ -343,12 +360,12 @@ function render() {
 for (const id of ["q", "sort", "statusf", "instf"]) $(id).addEventListener("input", render);
 
 // Version « en direct » (Worker) : Ludodex y publie la bibliothèque à chaque import ou changement. Les jaquettes
-// de la page sont gardées ; un jeu arrivé depuis l'export n'en a pas.
+// de la page sont gardées ; la publication n'apporte que celles qui lui manquent.
 function applyLive(L) {
   if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported) || L.updated === lastApplied) return false;
   lastApplied = L.updated;
   const covers = new Map(D.games.map(g => [g.id, g.cover]));
-  D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "" }));
+  D.games = L.games.map(g => Object.assign(g, { cover: g.cover || covers.get(g.id) || "" }));
   D.collections = L.collections || [];
   D.exported = L.updated;
   colName = tipNames(D.collections);

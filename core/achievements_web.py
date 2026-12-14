@@ -16,12 +16,14 @@ import time
 from i18n import get_lang, tr
 from .covers import cover_file
 from .export import _thumb_jpeg
+from .live import add_missing_covers, record_page_covers
 from .owner import owned, owner
 from . import tracker as T
 
 RA_BADGE = "https://media.retroachievements.org/Badge/{}.png"
 RA_BADGE_LOCKED = "https://media.retroachievements.org/Badge/{}_lock.png"
 THUMB = (60, 84)
+EXPORTED_KEY = "achievements_page_covers"   # jaquettes de la dernière page « en direct » exportée
 
 
 def _local(a, show):
@@ -64,11 +66,23 @@ def game_achievements(con, gid, show):
     return out
 
 
-def _cover_uri(con, gid):
+def _cover_path(con, gid):
     g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
-    f = cover_file(g) if g else None
+    return cover_file(g) if g else None
+
+
+def _cover_uri(con, gid):
+    f = _cover_path(con, gid)
     data = _thumb_jpeg(f, THUMB, 72) if f else None
     return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
+def live_data(con, now=None):
+    """Contenu publié sur le Worker : les données de la page, plus les jaquettes qu'elle n'a pas."""
+    d = page_data(con, now, covers=False)
+    out = {"updated": d["exported"], "sources": d["sources"], "games": d["games"]}
+    return add_missing_covers(con, out, EXPORTED_KEY, lambda gid: _cover_path(con, gid),
+                              lambda gid: _cover_uri(con, gid))
 
 
 def page_data(con, now=None, covers=True):
@@ -113,6 +127,7 @@ def achievements_html(con, now=None, covers=True, live_url=""):
     data = page_data(con, now, covers)
     if live_url:
         data["live"] = live_url.rstrip("/") + "/achievements"
+        record_page_covers(con, EXPORTED_KEY, data["games"], lambda gid: _cover_path(con, gid))
     return (_TEMPLATE.replace("__LANG__", data["lang"]).replace("__TITLE__", html.escape(data["labels"]["Achievements"]))
             .replace("__DATA__", _json_for_script(data)))
 
@@ -366,14 +381,14 @@ if (!location.hash && D.games.length && matchMedia("(min-width: 701px)").matches
 route();
 
 // Version « en direct » (Worker) : Ludodex y publie les succès à chaque succès obtenu ou changement de la liste.
-// Les jaquettes de la page sont gardées ; un jeu arrivé depuis l'export n'en a pas. Le jeu affiché n'est
+// Les jaquettes de la page sont gardées, la publication n'apporte que celles qui lui manquent. Le jeu affiché n'est
 // redessiné que si ses succès ont changé (la recherche en cours n'est pas perdue).
 function applyLive(L) {
   if (!L || !Array.isArray(L.games) || !(L.updated >= D.exported) || L.updated === lastApplied) return false;
   lastApplied = L.updated;
   const shown = current && current.id, before = current && JSON.stringify(current.achs);
   const covers = new Map(D.games.map(g => [g.id, g.cover]));
-  D.games = L.games.map(g => Object.assign(g, { cover: covers.get(g.id) || "", last: Math.max(0, ...g.achs.map(a => a.at || 0)) }));
+  D.games = L.games.map(g => Object.assign(g, { cover: g.cover || covers.get(g.id) || "", last: Math.max(0, ...g.achs.map(a => a.at || 0)) }));
   D.sources = L.sources || [];
   D.exported = L.updated;
   byId = new Map(D.games.map(g => [g.id, g]));

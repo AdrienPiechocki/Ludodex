@@ -32,6 +32,7 @@ URL_KEY = "live_url"
 TOKEN = "live_token"              # nom keystore : le jeton reste hors de la base
 DEBOUNCE_SEC = 3
 TIMEOUT_SEC = 15
+MAX_LIVE_CHARS = 4_500_000        # le Worker refuse plus de 5 Mio
 
 CHANNELS = ("live", "library", "achievements", "wishlist", "speedrun")
 _FLAG = {"live": "live_retro", "library": "live_library", "achievements": "live_achievements",
@@ -112,13 +113,44 @@ def payload(con, now=None):
             "retro": {k: E.render_body(E.collect(con, k, now=now)) for k in E.KINDS}}
 
 
+# Jaquettes des pages « en direct » (bibliothèque, succès) : la page exportée embarque les siennes, et la
+# publication n'envoie que celles qui lui manquent. `key` est le réglage où l'export note les premières.
+def cover_stamp(f):
+    """Identité d'un fichier de jaquette (change avec l'image), ou '' sans jaquette."""
+    return f"{f.name}:{f.stat().st_mtime_ns}" if f else ""
+
+
+def record_page_covers(con, key, games, file_of):
+    """À l'export d'une page « en direct » : note les jaquettes qu'elle embarque."""
+    set_setting(con, key, json.dumps({g["id"]: cover_stamp(file_of(g["id"])) for g in games if g["cover"]}))
+
+
+def add_missing_covers(con, out, key, file_of, uri_of):
+    """Ajoute à `out["games"]` les jaquettes que la page n'a pas (jeu ajouté, jaquette trouvée ou changée
+    depuis l'export). Les jeux les plus récents passent d'abord ; ce qui ne tient pas dans la limite du
+    Worker attend le prochain export."""
+    try:
+        embedded = json.loads(get_setting(con, key))
+    except ValueError:               # aucune page exportée depuis que les jaquettes sont notées
+        return out
+    room = MAX_LIVE_CHARS - len(json.dumps(out, ensure_ascii=False))
+    for game in sorted(out["games"], key=lambda g: g["id"], reverse=True):
+        stamp = cover_stamp(file_of(game["id"]))
+        if not stamp or embedded.get(str(game["id"])) == stamp:
+            continue
+        uri = uri_of(game["id"])
+        if len(uri) + 16 <= room:
+            game["cover"] = uri
+            room -= len(uri) + 16
+    return out
+
+
 def payload_for(con, channel="live"):
-    """Contenu publié sur un canal. Bibliothèque et succès : les mêmes données que la page, sans jaquettes
-    (celles de la page exportée sont gardées ; un jeu arrivé depuis n'en a pas)."""
+    """Contenu publié sur un canal. Bibliothèque et succès : les mêmes données que la page, sans les jaquettes
+    qu'elle a déjà (cf. `add_missing_covers`)."""
     if channel == "library":
         from . import library_share as LS
-        d = LS.page_data(con, covers=False)
-        return {"updated": d["exported"], "collections": d["collections"], "games": d["games"]}
+        return LS.live_data(con)
     if channel == "wishlist":
         from . import wishlist_web as WW
         return WW.live_data(con)
@@ -127,8 +159,7 @@ def payload_for(con, channel="live"):
         return SW.live_data(con)
     if channel == "achievements":
         from . import achievements_web as AW
-        d = AW.page_data(con, covers=False)
-        return {"updated": d["exported"], "sources": d["sources"], "games": d["games"]}
+        return AW.live_data(con)
     return payload(con)
 
 
