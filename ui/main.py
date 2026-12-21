@@ -174,13 +174,25 @@ class Win(PickViewMixin, LibraryMixin, RetroMixin, NotesMixin, AchievementsMixin
 
 class App(Adw.Application):
     def __init__(self):
-        super().__init__(application_id="io.github.AdrienPiechocki.Ludodex")
+        super().__init__(application_id="io.github.AdrienPiechocki.Ludodex",
+                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.add_main_option("launch", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
+                             tr("Launch this installed game"), tr("GAME"))
 
     def do_activate(self):
         if (ancienne := self.props.active_window) is None:
             Win(self)._present()   # démarrage : ouverture maximisée
         else:
             ancienne.present()     # réactivation d'une instance déjà ouverte : on ne rebascule pas
+
+    def do_command_line(self, cl):
+        """`--launch "Nom"` : lance le jeu par le même chemin que le bouton « Jouer » (session,
+        overlay). Si Ludodex tourne déjà, la demande arrive à cette instance."""
+        self.activate()
+        nom = cl.get_options_dict().lookup_value("launch", GLib.VariantType.new("s"))
+        if nom is not None:
+            self.props.active_window.launch_named(nom.get_string())
+        return 0
 
 
 if __name__ == "__main__":

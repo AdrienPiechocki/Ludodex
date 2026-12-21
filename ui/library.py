@@ -1733,6 +1733,16 @@ class LibraryMixin:
         self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(
             tr("▶ Launched. Have fun!") if ok else tr("Couldn't launch: is the game still installed?"))))
 
+    def launch_named(self, name):
+        """Lancement demandé de l'extérieur (`--launch`), par le nom exact du jeu."""
+        r = self.con.execute("SELECT id FROM games WHERE removed=0 AND installed=1 AND name=? COLLATE NOCASE "
+                             "ORDER BY hidden, last_played DESC", (name,)).fetchone()
+        if r is None:
+            self.toasts.add_toast(Adw.Toast.new(GLib.markup_escape_text(
+                tr("No installed game named “{name}”", name=name))))
+            return
+        self._quick_launch(r["id"])
+
     def _launch_failed(self, msg):
         """Le lanceur est sorti en erreur juste après le démarrage (appelé depuis un fil)."""
         GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast.new(

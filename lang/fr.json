@@ -1129,5 +1129,8 @@
   "Choose a folder…": "Choisir un dossier…",
   "Save folder": "Dossier des sauvegardes",
   "restore: version (see list); folder: save folder": "restore : version (voir list) ; folder : dossier de sauvegarde",
-  "automatic": "automatique"
+  "automatic": "automatique",
+  "Launch this installed game": "Lancer ce jeu installé",
+  "GAME": "JEU",
+  "No installed game named “{name}”": "Aucun jeu installé nommé « {name} »"
 }
